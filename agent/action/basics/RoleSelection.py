@@ -88,6 +88,29 @@ _SELECTION_MODE_TABLE: dict[str, dict] = {
 _ROGUELIKE3_ROLE_NAMES = ["终焉", "超刻", "深痕", "深谣", "囚影", "启明", "誓焰"]
 
 
+def pick_best_power(samples: list[int | None]) -> int | None:
+    """同一角色多个命中位置的战力读数里取最大值。
+
+    同一张角色立牌会被模板匹配出多个相邻位置（同页抖动几像素，或本体/试用两张
+    同头像的卡），战力 OCR 的 ROI 跟着 box 走，box 偏一点就只能读到被裁短的数
+    （7408 → 7 / 740），甚至一个数字都读不到。这里只做"读到的值只往大覆盖"：
+    多个命中里取最大值，读不到（None / 0）不参与比较。
+
+    例：`[7, 7408, None, 58, 740]` → `7408`；`[None, None]` → `None`。
+    """
+    values = [v for v in samples if isinstance(v, int) and v > 0]
+    return max(values) if values else None
+
+
+def merge_role_power(current: int | None, new: int | None) -> int | None:
+    """合并同一角色两次读数（跨页/跨扫描）：只覆盖更大的值，未知值不覆盖已知值。"""
+    if not new:
+        return current
+    if not current:
+        return new
+    return max(current, new)
+
+
 class RoleSelection(CustomAction):
     _CACHE_EXCLUDE_METADATA_KEYS = frozenset({"generation"})
 
@@ -551,14 +574,24 @@ class RoleSelection(CustomAction):
             for _ in range(scan_count):
                 if context.tasker.stopping:
                     return CustomAction.RunResult(success=True)
-                role.update(
-                    self.recognize_role(
-                        context,
-                        role_dict,
-                        cage,
-                        roguelike_equivalent or 0,
-                    )
-                )
+                # 跨页合并：战力只往大覆盖（后一页读失败不能抹掉前一页读到的值），
+                # 其他字段仍保持"后页覆盖"。
+                for name, info in self.recognize_role(
+                    context,
+                    role_dict,
+                    cage,
+                    roguelike_equivalent or 0,
+                ).items():
+                    existing = role.get(name)
+                    if existing is None:
+                        role[name] = info
+                        continue
+                    existing["power"] = merge_role_power(
+                        existing.get("power"), info.get("power")
+                    ) or 0
+                    for key, value in info.items():
+                        if key != "power":
+                            existing[key] = value
                 image = context.tasker.controller.post_screencap().wait().get()
                 check_role = context.run_recognition("检查到未解锁角色", image)
                 if check_role is not None and check_role.hit:
@@ -668,34 +701,32 @@ class RoleSelection(CustomAction):
         for _ in range(max_try):
             image = context.tasker.controller.post_screencap().wait().get()
             _image_cache.append(image)
-            pipeline_override = {
-                "识别角色": {
-                    "recognition": {
-                        "param": {"template": role_dict[role_name]["template"]},
-                    },
-                }
-            }
-            if not trial:  # 非试用角色不识别试用标识
-                pipeline_override["识别试用角色"] = {
-                    "recognition": {
-                        "param": {
-                            "lower": [0, 0, 0],
-                            "upper": [255, 255, 255],
+            # 找本体 / 找试用用资源里的两个 And 节点区分：
+            #   找到角色 = And(识别角色, 识别试用角色)
+            #   找到本体 = And(识别角色, 识别非试用角色)
+            # 后者对「试用」角标的颜色范围取反（补集），角标盖住的那块使试用卡
+            # 计数天然更低，order_by=Score 后 box_index=1 就取到没有角标的那张。
+            role_reco = context.run_recognition(
+                entry="找到角色" if trial else "找到本体",
+                image=image,
+                pipeline_override={
+                    "识别角色": {
+                        "recognition": {
+                            "param": {"template": role_dict[role_name]["template"]},
                         },
                     }
-                }
-            role_reco = context.run_recognition(
-                entry="找到角色",
-                image=image,
-                pipeline_override=pipeline_override,
+                },
             )
             if role_reco and role_reco.hit:
-                self.logger.info(f"找到角色 {role_name}, 开始尝试编入队伍")
                 box = role_reco.box  # type: ignore[attr-defined]
                 if box is None:
                     self.logger.warning("角色 %s 识别命中但 box 为空, 继续滑动", role_name)
                     context.run_action("滑动_选人")
                     continue
+                self.logger.info(
+                    f"找到角色 {role_name}, box={list(box)}, "
+                    f"trial={trial}, 开始尝试编入队伍"
+                )
                 click_x = box[0] + 34
                 click_y = box[1] + 40
                 for _ in range(4):
@@ -788,6 +819,7 @@ class RoleSelection(CustomAction):
                     f"角色 {role_name} 在本页匹配到 {match_count} 个位置"
                 )
 
+            power_samples: dict[str, list[int | None]] = {}
             for role_reco in match_hits:
                 #self.logger.debug(f"角色 {role_name} box={role_reco.box}")
 
@@ -824,7 +856,7 @@ class RoleSelection(CustomAction):
                     },
                 )
 
-                power_text = None
+                power_value: int | None = None
                 if (
                     power_reco
                     and power_reco.hit
@@ -834,7 +866,7 @@ class RoleSelection(CustomAction):
                         c for c in power_reco.best_result.text if c.isdigit()
                     )
                     if power_text:
-                        role[display_name]["power"] = int(power_text)
+                        power_value = int(power_text)
                     else:
                         power_reco_2 = context.run_recognition(
                             entry="识别战力",
@@ -846,21 +878,20 @@ class RoleSelection(CustomAction):
                             power_text = "".join(
                                 c for c in power_reco_2.best_result.text if c.isdigit()
                             )
-                            if power_text:
-                                role[display_name]["power"] = int(power_text)
-                            else:
-                                role[display_name]["power"] = 0
+                            power_value = int(power_text) if power_text else None
                         else:
                             self.logger.warning(
                                 f"角色 {display_name} 战力识别失败 "
                                 f"(hit={power_reco_2.hit if power_reco_2 else None})"
                             )
-                            role[display_name]["power"] = 0
                 else:
                     self.logger.warning(
                         f"角色 {display_name} 战力识别失败 "
                         f"(hit={power_reco.hit if power_reco else None})"
                     )
+                # 同一角色在本页的每个命中位置都记一条读数，循环结束后统一取最大值，
+                # 避免"最后一个命中"（常是边缘半张卡、读不到）把前面的真实战力覆盖成 0。
+                power_samples.setdefault(display_name, []).append(power_value)
 
                 if cage:
                     if (
@@ -933,7 +964,7 @@ class RoleSelection(CustomAction):
                 detail_parts = [
                     f"box={role_reco.box}",
                     f"trial={trial}",
-                    f"power={role[display_name].get('power', 'N/A')}",
+                    f"power={power_value if power_value is not None else 'N/A'}",
                     #f"战斗参数OCR={power_text if power_text is not None else 'None'}",
                 ]
                 if cage:
@@ -947,6 +978,16 @@ class RoleSelection(CustomAction):
                 self.logger.info(
                     f"识别到角色: {display_name}, {', '.join(detail_parts)}"
                 )
+
+            for display_name, samples in power_samples.items():
+                best_power = pick_best_power(samples)
+                role[display_name]["power"] = best_power if best_power else 0
+                if len(samples) > 1:
+                    readable = [s if s is not None else "N/A" for s in samples]
+                    self.logger.info(
+                        f"角色 {display_name} 战力读数合并: "
+                        f"{readable} → {best_power if best_power else 'N/A'}"
+                    )
 
         if role:
             summary = ", ".join(

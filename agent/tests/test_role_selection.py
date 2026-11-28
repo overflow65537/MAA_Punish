@@ -1,0 +1,284 @@
+"""选人链路两处缺陷的回归测试。
+
+1. 战力读数只往大覆盖：同一角色同页多个命中位置，最后一个（边缘半张卡、
+   读不到）不能把前面读到的真实战力覆盖成 0（v3.12.13 日志里誓焰 7408 → 0）。
+2. 点击目标：本体/试用两张同头像卡在列表里时，必须点在目标那张上。
+   资源里「找到角色」= And(识别角色, 识别试用角色) + box_index=1，找本体时后者
+   原本被代码覆盖成"全色"，两张卡计数相同 → 取到靠上那张（厄愿潮声里就是试用）。
+   现在资源里另加了「找到本体」= And(识别角色, 识别非试用角色)：后者是角标橙色的
+   补集，角标盖住的那块使试用卡计数天然更低，Score 排序后取到无角标那张。
+   Python 只负责按 trial 选节点名，颜色/排序/box_index 全在资源里。
+"""
+
+from __future__ import annotations
+
+import logging
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from maa.define import OCRResult, Rect
+
+from action.basics.RoleSelection import (
+    RoleSelection,
+    merge_role_power,
+    pick_best_power,
+)
+
+from test_support.fakes import FakeContext
+
+
+@pytest.fixture(autouse=True)
+def _no_file_logger(monkeypatch):
+    """RoleSelection 会往 debug/custom_*.log 追加写，单测里换成内存 logger。
+
+    MAA 正在跑的时候那个文件被进程占用，直接实例化会 PermissionError。
+    """
+    monkeypatch.setattr(
+        "action.basics.RoleSelection.LoggerComponent",
+        lambda name: SimpleNamespace(logger=logging.getLogger(f"test.{name}")),
+    )
+
+
+class _FakeResult:
+    """最小识别结果：带 all_results / best_result / box / hit。"""
+
+    def __init__(
+        self,
+        all_results: list[Any] | None = None,
+        best_result: Any | None = None,
+        hit: bool = False,
+    ) -> None:
+        self.all_results = list(all_results or [])
+        self.filtered_results = list(all_results or [])
+        self.best_result = best_result
+        self.hit = hit
+
+    @property
+    def box(self) -> Any | None:
+        target = self.best_result
+        if target is None:
+            return None
+        return getattr(target, "box", target)
+
+
+class _ScriptedContext(FakeContext):
+    """按 ROI 返回脚本化结果的 Context，用于复现同页多次命中的识别序列。"""
+
+    def __init__(
+        self,
+        boxes: list[Rect],
+        power_text_by_box: dict[tuple[int, int, int, int], str | None],
+        trial_boxes: set[tuple[int, int, int, int]] | None = None,
+    ) -> None:
+        super().__init__()
+        self.boxes = boxes
+        self.power_text_by_box = power_text_by_box
+        self.trial_boxes = trial_boxes or set()
+        self.entries: list[str] = []
+
+    @staticmethod
+    def _roi(override: dict[str, Any] | None) -> tuple[int, int, int, int] | None:
+        if not override:
+            return None
+        param = override[next(iter(override))]["recognition"]["param"]
+        roi = param.get("roi")
+        if isinstance(roi, Rect):
+            return (roi.x, roi.y, roi.w, roi.h)
+        if isinstance(roi, (list, tuple)) and len(roi) == 4:
+            return tuple(int(v) for v in roi)  # type: ignore[return-value]
+        return None
+
+    def run_recognition(
+        self,
+        entry: str,
+        image: Any = None,
+        pipeline_override: dict[str, Any] | None = None,
+    ) -> Any:
+        self.entries.append(entry)
+        if entry == "识别角色":
+            from maa.define import TemplateMatchResult
+
+            hits = [
+                TemplateMatchResult(box=box, score=0.9 - index * 0.01)
+                for index, box in enumerate(self.boxes)
+            ]
+            return _FakeResult(all_results=hits, best_result=hits[0], hit=True)
+        if entry == "识别试用角色":
+            roi = self._roi(pipeline_override)
+            if roi in self.trial_boxes:
+                inside = Rect(roi[0], roi[1], 4, 4)  # type: ignore[index]
+                return _FakeResult(best_result=inside, hit=True)
+            return _FakeResult(hit=False)
+        if entry == "识别战斗参数":
+            roi = self._roi(pipeline_override)
+            text = self.power_text_by_box.get(roi)  # type: ignore[arg-type]
+            if text is None:
+                return _FakeResult(hit=False)
+            box = Rect(roi[0], roi[1], 92, 40)  # type: ignore[index]
+            return _FakeResult(
+                best_result=OCRResult(box=box, score=0.9, text=text), hit=True
+            )
+        if entry == "编入队伍":
+            return _FakeResult(best_result=Rect(0, 0, 1, 1), hit=True)
+        return _FakeResult(hit=False)
+
+
+class _RecordingContext(FakeContext):
+    """记录 pipeline_override，并按预设返回「找到角色」的结果框。"""
+
+    def __init__(self, find_box: tuple[int, int, int, int] | None = None) -> None:
+        super().__init__()
+        self.find_box = find_box
+        self.entries: list[str] = []
+        self.overrides: dict[str, dict[str, Any]] = {}
+
+    def run_recognition(
+        self,
+        entry: str,
+        image: Any = None,
+        pipeline_override: dict[str, Any] | None = None,
+    ) -> Any:
+        self.entries.append(entry)
+        if pipeline_override is not None:
+            self.overrides[entry] = pipeline_override
+        if entry in ("找到角色", "找到本体") and self.find_box is not None:
+            return _FakeResult(best_result=Rect(*self.find_box), hit=True)
+        if entry == "编入队伍":
+            return _FakeResult(best_result=Rect(0, 0, 1, 1), hit=True)
+        return _FakeResult(hit=False)
+
+
+ROLE_DICT = {
+    "露西亚·深红囚影": {
+        "template": ["人物索引/露西亚/深红囚影/深红囚影.png"],
+        "metadata": {},
+    }
+}
+
+
+class TestPickBestPower:
+    @pytest.mark.parametrize(
+        "samples, expected",
+        [
+            # 线上真实序列：同一张卡多个命中位置，前两个读到 7408，最后读不到
+            ([7, 7408, None, 58, 740], 7408),
+            ([6538, 6538, None, None, None], 6538),
+            ([5897, 6, 6538, None], 6538),
+            # 读不到不参与比较
+            ([None, None], None),
+            ([], None),
+            ([0, 0], None),
+            ([5], 5),
+        ],
+    )
+    def test_takes_max(self, samples, expected):
+        assert pick_best_power(samples) == expected
+
+
+class TestMergeRolePower:
+    def test_only_bigger_overwrites(self):
+        assert merge_role_power(6538, 5897) == 6538
+        assert merge_role_power(5897, 6538) == 6538
+
+    def test_unknown_does_not_overwrite_known(self):
+        assert merge_role_power(6538, None) == 6538
+        assert merge_role_power(6538, 0) == 6538
+
+    def test_known_fills_unknown(self):
+        assert merge_role_power(None, 5897) == 5897
+        assert merge_role_power(0, 5897) == 5897
+
+
+class TestRecognizeRolePowerAggregation:
+    def test_failed_last_hit_does_not_zero_the_power(self):
+        """真实序列：box=(104,196) 与 (110,202) 读到 6538，(84,200) 读不到。"""
+        context = _ScriptedContext(
+            boxes=[
+                Rect(104, 196, 92, 91),
+                Rect(110, 202, 82, 82),
+                Rect(84, 200, 82, 82),
+            ],
+            power_text_by_box={
+                (104, 196, 92, 91): "战力 6538",
+                (110, 202, 82, 82): "战力 6538",
+                (84, 200, 82, 82): None,
+            },
+        )
+        selection = RoleSelection()
+        role_actions = {
+            "露西亚·深红囚影": {
+                "template": ["人物索引/露西亚/深红囚影/深红囚影.png"],
+                "metadata": {},
+            }
+        }
+
+        role = selection.recognize_role(context, role_actions)
+
+        assert role["露西亚·深红囚影"]["power"] == 6538
+
+    def test_trial_and_owned_keep_their_own_power(self):
+        context = _ScriptedContext(
+            boxes=[
+                Rect(104, 196, 92, 91),  # 本体
+                Rect(104, 77, 92, 91),  # 试用
+                Rect(145, 520, 93, 91),  # 半张卡，读不到
+            ],
+            power_text_by_box={
+                (104, 196, 92, 91): "战力 6538",
+                (104, 77, 92, 91): "战力 5589",
+                (145, 520, 93, 91): None,
+            },
+            trial_boxes={(104, 77, 92, 91)},
+        )
+        selection = RoleSelection()
+        role_actions = {
+            "露西亚·深红囚影": {
+                "template": ["人物索引/露西亚/深红囚影/深红囚影.png"],
+                "metadata": {},
+            }
+        }
+
+        role = selection.recognize_role(context, role_actions)
+
+        assert role["露西亚·深红囚影"]["power"] == 6538
+        assert role["露西亚·深红囚影[试用]"]["power"] == 5589
+
+
+class TestFindRoleNodeChoice:
+    """找本体/找试用用资源里的两个 And 节点区分，Python 只负责挑节点名。"""
+
+    def test_owned_search_uses_own_and_node(self):
+        context = _RecordingContext(find_box=(92, 83, 69, 28))
+
+        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+
+        assert context.entries[0] == "找到本体"
+
+    def test_trial_search_uses_trial_and_node(self):
+        context = _RecordingContext(find_box=(104, 78, 51, 17))
+
+        RoleSelection().find_role(
+            context, ROLE_DICT, "露西亚·深红囚影[试用]", max_try=1
+        )
+
+        assert context.entries[0] == "找到角色"
+
+    def test_python_only_overrides_the_template(self):
+        """颜色范围 / order_by / box_index 都在资源节点里，不在代码里覆盖。"""
+        context = _RecordingContext(find_box=(92, 83, 69, 28))
+
+        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+
+        override = context.overrides["找到本体"]
+        assert set(override) == {"识别角色"}
+        assert override["识别角色"]["recognition"]["param"]["template"] == ROLE_DICT[
+            "露西亚·深红囚影"
+        ]["template"]
+
+    def test_owned_search_clicks_the_returned_box(self):
+        context = _RecordingContext(find_box=(92, 83, 69, 28))
+
+        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+
+        assert context.tasker.controller.clicks == [(126, 123)]
