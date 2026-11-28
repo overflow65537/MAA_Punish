@@ -72,6 +72,7 @@ class CombatTask:
     SWITCH_VERIFY_POLL = 0.05
     SWITCH_STUB = False
     SWITCH_DISABLED = False
+    SWITCH_GATE_NODE = "换人开关"  # 全局选项「战斗换人」通过 enabled 控制是否允许换人
 
     # 防卡死：单次战斗超过 RETREAT_AFTER_S 后持续按住后退；每 RETREAT_REPRESS_S 重按一次防 ADB 断触
     RETREAT_AFTER_S = 30.0
@@ -542,7 +543,7 @@ class CombatTask:
         """切人统一入口：由 BaseRole.perform(switch) 或 switch_next() 调用。"""
         from_name = resolve_role_name(requester.cls_name)
         if self.is_switch_disabled():
-            self.logger.info("切人跳过 [%s]: 切人已屏蔽", from_name)
+            self.logger.info("切人跳过 [%s]: 换人已关闭（全局选项「战斗换人」）", from_name)
             requester.on_switch_failed()
             return False
         if not self.can_switch():
@@ -594,7 +595,11 @@ class CombatTask:
         return False
 
     def is_switch_disabled(self) -> bool:
-        return bool(self.SWITCH_DISABLED)
+        """切人总开关：类常量硬开关 + 低代码节点「换人开关」的 enabled。"""
+        if self.SWITCH_DISABLED:
+            return True
+        node = self.context.get_node_data(self.SWITCH_GATE_NODE) or {}
+        return not bool(node.get("enabled", True))
 
     def get_current_cls(self) -> str | None:
         if self.team is None:
@@ -602,7 +607,9 @@ class CombatTask:
         return self.team.current_cls()
 
     def can_switch(self) -> bool:
-        """当前主站是否可发起切人（站场最短时长 + 失败重试 CD）。"""
+        """当前是否允许发起切人（换人总开关 + 站场最短时长 + 失败重试 CD）。"""
+        if self.is_switch_disabled():
+            return False
         if self.SWITCH_STUB:
             return True
         if self.switch_retry_cooldown_remaining() > 0:
@@ -649,8 +656,8 @@ class CombatTask:
         战前 roster 已写入 team；验证用 attack_template 比对目标色位 cls。
         CD 未好或 QTE 不可见 / 验证超时 → False，保持当前角色流程。
         """
-        if self.SWITCH_DISABLED:
-            self.logger.debug("切人已暂时屏蔽")
+        if self.is_switch_disabled():
+            self.logger.debug("切人已关闭")
             return False
 
         if self.team is None:
