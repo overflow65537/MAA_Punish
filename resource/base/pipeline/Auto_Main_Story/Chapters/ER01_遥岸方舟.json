@@ -53,6 +53,22 @@
         },
         "next": []
     },
+    "ER01_关卡底色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 6,
+                "lower": [
+                    0
+                ],
+                "upper": [
+                    0
+                ],
+                "count": 100,
+                "connected": true
+            }
+        }
+    },
     "ER01_关卡_ER01-1": {
         "post_wait_freezes": {
             "time": 500,
@@ -66,9 +82,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-1\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-1\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -119,9 +154,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-2\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-2\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -172,9 +226,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-3\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-3\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -225,9 +298,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-4\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-4\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -278,9 +370,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-5\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-5\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -331,9 +442,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-6\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-6\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -384,9 +514,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-7\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-7\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -437,9 +586,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-8\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-8\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -490,9 +658,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-9\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-9\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -543,9 +730,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-10\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-10\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -596,9 +802,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-11\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-11\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -649,9 +874,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-12\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-12\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -702,9 +946,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-13\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-13\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
@@ -755,9 +1018,28 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": "^ER01-14\\s*$"
+                "all_of": [
+                    "ER01_关卡底色",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "ER01_关卡底色",
+                                "roi_offset": [
+                                    -4,
+                                    -4,
+                                    8,
+                                    8
+                                ],
+                                "only_rec": true,
+                                "expected": "^ER01-14\\s*$"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
             }
         },
         "action": {
