@@ -405,6 +405,15 @@ class RoleSelection(CustomAction):
             self._abort_pick_not_found(context, None)
             return CustomAction.RunResult(success=True)
 
+        # 排他模式：指定角色若在上一轮编入失败（如耐力不足），跳过本 Boss
+        excluded = getattr(self, "_excluded", set())
+        if attacker_name in excluded:
+            self.logger.warning(
+                "排他模式: 指定角色 %s 上一轮编入失败（如耐力不足），跳过本 Boss", attacker_name
+            )
+            self._abort_pick_not_found(context, attacker_name, notified=True)
+            return CustomAction.RunResult(success=True)
+
         if not self.find_role(
             context, role_dict, attacker_name, find_max_try, allow_trial=False
         ):
@@ -414,6 +423,7 @@ class RoleSelection(CustomAction):
         if roguelike_equivalent is None and cage:
             self._consume_cage_for_role(attacker_name, update_frequency)
         context.run_task("编入队伍")
+        self._last_enroll_ok = True
 
         if need_multi and roguelike_equivalent is None:
             if tank_name:
@@ -450,7 +460,45 @@ class RoleSelection(CustomAction):
         )
         return CustomAction.RunResult(success=True)
 
+    # ---- 耐力不足循环防护（跨调用持久） ----
+    # pipeline 回环（编入队伍 -> 角色耐力不足 -> 返回_重新选人 ->
+    # 选择首发_重新选人 -> 选择角色程序_onlyNode）会以"平级重入"方式
+    # 反复调用 run()（调用栈已展开，无法用 _in_run 检测递归）。
+    # 因此用跨调用持久的排除集（带 TTL）记录编入失败的角色，
+    # 并设容量上限：排除数达到上限视为选人循环，直接停止任务。
+    EXCLUDE_TTL = 600.0  # 排除有效期（秒），过期自动恢复候选
+    EXCLUDE_LIMIT = 5  # 排除数上限，达到即停止任务
+
     def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult:
+        now = time.monotonic()
+        # 清理过期排除项（跨调用保留）
+        self._excluded = {
+            k: v for k, v in getattr(self, "_excluded", {}).items() if v > now
+        }
+        # 上一轮编入失败（平级重入或递归）→ 排除上一轮首发
+        prev = getattr(self, "_last_attacker", None)
+        prev_ok = getattr(self, "_last_enroll_ok", False)
+        if prev and not prev_ok:
+            self._excluded[prev] = now + self.EXCLUDE_TTL
+            self.logger.warning(
+                "上一轮编入失败(%s)，本轮排除后重选（已排除 %d 个）",
+                prev,
+                len(self._excluded),
+            )
+        self._last_enroll_ok = False
+
+        if len(self._excluded) >= self.EXCLUDE_LIMIT:
+            self.logger.error(
+                "编入失败角色数达到上限(%d)，疑似选人循环，停止任务", len(self._excluded)
+            )
+            self._abort_pick_not_found(context, None, notified=True)
+            return CustomAction.RunResult(success=True)
+
+        return self._run_impl(context, argv)
+
+    def _run_impl(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
         param = json.loads(argv.custom_action_param) if argv.custom_action_param else {}
@@ -585,6 +633,15 @@ class RoleSelection(CustomAction):
                 context.run_action("反向滑动_选人")
 
         role_weight = self.calculate_weight(role, condition)
+        # 应用耐力不足排除集：上一轮编入失败的角色本轮不再参与
+        excluded = getattr(self, "_excluded", set())
+        if excluded:
+            for ex in excluded:
+                if ex in role_weight:
+                    role_weight[ex] = 0.0
+                    self.logger.info("排除编入失败角色: %s", ex)
+                if ex.replace("[试用]", "") in role_weight:
+                    role_weight[ex.replace("[试用]", "")] = 0.0
         self.logger.info(f"根据识别结果计算权重完成, 共 {len(role_weight)} 个角色")
         effective_need_multi = need_multi and roguelike_equivalent is None
         best_team = self.select_best_team(
@@ -595,13 +652,17 @@ class RoleSelection(CustomAction):
         attacker_name = best_team.get("attacker", {}).get("name")
         tank_name = best_team.get("tank", {}).get("name")
         support_name = best_team.get("support", {}).get("name")
+        # 记录本轮首发，供递归重选时排除
+        self._last_attacker = attacker_name
 
         if attacker_name and self.find_role(
             context, role_dict, attacker_name, 16 if roguelike_equivalent is None else 5
         ):
+            context.run_task("编入队伍")
             if roguelike_equivalent is None and cage:
                 self._consume_cage_for_role(attacker_name, update_frequency)
-            context.run_task("编入队伍")
+            # 首发编入成功：记录成功标志（供下一轮判断是否需要排除）
+            self._last_enroll_ok = True
         else:
             self._abort_pick_not_found(context, attacker_name, notified=True)
             return CustomAction.RunResult(success=True)
@@ -610,9 +671,9 @@ class RoleSelection(CustomAction):
             if tank_name:
                 context.run_task("打开黄色位置")
                 if self.find_role(context, role_dict, tank_name):
+                    context.run_task("编入队伍")
                     if roguelike_equivalent is None and cage:
                         self._consume_cage_for_role(tank_name, update_frequency)
-                    context.run_task("编入队伍")
                 else:
                     time.sleep(0.5)
                     context.run_task("返回")
@@ -620,9 +681,9 @@ class RoleSelection(CustomAction):
             if support_name:
                 context.run_task("打开蓝色位置")
                 if self.find_role(context, role_dict, support_name):
+                    context.run_task("编入队伍")
                     if roguelike_equivalent is None and cage:
                         self._consume_cage_for_role(support_name, update_frequency)
-                    context.run_task("编入队伍")
                 else:
                     time.sleep(0.5)
                     context.run_task("返回")
@@ -665,6 +726,7 @@ class RoleSelection(CustomAction):
             self.logger.info(f"角色元素要求: {role_element}")
             context.run_task(role_element)
 
+        miss_count = 0
         for _ in range(max_try):
             image = context.tasker.controller.post_screencap().wait().get()
             _image_cache.append(image)
@@ -682,7 +744,7 @@ class RoleSelection(CustomAction):
                             "lower": [0, 0, 0],
                             "upper": [255, 255, 255],
                         },
-                    }
+                    },
                 }
             role_reco = context.run_recognition(
                 entry="找到角色",
@@ -695,9 +757,16 @@ class RoleSelection(CustomAction):
                 if box is None:
                     self.logger.warning("角色 %s 识别命中但 box 为空, 继续滑动", role_name)
                     context.run_action("滑动_选人")
+                    miss_count += 1
+                    if miss_count >= 3:
+                        self.logger.info("连续 miss 达到阈值, 反向滑动回顶部")
+                        for _ in range(miss_count):
+                            context.run_action("反向滑动_选人")
+                        miss_count = 0
                     continue
                 click_x = box[0] + 34
                 click_y = box[1] + 40
+                enrolled = False
                 for _ in range(4):
                     context.tasker.controller.post_click(click_x, click_y).wait()
                     image = context.tasker.controller.post_screencap().wait().get()
@@ -705,9 +774,20 @@ class RoleSelection(CustomAction):
                     time.sleep(0.2)
                     if reco and reco.hit:
                         self.logger.info(f"角色 {role_name} 编入队伍识别成功")
+                        enrolled = True
                         break
-                return True
+                if not enrolled:
+                    self.logger.warning(
+                        f"角色 {role_name} 4 次点击后仍未识别到编入队伍, 放弃编入"
+                    )
+                return enrolled
+            miss_count += 1
             context.run_action("滑动_选人")
+            if miss_count >= 3:
+                self.logger.info("连续 miss 达到阈值, 反向滑动回顶部")
+                for _ in range(miss_count):
+                    context.run_action("反向滑动_选人")
+                miss_count = 0
         self.logger.info(f"未找到{role_name}")
         self.send_msg(context, f"未找到{role_name}")
         for idx, error_image in enumerate(_image_cache):
@@ -1011,14 +1091,19 @@ class RoleSelection(CustomAction):
             # 4. 被选中加成
             pick_bonus = 20000 if is_pick else 0
 
-            # 5. 基础权重 = ( 属性 + 代数 + 精通) * 是否有次数
+            # 5. 基础权重 = ( 属性 + 代数 + 精通) * 次数系数
+            # 次数为0时不直接置0，避免角色因cage耗尽而永远无法被选中；
+            # 乘以0.3后优先级大幅降低，优先编入有次数的角色。
+            cage_multiplier = (
+                1.0 if (not condition.get("cage", False)) or has_count else 0.3
+            )
             base_weight = (
                 power_weight
                 + attribute_weight
                 + generation_weight
                 + master_level_weight
                 + pick_bonus
-            ) * (1 if (not condition.get("cage", False)) or has_count else 0)
+            ) * cage_multiplier
 
             # 6. 最终权重 = 基础权重 + 选中加成
             w = base_weight
