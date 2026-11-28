@@ -1,0 +1,123 @@
+# Copyright (c) 2024-2025 MAA_Punish
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+"""
+MAA_Punish
+MAA_Punish 主线最新关卡识别程序
+作者:overflow65537
+"""
+
+import json
+import re
+
+from maa.custom_recognition import CustomRecognition
+from maa.define import OCRResult
+
+from logger_component import LoggerComponent
+
+
+class MainStoryLatestLevel(CustomRecognition):
+    """识别当前章节地图上编号最大的关卡，并把本节点的 next 覆盖为该关卡的 pipeline 节点。
+
+    custom_recognition_param:
+        prefix:        关卡编号前缀（不含 "-"），如 "9" 匹配 9-1 ~ 9-13
+        target_prefix: 目标节点名前缀，如 "09_关卡_9-" 拼成 09_关卡_9-7
+        max_level:     关卡编号上限，超出视为 OCR 噪声（可选）
+    """
+
+    def analyze(
+        self,
+        context,
+        argv: CustomRecognition.AnalyzeArg,
+    ) -> CustomRecognition.AnalyzeResult | None:
+        logger = LoggerComponent(__name__).logger
+        logger.info("[MainStoryLatestLevel] 开始识别最新关卡")
+
+        try:
+            param: dict = json.loads(argv.custom_recognition_param or "{}")
+        except json.JSONDecodeError as exc:
+            logger.error(f"[MainStoryLatestLevel] 参数解析失败: {exc}")
+            return None
+
+        prefix = str(param.get("prefix") or "")
+        target_prefix = str(param.get("target_prefix") or "")
+        max_level = int(param.get("max_level") or 0)
+        if not prefix or not target_prefix:
+            logger.error(
+                f"[MainStoryLatestLevel] 缺少 prefix / target_prefix, param={param!r}"
+            )
+            return None
+
+        label_pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)$")
+        expected = rf"^{re.escape(prefix)}-\d+$"
+        ocr_node = "MainStoryLatestLevel_OCR"
+        reco = context.run_recognition(
+            ocr_node,
+            argv.image,
+            {
+                ocr_node: {
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {"roi": [0, 0, 0, 0], "expected": expected},
+                    }
+                }
+            },
+        )
+        if reco is None:
+            logger.warning("[MainStoryLatestLevel] OCR 识别失败")
+            return None
+
+        candidates = list(reco.filtered_results) or list(reco.all_results)
+        levels: list[tuple[int, OCRResult]] = []
+        for item in candidates:
+            if not isinstance(item, OCRResult):
+                continue
+            matched = label_pattern.match(item.text.strip())
+            if not matched:
+                continue
+            level = int(matched.group(1))
+            if level < 1 or (max_level and level > max_level):
+                continue
+            levels.append((level, item))
+
+        if not levels:
+            logger.warning(
+                f"[MainStoryLatestLevel] 未找到关卡编号, OCR 结果="
+                f"{[getattr(i, 'text', None) for i in candidates]!r}"
+            )
+            return None
+
+        level, best = max(levels, key=lambda item: item[0])
+        next_node = f"{target_prefix}{level}"
+        overridden = context.override_next(argv.node_name, [next_node])
+        logger.info(
+            f"[MainStoryLatestLevel] 最新关卡={level}, next->{next_node}, "
+            f"override={overridden}"
+        )
+
+        box = (best.box[0], best.box[1], best.box[2], best.box[3])
+        return CustomRecognition.AnalyzeResult(
+            box=box,
+            detail={
+                "level": level,
+                "next": next_node,
+                "overridden": overridden,
+            },
+        )

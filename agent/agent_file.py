@@ -16,6 +16,7 @@ from action.combat.entry.runner import CombatRunner
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.AutoCounter import AutoCounter
 from recognition.exclusives.NextStageRecognition import NextStageRecognition
+from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.CacheRole import CacheRole
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
@@ -69,6 +70,11 @@ class Agent_PostStop(PostStop):
 
 @AgentServer.custom_recognition("NextStageRecognition")
 class Agent_NextStageRecognition(NextStageRecognition):
+    pass
+
+
+@AgentServer.custom_recognition("MainStoryLatestLevel")
+class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
     pass
 
 
