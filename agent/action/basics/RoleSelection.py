@@ -701,13 +701,11 @@ class RoleSelection(CustomAction):
         for _ in range(max_try):
             image = context.tasker.controller.post_screencap().wait().get()
             _image_cache.append(image)
-            # 找本体 / 找试用用资源里的两个 And 节点区分：
-            #   找到角色 = And(识别角色, 识别试用角色)
-            #   找到本体 = And(识别角色, 识别非试用角色)
-            # 后者对「试用」角标的颜色范围取反（补集），角标盖住的那块使试用卡
-            # 计数天然更低，order_by=Score 后 box_index=1 就取到没有角标的那张。
+            # 不用「找到角色」的 And 取框：它只交出 box_index 指定那一个子识别的框，
+            # 不保证和模板最高分是同一张卡（本体/试用同头像，实测 19 次里 12 次不是）。
+            # 这里自己拿「识别角色」的全部命中，逐个探角标再挑。
             role_reco = context.run_recognition(
-                entry="找到角色" if trial else "找到本体",
+                entry="识别角色",
                 image=image,
                 pipeline_override={
                     "识别角色": {
@@ -717,12 +715,15 @@ class RoleSelection(CustomAction):
                     }
                 },
             )
+            box = None
             if role_reco and role_reco.hit:
-                box = role_reco.box  # type: ignore[attr-defined]
-                if box is None:
-                    self.logger.warning("角色 %s 识别命中但 box 为空, 继续滑动", role_name)
-                    context.run_action("滑动_选人")
-                    continue
+                box = self._choose_role_box(
+                    context,
+                    image,
+                    self._template_match_hits(role_reco),
+                    trial=trial,
+                )
+            if box is not None:
                 self.logger.info(
                     f"找到角色 {role_name}, box={list(box)}, "
                     f"trial={trial}, 开始尝试编入队伍"
@@ -744,6 +745,42 @@ class RoleSelection(CustomAction):
         for idx, error_image in enumerate(_image_cache):
             self.save_screenshot(error_image, f"{role_name}_{idx+1}")
         return False
+
+    def _has_trial_badge(self, context: Context, image, box) -> bool:
+        """在这张卡的命中框里探一次「试用」角标（颜色阈值仍用资源里的原值）。
+
+        只覆盖 roi：`识别试用角色` 自带的 roi_offset/connected/count 不变，所以
+        探测区就是这个模板框的左上角那块（71×29）。实测无角标本体卡 0 像素，
+        带角标的试用卡 590 像素，判据很硬。
+        """
+        result = context.run_recognition(
+            entry="识别试用角色",
+            image=image,
+            pipeline_override={
+                "识别试用角色": {"recognition": {"param": {"roi": box}}},
+            },
+        )
+        return bool(result and result.hit)
+
+    def _choose_role_box(
+        self, context: Context, image, hits, *, trial: bool
+    ) -> tuple[int, int, int, int] | None:
+        """从同页多个命中里挑出目标卡的 box（本体 / 试用按角标区分）。"""
+        boxes = [
+            tuple(hit.box)
+            for hit in hits
+            if getattr(hit, "box", None) is not None
+        ]
+        if not boxes:
+            return None
+        for box in boxes:
+            if self._has_trial_badge(context, image, box) == trial:
+                return box
+        # 角标探测都不成立时仍用最高分命中，避免退化成"未找到角色"
+        self.logger.warning(
+            "未能按试用角标区分命中位置, 退回最高分命中: %s", list(boxes[0])
+        )
+        return boxes[0]
 
     def recognize_role(
         self,

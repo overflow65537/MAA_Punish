@@ -124,31 +124,6 @@ class _ScriptedContext(FakeContext):
         return _FakeResult(hit=False)
 
 
-class _RecordingContext(FakeContext):
-    """记录 pipeline_override，并按预设返回「找到角色」的结果框。"""
-
-    def __init__(self, find_box: tuple[int, int, int, int] | None = None) -> None:
-        super().__init__()
-        self.find_box = find_box
-        self.entries: list[str] = []
-        self.overrides: dict[str, dict[str, Any]] = {}
-
-    def run_recognition(
-        self,
-        entry: str,
-        image: Any = None,
-        pipeline_override: dict[str, Any] | None = None,
-    ) -> Any:
-        self.entries.append(entry)
-        if pipeline_override is not None:
-            self.overrides[entry] = pipeline_override
-        if entry in ("找到角色", "找到本体") and self.find_box is not None:
-            return _FakeResult(best_result=Rect(*self.find_box), hit=True)
-        if entry == "编入队伍":
-            return _FakeResult(best_result=Rect(0, 0, 1, 1), hit=True)
-        return _FakeResult(hit=False)
-
-
 ROLE_DICT = {
     "露西亚·深红囚影": {
         "template": ["人物索引/露西亚/深红囚影/深红囚影.png"],
@@ -245,40 +220,80 @@ class TestRecognizeRolePowerAggregation:
         assert role["露西亚·深红囚影[试用]"]["power"] == 5589
 
 
-class TestFindRoleNodeChoice:
-    """找本体/找试用用资源里的两个 And 节点区分，Python 只负责挑节点名。"""
+class TestChooseRoleBox:
+    """同页本体+试用两张同头像卡时，必须按角标点到正确那张。
 
-    def test_owned_search_uses_own_and_node(self):
-        context = _RecordingContext(find_box=(92, 83, 69, 28))
+    v3.12.13 用「找到角色」(And + box_index=1) 取框，实测那个框属于另一张卡：
+    11-27 11:41 权重选了本体 [104,196]，点下去却是 [104,77] 那张试用卡。
+    """
 
-        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+    OWNED = Rect(104, 196, 92, 91)
+    TRIAL = Rect(104, 77, 92, 91)
 
-        assert context.entries[0] == "找到本体"
-
-    def test_trial_search_uses_trial_and_node(self):
-        context = _RecordingContext(find_box=(104, 78, 51, 17))
-
-        RoleSelection().find_role(
-            context, ROLE_DICT, "露西亚·深红囚影[试用]", max_try=1
+    def _context(self) -> _ScriptedContext:
+        return _ScriptedContext(
+            boxes=[self.OWNED, self.TRIAL],
+            power_text_by_box={},
+            trial_boxes={(104, 77, 92, 91)},
         )
 
-        assert context.entries[0] == "找到角色"
+    def test_owned_target_picks_owned_box(self):
+        selection = RoleSelection()
+        box = selection._choose_role_box(
+            self._context(), b"img", _template_hits(self.OWNED, self.TRIAL), trial=False
+        )
+        assert box == (104, 196, 92, 91)
 
-    def test_python_only_overrides_the_template(self):
-        """颜色范围 / order_by / box_index 都在资源节点里，不在代码里覆盖。"""
-        context = _RecordingContext(find_box=(92, 83, 69, 28))
+    def test_trial_target_picks_trial_box(self):
+        selection = RoleSelection()
+        box = selection._choose_role_box(
+            self._context(), b"img", _template_hits(self.OWNED, self.TRIAL), trial=True
+        )
+        assert box == (104, 77, 92, 91)
 
-        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+    def test_falls_back_to_best_hit_when_badge_probe_never_matches(self):
+        selection = RoleSelection()
+        context = _ScriptedContext(
+            boxes=[self.OWNED],
+            power_text_by_box={},
+            trial_boxes=set(),  # 没有任何角标命中
+        )
+        box = selection._choose_role_box(
+            context, b"img", _template_hits(self.OWNED), trial=True
+        )
+        assert box == (104, 196, 92, 91)
 
-        override = context.overrides["找到本体"]
-        assert set(override) == {"识别角色"}
-        assert override["识别角色"]["recognition"]["param"]["template"] == ROLE_DICT[
-            "露西亚·深红囚影"
-        ]["template"]
 
-    def test_owned_search_clicks_the_returned_box(self):
-        context = _RecordingContext(find_box=(92, 83, 69, 28))
+def _template_hits(*boxes: Rect) -> list:
+    """按分数降序构造模板命中（与资源 order_by=Score 一致）。"""
+    from maa.define import TemplateMatchResult
 
-        RoleSelection().find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+    return [
+        TemplateMatchResult(box=box, score=0.9 - index * 0.01)
+        for index, box in enumerate(boxes)
+    ]
 
-        assert context.tasker.controller.clicks == [(126, 123)]
+
+class TestFindRoleClicksChosenCard:
+    def _context(self) -> _ScriptedContext:
+        return _ScriptedContext(
+            boxes=[Rect(104, 196, 92, 91), Rect(104, 77, 92, 91)],
+            power_text_by_box={},
+            trial_boxes={(104, 77, 92, 91)},
+        )
+
+    def test_owned_search_clicks_owned_card(self):
+        """本体查询必须点在 (104,196) 那张上 → click = (138, 236)。"""
+        selection = RoleSelection()
+        context = self._context()
+
+        assert selection.find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+        assert context.tasker.controller.clicks == [(138, 236)]
+
+    def test_owned_search_never_clicks_trial_copy(self):
+        """本体查询时，试用卡永远不该是点击目标（回归 v3.12.13 的 138,117）。"""
+        selection = RoleSelection()
+        context = self._context()
+
+        selection.find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
+        assert (138, 117) not in context.tasker.controller.clicks
