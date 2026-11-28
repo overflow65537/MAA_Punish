@@ -26,9 +26,6 @@ class _HpCheck(CombatCheck):
     def read_current_hp(self, context, combat) -> int | None:
         return self.hp
 
-    def match_exit_overlay(self, context, combat) -> str | None:
-        return None
-
     def in_outer_interface(self, context, combat) -> bool:
         return False
 

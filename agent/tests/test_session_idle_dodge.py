@@ -21,9 +21,6 @@ class _FakeCheck(BaseCombatCheck):
     def in_combat(self, context, combat) -> bool:
         return self.combat
 
-    def match_exit_overlay(self, context, combat) -> str | None:
-        return None
-
     def in_outer_interface(self, context, combat) -> bool:
         return False
 

@@ -831,11 +831,8 @@ class CombatTask:
         """
         更新战斗 UI 可见状态并判断是否应退战。
 
-        固定 overlay（重启等）→ 血量连续为 0 → in_combat → in_outer_interface → 8 秒丢失超时。
+        血量连续为 0 → in_combat（含 idle 闪避键超时）→ in_outer_interface → 8 秒丢失超时。
         """
-        if self.combat_check.match_exit_overlay(self.context, self):
-            return "outer_interface"
-
         hp_exit = self._check_hp_zero_exit()
         if hp_exit:
             return hp_exit

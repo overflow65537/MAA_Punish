@@ -55,8 +55,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# 退战时优先于「战斗中」检测的固定 overlay 节点（全模式启用）
-COMBAT_EXIT_OVERLAY_NODES = ("重启_寒境曙光",)
 COMBAT_HP_NODE = "检查血量"
 _HP_FRACTION_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
 
@@ -82,16 +80,6 @@ class BaseCombatCheck(ABC):
     @abstractmethod
     def in_combat(self, context: Context, combat: CombatTask) -> bool:
         """是否识别到战斗 UI（如闪避键）。动画遮挡导致短暂未命中时，框架不会立刻退战。"""
-
-    def match_exit_overlay(self, context: Context, combat: CombatTask) -> str | None:
-        """命中固定退战 overlay（如肉鸽重启界面）时返回节点名。"""
-        image = self._get_frame(context, combat)
-        for name in COMBAT_EXIT_OVERLAY_NODES:
-            result = context.run_recognition(name, image)
-            if result and result.hit:
-                logger.debug("识别到战斗退出界面: %s", name)
-                return name
-        return None
 
     def read_current_hp(self, context: Context, combat: CombatTask) -> int | None:
         """读取节点「检查血量」的当前值；未识别或无法解析时返回 None。"""

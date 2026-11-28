@@ -25,9 +25,6 @@ class _FixedTeamCheck(BaseCombatCheck):
     def in_outer_interface(self, context, combat) -> bool:
         return False
 
-    def match_exit_overlay(self, context, combat) -> bool:
-        return False
-
     def detect_qte_colors(self, context, combat) -> list[str]:
         return []
 
