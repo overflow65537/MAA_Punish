@@ -23,6 +23,7 @@
 状态机::
 
     idle ──► farm（5 连普攻 + 5 连消球2，直至大招条满）──► ult（技能 + 5 连普攻 + 5 连消球2）──► switch
+              ├── 信号球 > 7 ──► clear（5 消球 + 1 攻击，≤10s 或球数归零）──► farm
               └── 长时间未出大 ──► switch
 """
 
@@ -39,23 +40,44 @@ _BALL_BURST = 5
 # 连打间隔（毫秒）：0 太快（实测输入易被吞），先用 25ms
 _BURST_INTERVAL_MS = 25
 _ULT_POLL_INTERVAL = 0.05
+# 强制消球：信号球 > 7 触发；5 次消球 + 1 次攻击为一轮，最长 10s，球数归零提前结束
+_CLEAR_BALL_THRESHOLD = 7
+_CLEAR_TIMEOUT_S = 10.0
+_CLEAR_BALL_BURST = 5
 
 
 class GeneralFight(BaseRole):
-    """通用兜底：盲按 2 号球攒大 → 大招连段 → 切人。"""
+    """通用兜底：盲按 2 号球攒大（球>7 时强制消球）→ 大招连段 → 切人。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._farm_ticks = 0
+        self._clear_deadline = 0.0
 
     def reset_state(self) -> None:
         super().reset_state()
         self._farm_ticks = 0
+        self._clear_deadline = 0.0
 
     def _burst(self) -> None:
         """一轮：连续 5 次普攻 → 连续 5 次消球，每下间隔 25ms（每段开头各做一次自动闪避判定）。"""
         self.action.attack_burst(_ATTACK_BURST, _BURST_INTERVAL_MS)
         self.action.ball_elimination_burst(_BALL_SLOT, _BALL_BURST, _BURST_INTERVAL_MS)
+
+    def _maybe_enter_clear(self) -> bool:
+        """信号球 > 7 时进入强制消球阶段；返回 True 表示本 tick 已切换阶段。"""
+        ball_count = self.action.count_signal_balls()
+        if ball_count <= _CLEAR_BALL_THRESHOLD:
+            return False
+        self._clear_deadline = time.monotonic() + _CLEAR_TIMEOUT_S
+        self.action.logger.info(
+            "通用战斗: 信号球 %d > %d，强制消球（5 消球 + 1 攻击，≤%.0fs）",
+            ball_count,
+            _CLEAR_BALL_THRESHOLD,
+            _CLEAR_TIMEOUT_S,
+        )
+        self.phase = "clear"
+        return True
 
     def do_perform(self) -> None:
         if self.combat.context.tasker.stopping:
@@ -65,6 +87,8 @@ class GeneralFight(BaseRole):
             self._phase_idle()
         elif self.phase == "farm":
             self._phase_farm()
+        elif self.phase == "clear":
+            self._phase_clear()
         elif self.phase == "ult":
             self._phase_ult()
         else:
@@ -89,8 +113,33 @@ class GeneralFight(BaseRole):
             self.phase = "switch"
             return
 
+        if self._maybe_enter_clear():
+            return
+
         self._burst()
         self._farm_ticks += 1
+
+    def _phase_clear(self) -> None:
+        """强制消球：5 次消球 + 1 次攻击循环，直至 10s 超时或球数归零。"""
+        ball_count = self.action.count_signal_balls()
+        expired = time.monotonic() >= self._clear_deadline
+        if ball_count <= 0 or expired:
+            if expired and ball_count > 0:
+                self.action.logger.warning(
+                    "通用战斗: 强制消球超时 %.0fs，剩余球数 %d",
+                    _CLEAR_TIMEOUT_S,
+                    ball_count,
+                )
+            else:
+                self.action.logger.info("通用战斗: 强制消球结束，球数 %d", ball_count)
+            self.phase = "farm"
+            return
+
+        self.action.logger.debug("通用战斗: 强制消球 球数=%d", ball_count)
+        self.action.ball_elimination_burst(
+            _BALL_SLOT, _CLEAR_BALL_BURST, _BURST_INTERVAL_MS
+        )
+        self.action.attack()
 
     def _phase_ult(self) -> None:
         timeout = self.action.SKILL_BURST_TIMEOUT
