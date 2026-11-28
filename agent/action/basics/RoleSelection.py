@@ -323,7 +323,27 @@ class RoleSelection(CustomAction):
         attach = {
             color: str(roster.get(color, "")).strip() for color in TEAM_COLORS
         }
-        self.logger.info("%s attach: %s", TEAM_ROSTER_NODE, attach)
+        self.logger.debug("%s attach: %s", TEAM_ROSTER_NODE, attach)
+        unmapped = [
+            label
+            for label, name, cls_name in (
+                ("主C", attacker, attach["R"]),
+                ("装甲", tank, attach["Y"]),
+                ("支援", support, attach["B"]),
+            )
+            if name and not cls_name
+        ]
+        if unmapped:
+            self.logger.warning(
+                "队伍色位未匹配到战斗策略: %s（该位按无人处理）", "、".join(unmapped)
+            )
+        # 选人完成后只播报一次队伍，战斗内不再逐场打印队伍快照
+        team_line = (
+            f"队伍构成: 支援={support or '无'} "
+            f"主C={attacker or '无'} 装甲={tank or '无'}"
+        )
+        self.logger.info(team_line)
+        self.send_msg(context, team_line)
 
     def _consume_cage_for_role(
         self, role_name: str, update_frequency: str
@@ -378,18 +398,7 @@ class RoleSelection(CustomAction):
         tank_name = team["tank"]
         support_name = team["support"]
 
-        display_tank = tank_name if need_multi and roguelike_equivalent is None else None
-        display_support = (
-            support_name if need_multi and roguelike_equivalent is None else None
-        )
-        self.logger.info(
-            f"排他模式直接选人: pick={pick}, "
-            f"队伍构成: {display_support or '无'} {attacker_name or '无'} {display_tank or '无'}"
-        )
-        self.send_msg(
-            context,
-            f"排他选人: {display_support or '无'} {attacker_name or '无'} {display_tank or '无'}",
-        )
+        self.logger.info(f"排他模式直接选人: pick={pick}")
 
         if not attacker_name:
             self.logger.warning("排他模式 pick 为空或未解析出首发角色")
@@ -587,17 +596,6 @@ class RoleSelection(CustomAction):
         tank_name = best_team.get("tank", {}).get("name")
         support_name = best_team.get("support", {}).get("name")
 
-        # 仅在 need_multi 为 True 且 roguelike_mode 为空(None) 时显示名称，否则显示“无”
-        display_tank_name = tank_name if need_multi and roguelike_equivalent is None else None
-        display_support_name = support_name if need_multi and roguelike_equivalent is None else None
-
-        self.logger.info(
-            f"队伍构成: {display_support_name or '无'} {attacker_name or '无'} {display_tank_name or '无'}"
-        )
-        self.send_msg(
-            context,
-            f"队伍构成: {display_support_name or '无'} {attacker_name or '无'} {display_tank_name or '无'}",
-        )
         if attacker_name and self.find_role(
             context, role_dict, attacker_name, 16 if roguelike_equivalent is None else 5
         ):
@@ -1092,7 +1090,8 @@ class RoleSelection(CustomAction):
                 if w > best[role_type_key]["weight"]:
                     best[role_type_key] = {"name": role_name, "weight": w}
 
-            self.logger.info(f"候选人不足三人, 使用降级策略得到队伍: {best}")
+            self.logger.info("候选人不足三人, 使用降级策略组队")
+            self.logger.debug("降级策略队伍详情: %s", best)
             return self._finalize_team_selection(
                 best, candidates, need_multi=need_multi
             )
@@ -1127,7 +1126,7 @@ class RoleSelection(CustomAction):
                     "weight": combined_candidates[0][1],
                 }
 
-        self.logger.info(f"筛选完成, 最终队伍: {best}")
+        self.logger.debug("筛选完成, 最终队伍: %s", best)
         return self._finalize_team_selection(
             best, candidates, need_multi=need_multi
         )

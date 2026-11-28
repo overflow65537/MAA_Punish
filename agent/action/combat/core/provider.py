@@ -43,7 +43,6 @@ from action.combat.core.team import (
     TEAM_COLORS,
     TeamSnapshot,
     entry_qte_bench_colors,
-    format_team_snapshot_line,
     load_team_roster_from_context,
     roster_from_entry_qte,
     should_infer_team_size_from_qte,
@@ -185,7 +184,6 @@ class CombatCheck(BaseCombatCheck):
                 return TeamSnapshot.solo(fallback)
             combat.current_role_name = resolve_cls_label(snapshot.R)
             logger.debug("进战采用选人名单，跳过 QTE 人数判断")
-            logger.info(format_team_snapshot_line(snapshot))
             return snapshot
 
         image = self._get_frame(context, combat)
@@ -227,5 +225,4 @@ class CombatCheck(BaseCombatCheck):
         if snapshot is None:
             return TeamSnapshot.solo(roster.get("R") or field_cls or GENERIC_CLS_NAME)
 
-        logger.info(format_team_snapshot_line(snapshot))
         return snapshot
