@@ -23,7 +23,7 @@
 状态机（p1/p2 由 ``检查阶段p2_芒星之迹`` 模板区分）::
 
     idle ──► combat
-      ├──[p1] 大招条 ──► ult（确认释放 → QTE → 切人）
+      ├──[p1] 大招条 ──► ult（确认释放 → 切人）
       ├──[p1] 核心被动 ──► 消 1 球 ──►（进 p2 UI）
       ├──[p1] 红/蓝球>3 ──► 三连击消球（3 号位 / 2 号位）
       ├──[p1] 兜底 ──► 连续 4 次普攻
@@ -57,7 +57,7 @@ _DEFAULT_BALL_SLOT = 1
 
 
 class Startrail(BaseRole):
-    """芒星之迹：p1 消球进 p2；p2 长按攒招；大招后 QTE 切人。"""
+    """芒星之迹：p1 消球进 p2；p2 长按攒招；大招后切人。"""
 
     def do_perform(self) -> None:
         if self.combat.context.tasker.stopping:
@@ -155,9 +155,9 @@ class Startrail(BaseRole):
             self.phase = "combat"
             return
 
-        self.action.logger.info("芒星之迹: 大招结束，QTE 切人")
+        self.action.logger.info("芒星之迹: 大招结束，切人")
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.combat.request_role_switch(self)
 
     def on_switch_failed(self) -> None:

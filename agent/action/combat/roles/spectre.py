@@ -32,7 +32,7 @@
     黄球命中: 普攻×3 + 消1号，循环2次 → 回到 p2_scan
     蓝球命中: 长按攻击 700ms → 消1号 → 回到 p2_scan
     RGB 均未命中（仍在二阶段）: p2_ult 放大招
-    大招后: 骇影普通消失 → QTE → switch
+    大招后: 骇影普通消失 → switch
     离开二阶段: switch
 """
 
@@ -229,13 +229,13 @@ class Spectre(BaseRole):
         if self.action.check_status(_P2_NORMAL_NODE):
             self._p2_ult_wait_ticks += 1
             if self._p2_ult_wait_ticks >= _P2_ULT_WAIT_MAX:
-                self.action.logger.info("骇影: 等待普通图标超时，QTE 切人")
+                self.action.logger.info("骇影: 等待普通图标超时，切人")
                 self.action.auxiliary_machine()
-                self.action.use_qte()
+                # self.action.use_qte()  # 停用：QTE 可能意外换人
                 self._finish_p2()
             return
 
-        self.action.logger.info("骇影: 普通图标消失，QTE 切人")
+        self.action.logger.info("骇影: 普通图标消失，切人")
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self._finish_p2()

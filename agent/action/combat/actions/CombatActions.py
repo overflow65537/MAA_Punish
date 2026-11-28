@@ -405,6 +405,10 @@ class CombatActions:
         """
         同时使用 QTE（低代码 qte1 + qte2，上方/下方 QTE 键位各触发一次）。
         不识别、不自动闪避，仅 run_action。
+
+        ⚠️ 已全局停用（各角色调用点均已注释）：qte1/qte2 是右上角的队友换人键，
+        盲点会意外把场上角色换走，导致主 C 掉场、后续输出断档。
+        需要换人请统一走 ``self.combat.request_role_switch(self)``（按色位识别 + 到位校验）。
         """
         self.context.run_action("qte1")
         result = self.context.run_action("qte2")

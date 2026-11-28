@@ -23,7 +23,7 @@
 p1/p2 打法一致，仅按大招次数分支（两次大之间 CD 5s，第二次大后切人）::
 
     idle ──► combat
-      大招可放 ──► ult（连按技能直至能量条消失）──► 辅助机 ──► QTE ──►（第 2 次）切人
+      大招可放 ──► ult（连按技能直至能量条消失）──► 辅助机 ──►（第 2 次）切人
       核心被动 ──► 消 1 号球
       球≥3 ──► 消 2 号球 ──► 25ms ──► 闪避
       兜底 ──► 普攻连段
@@ -118,7 +118,7 @@ class Dirge(BaseRole):
         self.action.logger.info("亡歌: 大招能量条已空")
         self.action.attack()
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self._ult_releasing = False
         self._ult_release_started_at = 0.0
         self._ult_count += 1

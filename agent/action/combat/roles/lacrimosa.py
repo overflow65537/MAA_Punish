@@ -191,7 +191,7 @@ class Lacrimosa(BaseRole):
             return
 
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.combat.request_role_switch(self)
 
     def _phase_enter_core(self) -> None:

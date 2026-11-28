@@ -44,7 +44,7 @@ _CORE_BALL_MS = 3500
 
 
 class Crepuscule(BaseRole):
-    """晖暮：一段大 + 一级 QTE 切人，核心被动长按闪避 + 消球。"""
+    """晖暮：一段大切人，核心被动长按闪避 + 消球。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -112,7 +112,7 @@ class Crepuscule(BaseRole):
     def _phase_ult(self) -> None:
         self.action.use_skill_until_empty()
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.phase = "switch"
 
     def _phase_core(self) -> None:
@@ -125,7 +125,7 @@ class Crepuscule(BaseRole):
             "长按1号球",
             pipeline_override={"长按1号球": {"duration": _CORE_BALL_MS}},
         )
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.action.auxiliary_machine()
         self.phase = "idle"
 

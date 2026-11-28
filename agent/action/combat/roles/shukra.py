@@ -22,7 +22,7 @@
 
 状态机::
 
-    idle ──大招条──► ult_open ──► ult_clear ──► ult_close（QTE）──► switch
+    idle ──大招条──► ult_open ──► ult_clear ──► ult_close ──► switch
       ├──球≥9──► clear_smart ──三消──► clear_ball1 ──球空──► 长按攻击 ──► idle
       └──兜底──► farm ──► idle
 """
@@ -110,7 +110,7 @@ class Shukra(BaseRole):
     def _phase_ult_close(self) -> None:
         self.action.use_skill()
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.phase = "switch"
 
     def _phase_clear_smart(self) -> None:

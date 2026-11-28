@@ -37,7 +37,7 @@ _COMBO_CLEAR_COUNT = 3
 
 
 class Aegis(BaseRole):
-    """铮骨：循环消球/普攻，大招与三连消球穿插 QTE。"""
+    """铮骨：循环消球/普攻，大招与三连消球穿插辅助机。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -97,7 +97,7 @@ class Aegis(BaseRole):
     def _phase_ult(self) -> None:
         self.action.use_skill_until_empty()
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self._loop_ticks += 1
         self.phase = "loop"
 
@@ -107,11 +107,11 @@ class Aegis(BaseRole):
             self._combo_clear_ticks += 1
             return
 
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         if self.action.count_signal_balls() == self._combo_ball_count:
             self.action.dodge()
             self.action.ball_elimination_target()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.action.auxiliary_machine()
         self._loop_ticks += 1
         self.phase = "loop"

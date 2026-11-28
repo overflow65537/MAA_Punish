@@ -22,16 +22,16 @@
 
 状态机::
 
-    idle ──► p1 ──大招条──► p1_ult（确认释放 → QTE）──► p2
+    idle ──► p1 ──大招条──► p1_ult（确认释放）──► p2
               ├──球≥3──► 消球一次 ──► p1
               └──兜底──► 一段连续普攻 ──► p1
 
-    p2 ──满大──► p2_ult（确认释放 → QTE → 切人）
+    p2 ──满大──► p2_ult（确认释放 → 切人）
        ├──球≥3──► 消球一次 ──► p2
        ├──核心被动（球数已读且<3）──► 按住普攻（≤5s，满大则放大）──► p2_ult
        └──兜底──► 普攻 ──► p2
 
-进 p2：p1 大招 + QTE。出 p2：仅 p2 大招 + QTE + 切人。
+进 p2：p1 大招。出 p2：仅 p2 大招 + 切人（QTE 已停用：盲点换人键会意外换人）。
 核心被动识别节点 ``检查核心被动_灼惘`` 由低代码 Pipeline 配置（Geiravor.jsonc）。
 """
 
@@ -133,7 +133,7 @@ class Geiravor(BaseRole):
             return
 
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self._enter_p2()
 
     def _phase_p2(self) -> None:
@@ -165,9 +165,9 @@ class Geiravor(BaseRole):
             self.phase = "p2"
             return
 
-        self.action.logger.info("灼惘: p2 大招结束，QTE 切人")
+        self.action.logger.info("灼惘: p2 大招结束，切人")
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.combat.request_role_switch(self)
 
     def on_switch_failed(self) -> None:

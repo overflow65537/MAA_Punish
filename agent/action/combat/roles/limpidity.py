@@ -26,7 +26,7 @@
       ├──p1_post_ult 超时──► idle
       ├──p1_post_ult 识别普攻2──► p2 分支
       ├──普攻1消球──► p1_clear ──► idle
-      ├──普攻2──► p2_farm（持续普攻，有球消球）──► p2_core_wait ──► p2_finish ──► p2_burst ──► use_qte ──► switch
+      ├──普攻2──► p2_farm（持续普攻，有球消球）──► p2_core_wait ──► p2_finish ──► p2_burst ──► switch
       └──兜底──► farm ──► idle
 """
 
@@ -218,7 +218,7 @@ class Limpidity(BaseRole):
         self.action.use_skill_until_empty()
         self.action.auxiliary_machine()
         self.action.logger.info("霁梦: 映天地渡你新生")
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.phase = "switch"
 
     def _phase_farm(self) -> None:

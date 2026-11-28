@@ -56,10 +56,10 @@ def done_attack(role: BaseRole) -> bool:
 
 
 def finish_switch(role: BaseRole, *, attack_first: bool = False) -> None:
-    """切人收尾：可选先普攻，释放 QTE，进入 switch phase。"""
+    """切人收尾：可选先普攻，进入 switch phase（QTE 已停用，避免意外换人）。"""
     if attack_first:
         role.action.attack()
-    role.action.use_qte()
+    # role.action.use_qte()  # 停用：QTE 可能意外换人
     role.phase = role.SWITCH_PHASE
 
 
