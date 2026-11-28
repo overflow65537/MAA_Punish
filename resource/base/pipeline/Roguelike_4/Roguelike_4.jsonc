@@ -195,6 +195,7 @@
             "指数确认_寒境曙光",
             "寒境曙光主界面",
             "挑战失败_寒境曙光",
+            "[JumpBack]行动点不足_寒境曙光",
             "[JumpBack]行动点不足2_寒境曙光",
             "[JumpBack]纯色地块_寒境曙光",
             "[JumpBack]事件识别_寒境曙光_yolo",
@@ -474,6 +475,59 @@
                 ]
             }
         }
+    },
+    "行动点不足_寒境曙光": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    363,
+                                    185,
+                                    660,
+                                    249
+                                ],
+                                "expected": "行动点不足"
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    616,
+                                    333,
+                                    398,
+                                    248
+                                ],
+                                "expected": "确定"
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "事件完成_寒境曙光",
+            "挑战失败_寒境曙光_reco",
+            "[JumpBack]点击空白处关闭",
+            "[JumpBack]驻扎点报警_寒境曙光",
+            "[JumpBack]支援等级提升_寒境曙光",
+            "[JumpBack]选择军事支援_寒境曙光",
+            "[JumpBack]选择经济支援_寒境曙光",
+            "[JumpBack]选择基建支援_寒境曙光",
+            "[JumpBack]关闭奖励_寒境曙光"
+        ]
     },
     "行动点不足2_寒境曙光": {
         "recognition": {
@@ -1292,6 +1346,7 @@
         "post_delay": 0,
         "rate_limit": 0,
         "next": [
+            "行动点不足_寒境曙光",
             "行动点不足2_寒境曙光",
             "纯色地块_寒境曙光",
             "战斗地块_寒境曙光",
