@@ -71,6 +71,13 @@ class CombatTask:
     SWITCH_STUB = False
     SWITCH_DISABLED = False
 
+    # 防卡死：单次战斗超过 RETREAT_AFTER_S 后持续按住后退；每 RETREAT_REPRESS_S 重按一次防 ADB 断触
+    RETREAT_AFTER_S = 120.0
+    RETREAT_REPRESS_S = 0.2
+    RETREAT_ADB_POINT = (184, 622)  # box [184,622,1,1] 的中心
+    RETREAT_ADB_CONTACT = 1  # 与普攻/技能（contact 0）分开，避免按住被点击打断
+    RETREAT_WIN32_KEY = 83  # 'S'
+
     def __init__(
         self,
         context: Context,
@@ -132,6 +139,11 @@ class CombatTask:
         self._role_swap_cd_until: dict[str, float] = {}
         self.current_field_since: float = 0.0
 
+        self._combat_started_at = 0.0
+        self._retreat_active = False
+        self._retreat_next_press_at = 0.0
+        self._retreat_spec: tuple[str, int] | None = None
+
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
 
@@ -152,6 +164,7 @@ class CombatTask:
         self._last_in_combat_time = time.monotonic()
         self.combat_ui_visible = True
         self.logger.info("进入战斗")
+        self._combat_started_at = time.monotonic()
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -165,12 +178,14 @@ class CombatTask:
                     break
 
                 self._capture_frame()
+                self._update_retreat()
                 exit_reason = self._check_combat_presence()
                 if exit_reason:
                     self.out_of_combat_reason = exit_reason
                     break
 
                 self.perform()
+                self._update_retreat()
 
                 if self.combat_check.combat_end_condition(self.context, self):
                     self.out_of_combat_reason = "combat_end_condition"
@@ -741,6 +756,7 @@ class CombatTask:
 
     def combat_end(self) -> None:
         """战斗结束清理。"""
+        self._release_retreat()
         self._in_combat = False
         self.combat_ui_visible = False
         self.frame = None
@@ -755,6 +771,72 @@ class CombatTask:
         self._hp_zero_since = None
         reason = self.out_of_combat_reason or "unknown"
         self.logger.info("战斗结束: %s", reason)
+
+    # ── 后退保底：战斗超时后持续按住后退防卡死（只下发指令，不阻塞状态机） ──
+
+    def _retreat_input_spec(self) -> tuple[str, int]:
+        """按控制器类型返回后退输入：Win32 用 S 键，其余用触屏触点。"""
+        if self._retreat_spec is None:
+            try:
+                info = self.context.tasker.controller.info or {}
+            except Exception:
+                info = {}
+            if str(info.get("type", "")).lower() == "win32":
+                self._retreat_spec = ("key", self.RETREAT_WIN32_KEY)
+            else:
+                self._retreat_spec = ("touch", self.RETREAT_ADB_CONTACT)
+        return self._retreat_spec
+
+    def _retreat_send(self, press: bool) -> bool:
+        """下发按下/抬起指令；不等待 controller 执行，不影响当前动作。"""
+        kind, value = self._retreat_input_spec()
+        controller = self.context.tasker.controller
+        try:
+            if kind == "key":
+                if press:
+                    controller.post_key_down(value)
+                else:
+                    controller.post_key_up(value)
+            elif press:
+                x, y = self.RETREAT_ADB_POINT
+                controller.post_touch_down(x, y, contact=value)
+            else:
+                controller.post_touch_up(contact=value)
+        except Exception:
+            self.logger.exception("后退%s失败", "按下" if press else "抬起")
+            return False
+        self.logger.debug("后退%s (%s=%s)", "按下" if press else "抬起", kind, value)
+        return True
+
+    def _update_retreat(self) -> None:
+        """超时后持续按住后退，并每 RETREAT_REPRESS_S 重按一次防 ADB 断触。"""
+        now = time.monotonic()
+        if self._combat_started_at <= 0:
+            return
+        if not self._retreat_active:
+            if now - self._combat_started_at < self.RETREAT_AFTER_S:
+                return
+            self._retreat_active = True
+            self._retreat_next_press_at = now
+            self.logger.info(
+                "战斗已持续 %.0fs，按住后退防卡死（每 %.1fs 重按一次防断触）",
+                now - self._combat_started_at,
+                self.RETREAT_REPRESS_S,
+            )
+        if now < self._retreat_next_press_at:
+            return
+        self._retreat_send(True)
+        self._retreat_next_press_at = now + self.RETREAT_REPRESS_S
+
+    def _release_retreat(self) -> None:
+        """战斗结束：抬起后退（若仍按住）。"""
+        if self._retreat_active:
+            self._retreat_send(False)
+            self.logger.debug("战斗结束，抬起后退")
+        self._retreat_active = False
+        self._retreat_next_press_at = 0.0
+        self._retreat_spec = None
+        self._combat_started_at = 0.0
 
     def _capture_frame(self) -> Any:
         """每轮循环截屏一次，供 in_combat / in_outer_interface 等复用。"""
