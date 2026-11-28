@@ -726,7 +726,6 @@ class RoleSelection(CustomAction):
             self.logger.info(f"角色元素要求: {role_element}")
             context.run_task(role_element)
 
-        miss_count = 0
         for _ in range(max_try):
             image = context.tasker.controller.post_screencap().wait().get()
             _image_cache.append(image)
@@ -757,12 +756,6 @@ class RoleSelection(CustomAction):
                 if box is None:
                     self.logger.warning("角色 %s 识别命中但 box 为空, 继续滑动", role_name)
                     context.run_action("滑动_选人")
-                    miss_count += 1
-                    if miss_count >= 3:
-                        self.logger.info("连续 miss 达到阈值, 反向滑动回顶部")
-                        for _ in range(miss_count):
-                            context.run_action("反向滑动_选人")
-                        miss_count = 0
                     continue
                 click_x = box[0] + 34
                 click_y = box[1] + 40
@@ -781,13 +774,7 @@ class RoleSelection(CustomAction):
                         f"角色 {role_name} 4 次点击后仍未识别到编入队伍, 放弃编入"
                     )
                 return enrolled
-            miss_count += 1
             context.run_action("滑动_选人")
-            if miss_count >= 3:
-                self.logger.info("连续 miss 达到阈值, 反向滑动回顶部")
-                for _ in range(miss_count):
-                    context.run_action("反向滑动_选人")
-                miss_count = 0
         self.logger.info(f"未找到{role_name}")
         self.send_msg(context, f"未找到{role_name}")
         for idx, error_image in enumerate(_image_cache):
