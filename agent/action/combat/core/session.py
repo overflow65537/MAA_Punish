@@ -63,6 +63,8 @@ class CombatTask:
     WAIT_POLL_INTERVAL = 0.2
     COMBAT_UI_LOST_TIMEOUT = 8.0
     HP_ZERO_TIMEOUT = 5.0
+    # idle 状态用闪避键确认战斗 UI 还在：从「最后一次看到」算起超过该时长即判丢失
+    COMBAT_IDLE_DODGE_TIMEOUT = 20.0
     SWITCH_COOLDOWN = 15.0  # 离场后再上场 CD（每色位独立）
     FIELD_MIN_STAY = 5.0  # 上场后最少站场才可再切走（防抖）
     SWITCH_FAIL_COOLDOWN = 2.0
@@ -86,6 +88,7 @@ class CombatTask:
         sleep_check_interval: float | None = None,
         combat_ui_lost_timeout: float | None = None,
         hp_zero_timeout: float | None = None,
+        idle_dodge_timeout: float | None = None,
         switch_cooldown: float | None = None,
         switch_fail_cooldown: float | None = None,
         field_min_stay: float | None = None,
@@ -108,6 +111,11 @@ class CombatTask:
         self.hp_zero_timeout = (
             hp_zero_timeout if hp_zero_timeout is not None else self.HP_ZERO_TIMEOUT
         )
+        self.idle_dodge_timeout = (
+            idle_dodge_timeout
+            if idle_dodge_timeout is not None
+            else self.COMBAT_IDLE_DODGE_TIMEOUT
+        )
         self.switch_cooldown = (
             switch_cooldown if switch_cooldown is not None else self.SWITCH_COOLDOWN
         )
@@ -127,6 +135,7 @@ class CombatTask:
         self.loop_count = 0
         self._last_in_combat_time = 0.0
         self._hp_zero_since: float | None = None
+        self._last_dodge_seen_time: float | None = None
         self.frame: Any | None = None
 
         self.team: TeamSnapshot | None = None
@@ -767,6 +776,7 @@ class CombatTask:
         self._role_swap_cd_until = {}
         self.current_field_since = 0.0
         self._hp_zero_since = None
+        self._last_dodge_seen_time = None
         reason = self.out_of_combat_reason or "unknown"
         self.logger.info("战斗结束: %s", reason)
 
@@ -833,7 +843,7 @@ class CombatTask:
         if self.combat_check.in_combat(self.context, self):
             self.combat_ui_visible = True
             self._last_in_combat_time = time.monotonic()
-            return ""
+            return self._check_idle_combat_ui()
 
         self.combat_ui_visible = False
 
@@ -849,6 +859,38 @@ class CombatTask:
             )
             return "combat_ui_lost"
         return ""
+
+    def _check_idle_combat_ui(self) -> str:
+        """
+        idle 时用闪避键确认战斗 UI 是否还在。
+
+        只在该角色空闲时取样：看到闪避键就记下时间；之后某次空闲看不到，
+        用「距离上次看到」的时长判断。超过阈值说明画面只剩右上角「战斗中」
+        模板、底部按钮已经不在（剧情对话/弹窗盖住战斗界面），判为 UI 丢失。
+        """
+        role = self.get_current_role()
+        if role is not None and role.phase != "idle":
+            return ""
+
+        now = time.monotonic()
+        if is_dodge_button_visible(self.context, self.frame):
+            self._last_dodge_seen_time = now
+            return ""
+
+        if self._last_dodge_seen_time is None:
+            # 整场都没见过闪避键（资源模板不匹配等），不据此退战
+            return ""
+
+        elapsed = now - self._last_dodge_seen_time
+        if elapsed < self.idle_dodge_timeout:
+            return ""
+
+        self.logger.info(
+            "闪避键连续 %.1fs 未识别 (阈值 %.1fs)，判定战斗 UI 丢失",
+            elapsed,
+            self.idle_dodge_timeout,
+        )
+        return "combat_ui_lost"
 
     def _check_hp_zero_exit(self) -> str:
         """当前血量连续为 0 达到阈值则退战；读到非 0 会重置计时。"""
