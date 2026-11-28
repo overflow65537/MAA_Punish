@@ -72,11 +72,10 @@ class CombatTask:
     SWITCH_DISABLED = False
 
     # 防卡死：单次战斗超过 RETREAT_AFTER_S 后持续按住后退；每 RETREAT_REPRESS_S 重按一次防 ADB 断触
-    RETREAT_AFTER_S = 120.0
-    RETREAT_REPRESS_S = 0.2
-    RETREAT_ADB_POINT = (184, 622)  # box [184,622,1,1] 的中心
-    RETREAT_ADB_CONTACT = 1  # 与普攻/技能（contact 0）分开，避免按住被点击打断
-    RETREAT_WIN32_KEY = 83  # 'S'
+    RETREAT_AFTER_S = 30.0
+    RETREAT_REPRESS_S = 10.0
+    RETREAT_PRESS_NODE = "按下后退"  # 低代码动作：ADB 为 TouchDown / Win32 为 KeyDown S
+    RETREAT_RELEASE_NODE = "松开后退"  # 低代码动作：ADB 为 TouchUp / Win32 为 KeyUp S
 
     def __init__(
         self,
@@ -142,7 +141,6 @@ class CombatTask:
         self._combat_started_at = 0.0
         self._retreat_active = False
         self._retreat_next_press_at = 0.0
-        self._retreat_spec: tuple[str, int] | None = None
 
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
@@ -772,40 +770,17 @@ class CombatTask:
         reason = self.out_of_combat_reason or "unknown"
         self.logger.info("战斗结束: %s", reason)
 
-    # ── 后退保底：战斗超时后持续按住后退防卡死（只下发指令，不阻塞状态机） ──
-
-    def _retreat_input_spec(self) -> tuple[str, int]:
-        """按控制器类型返回后退输入：Win32 用 S 键，其余用触屏触点。"""
-        if self._retreat_spec is None:
-            try:
-                info = self.context.tasker.controller.info or {}
-            except Exception:
-                info = {}
-            if str(info.get("type", "")).lower() == "win32":
-                self._retreat_spec = ("key", self.RETREAT_WIN32_KEY)
-            else:
-                self._retreat_spec = ("touch", self.RETREAT_ADB_CONTACT)
-        return self._retreat_spec
+    # ── 后退保底：战斗超时后持续按住后退防卡死（动作在低代码里按平台定义） ──
 
     def _retreat_send(self, press: bool) -> bool:
-        """下发按下/抬起指令；不等待 controller 执行，不影响当前动作。"""
-        kind, value = self._retreat_input_spec()
-        controller = self.context.tasker.controller
+        """运行动作节点「按下后退 / 松开后退」（低代码按 ADB / Win32 分别实现）。"""
+        node = self.RETREAT_PRESS_NODE if press else self.RETREAT_RELEASE_NODE
         try:
-            if kind == "key":
-                if press:
-                    controller.post_key_down(value)
-                else:
-                    controller.post_key_up(value)
-            elif press:
-                x, y = self.RETREAT_ADB_POINT
-                controller.post_touch_down(x, y, contact=value)
-            else:
-                controller.post_touch_up(contact=value)
+            self.context.run_action(node)
         except Exception:
-            self.logger.exception("后退%s失败", "按下" if press else "抬起")
+            self.logger.exception("后退动作失败: %s", node)
             return False
-        self.logger.debug("后退%s (%s=%s)", "按下" if press else "抬起", kind, value)
+        self.logger.debug("后退%s (%s)", "按下" if press else "抬起", node)
         return True
 
     def _update_retreat(self) -> None:
@@ -835,7 +810,6 @@ class CombatTask:
             self.logger.debug("战斗结束，抬起后退")
         self._retreat_active = False
         self._retreat_next_press_at = 0.0
-        self._retreat_spec = None
         self._combat_started_at = 0.0
 
     def _capture_frame(self) -> Any:
