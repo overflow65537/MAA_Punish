@@ -40,6 +40,8 @@ class MainStoryLatestLevel(CustomRecognition):
         prefix:        关卡编号前缀（不含 "-"），如 "9" 匹配 9-1 ~ 9-13
         target_prefix: 目标节点名前缀，如 "09_关卡_9-" 拼成 09_关卡_9-7
         max_level:     关卡编号上限，超出视为 OCR 噪声（可选）
+        pick:          max（默认，取屏内最大关卡）| min（取屏内最小关卡，
+                       配合"后继判定链"从最早可见关卡开始逐个判定到当前关）
     """
 
     def analyze(
@@ -59,6 +61,7 @@ class MainStoryLatestLevel(CustomRecognition):
         prefix = str(param.get("prefix") or "")
         target_prefix = str(param.get("target_prefix") or "")
         max_level = int(param.get("max_level") or 0)
+        pick = str(param.get("pick") or "max").lower()
         if not prefix or not target_prefix:
             logger.error(
                 f"[MainStoryLatestLevel] 缺少 prefix / target_prefix, param={param!r}"
@@ -104,7 +107,10 @@ class MainStoryLatestLevel(CustomRecognition):
             )
             return None
 
-        level, best = max(levels, key=lambda item: item[0])
+        if pick == "min":
+            level, best = min(levels, key=lambda item: item[0])
+        else:
+            level, best = max(levels, key=lambda item: item[0])
         next_node = f"{target_prefix}{level}"
         overridden = context.override_next(argv.node_name, [next_node])
         logger.info(
