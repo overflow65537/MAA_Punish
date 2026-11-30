@@ -1139,8 +1139,37 @@
             "[JumpBack]选择装备_矩阵循生",
             "[JumpBack]离开_寒境曙光",
             "[JumpBack]熵值通知_矩阵循生",
+            "[JumpBack]意外点击_成员套装",
             "[JumpBack]领取熵值奖励_矩阵循生"
         ]
+    },
+    "意外点击_成员套装": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    0,
+                                    0,
+                                    253,
+                                    191
+                                ],
+                                "expected": "成员套装"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 5000
     },
     "熵值通知_矩阵循生": {
         "recognition": {
