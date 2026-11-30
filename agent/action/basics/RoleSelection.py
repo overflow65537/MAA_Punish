@@ -26,6 +26,7 @@ MAA_Punish 选择角色
 attach / custom_action_param 可选 weight_mode：
 - standard：滑动识别角色后按战力、属性、代数等计算权重并配队。
 - exclusive（自行选择角色 / 排他）：跳过识别与权重，直接按 pick 名单查找并编入；不含试用角色。
+  pick 首个角色固定编入主C（红位），其余按角色类型补装甲/支援位；同一角色只编入一次。
   须在任务 JSON 的 attach 中显式设置，不会自动启用。
 """
 
@@ -300,31 +301,50 @@ class RoleSelection(CustomAction):
     def _team_from_exclusive_pick(
         self, pick: list, need_multi: bool
     ) -> dict[str, str | None]:
-        names = [
-            self._normalize_exclusive_name(p)
-            for p in pick
-            if isinstance(p, str) and p.strip()
-        ]
+        """按 pick 名单排出三个色位，同一角色最多占一个色位。
+
+        首个 pick 固定编入主C（红位）：红位必须有人才能进战，用户为这一场挑的
+        第一个角色就是场上角色，和它本身是进攻/装甲/支援型无关。
+        其余 pick 按角色类型补装甲（黄）/支援（蓝）位；补不进的不编入，只记一条
+        日志。
+
+        不能先按类型归位、再用 ``names[0]`` 回填主C：支援/装甲型角色会先落到
+        自己的色位，随后被回填成主C，同一角色同时占两个色位——第二个色位每次
+        都要空找一轮 ``max_try`` 才失败，配队结果还会写成"支援=主C=同一人"
+        （现场：pick=['布偶熊·骇影'] → 支援=主C=布偶熊·骇影）。
+        """
+        names: list[str] = []
+        for entry in pick:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            name = self._normalize_exclusive_name(entry)
+            # 同一角色重复出现（含本体 + [试用] 后缀）只认第一次
+            if name and name not in names:
+                names.append(name)
         if not names:
             return {"attacker": None, "tank": None, "support": None}
-        if not need_multi:
-            return {"attacker": names[0], "tank": None, "support": None}
-
-        if all(self._role_type_key(name) == "attacker" for name in names):
-            self.logger.info("排他模式：角色库仅有进攻型，只编入一名角色: %s", names[0])
-            return {"attacker": names[0], "tank": None, "support": None}
 
         team: dict[str, str | None] = {
-            "attacker": None,
+            "attacker": names[0],
             "tank": None,
             "support": None,
         }
-        for name in names:
+        if not need_multi:
+            return team
+
+        skipped: list[str] = []
+        for name in names[1:]:
             role_type = self._role_type_key(name)
-            if role_type in team and team[role_type] is None:
+            if role_type in ("tank", "support") and team[role_type] is None:
                 team[role_type] = name
-        if team["attacker"] is None:
-            team["attacker"] = names[0]
+            else:
+                skipped.append(name)
+        if skipped:
+            self.logger.info(
+                "排他模式: 主C 固定为 %s, 其余 pick 不再编入: %s",
+                names[0],
+                "、".join(skipped),
+            )
         return team
 
     def _publish_combat_team_roster(

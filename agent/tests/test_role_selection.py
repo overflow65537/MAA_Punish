@@ -1,4 +1,4 @@
-"""选人链路两处缺陷的回归测试。
+"""选人链路三处缺陷的回归测试。
 
 1. 战力读数只往大覆盖：同一角色同页多个命中位置，最后一个（边缘半张卡、
    读不到）不能把前面读到的真实战力覆盖成 0（v3.12.13 日志里誓焰 7408 → 0）。
@@ -8,6 +8,8 @@
    现在资源里另加了「找到本体」= And(识别角色, 识别非试用角色)：后者是角标橙色的
    补集，角标盖住的那块使试用卡计数天然更低，Score 排序后取到无角标那张。
    Python 只负责按 trial 选节点名，颜色/排序/box_index 全在资源里。
+3. 排他模式配队：同一角色不能同时占两个色位（pick=['布偶熊·骇影'] 曾配成
+   支援=主C=同一人，还多花 40 秒去蓝位空找一遍）。
 """
 
 from __future__ import annotations
@@ -297,3 +299,126 @@ class TestFindRoleClicksChosenCard:
 
         selection.find_role(context, ROLE_DICT, "露西亚·深红囚影", max_try=1)
         assert (138, 117) not in context.tasker.controller.clicks
+
+
+class _ExclusiveContext(_ScriptedContext):
+    """排他模式用的 Context：记下 run_task 调用，识别结果按脚本给。"""
+
+    MESSAGE_NODE_PREFIX = "发送消息_"
+
+    def __init__(self, box: Rect = Rect(94, 304, 93, 91)) -> None:
+        super().__init__(boxes=[box], power_text_by_box={}, trial_boxes=set())
+        self.tasks: list[str] = []
+
+    def run_task(
+        self,
+        entry: str,
+        pipeline_override: dict[str, Any] | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        self.tasks.append(entry)
+        return None
+
+    def steps(self) -> list[str]:
+        """除「发送消息」节点外的 run_task 序列。"""
+        return [
+            entry
+            for entry in self.tasks
+            if not entry.startswith(self.MESSAGE_NODE_PREFIX)
+        ]
+
+    def roster_attach(self) -> dict[str, str]:
+        patch = self.node_data.get("战斗队伍色位") or {}
+        return patch.get("attach") or {}
+
+
+SUPPORT_A = "布偶熊·骇影"
+SUPPORT_B = "莉莉丝·谬影"
+ATTACKER_A = "露西亚·逆冕"
+ATTACKER_B = "里·超刻"
+TANK_A = "七实·芒星之迹"
+
+
+class TestExclusivePickTeam:
+    """排他模式：同一角色不能同时占两个色位。
+
+    现场（v3.12.x）：pick=['布偶熊·骇影']（Support 型）→ 先按类型落到支援位，
+    再用 names[0] 回填主C，配队结果写成"支援=主C=布偶熊·骇影"，随后还去蓝位
+    空找了 40 秒（max_try=16）才报未找到。
+    """
+
+    def test_single_support_pick_lands_in_attacker_slot_only(self):
+        team = RoleSelection()._team_from_exclusive_pick([SUPPORT_A], True)
+
+        assert team == {"attacker": SUPPORT_A, "tank": None, "support": None}
+
+    def test_single_tank_pick_lands_in_attacker_slot_only(self):
+        team = RoleSelection()._team_from_exclusive_pick([TANK_A], True)
+
+        assert team == {"attacker": TANK_A, "tank": None, "support": None}
+
+    @pytest.mark.parametrize(
+        "pick, expected",
+        [
+            ([SUPPORT_A, SUPPORT_B], {"attacker": SUPPORT_A, "tank": None, "support": SUPPORT_B}),
+            ([SUPPORT_A, TANK_A], {"attacker": SUPPORT_A, "tank": TANK_A, "support": None}),
+            # 多出来的进攻型没有空位，只编入首个主C
+            ([ATTACKER_A, ATTACKER_B], {"attacker": ATTACKER_A, "tank": None, "support": None}),
+            # 重复名单（含 [试用] 后缀）只算一个角色
+            ([SUPPORT_A, SUPPORT_A], {"attacker": SUPPORT_A, "tank": None, "support": None}),
+            (
+                [SUPPORT_A, SUPPORT_A + "[试用]"],
+                {"attacker": SUPPORT_A, "tank": None, "support": None},
+            ),
+            ([], {"attacker": None, "tank": None, "support": None}),
+        ],
+    )
+    def test_no_role_occupies_two_slots(self, pick, expected):
+        team = RoleSelection()._team_from_exclusive_pick(pick, True)
+
+        assert team == expected
+        placed = [name for name in team.values() if name]
+        assert len(placed) == len(set(placed))
+
+    def test_need_multi_false_keeps_only_attacker(self):
+        team = RoleSelection()._team_from_exclusive_pick(
+            [ATTACKER_A, SUPPORT_A], False
+        )
+
+        assert team == {"attacker": ATTACKER_A, "tank": None, "support": None}
+
+
+class TestRunExclusivePick:
+    """跑一遍 _run_exclusive_pick：只能编入一次，色位快照不能出现同一人两次。"""
+
+    def _run(self, pick: list[str]) -> _ExclusiveContext:
+        selection = RoleSelection()
+        context = _ExclusiveContext()
+        selection._run_exclusive_pick(
+            context,
+            pick=pick,
+            need_multi=True,
+            cage=False,
+            roguelike_equivalent=None,
+            update_frequency="weekly",
+        )
+        return context
+
+    def test_single_support_pick_is_enrolled_once(self):
+        context = self._run([SUPPORT_A])
+
+        # 只点了一次卡，也只确认编入一次；不再打开黄/蓝位重复找同一角色
+        assert context.tasker.controller.clicks == [(128, 344)]
+        assert context.steps() == ["打开冰属性", "编入队伍"]
+        attach = context.roster_attach()
+        assert attach == {"R": "Spectre", "B": "", "Y": ""}
+        assert list(attach.values()).count("Spectre") == 1
+
+    def test_two_picks_fill_support_slot_once(self):
+        context = self._run([SUPPORT_A, SUPPORT_B])
+
+        assert context.steps().count("编入队伍") == 2
+        assert context.steps().count("打开蓝色位置") == 1
+        attach = context.roster_attach()
+        assert attach == {"R": "Spectre", "B": "Daemonissa", "Y": ""}
