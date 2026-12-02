@@ -19,28 +19,33 @@ class LoggerComponent:
         self.close()
 
     def _setup_logger(self, name: str) -> logging.Logger:
-        os.makedirs(LOG_DIR, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d")
-        log_file_path = os.path.join(LOG_DIR, f"custom_{timestamp}.log")
-
         logger = logging.getLogger(f"agent.{name}")
         logger.setLevel(logging.DEBUG)
         for handler in logger.handlers[:]:
             logger.removeHandler(handler)
         logger.propagate = False
 
-        file_handler = logging.FileHandler(
-            log_file_path, mode="a", encoding="utf-8"
-        )
-        file_handler.setLevel(logging.DEBUG)
-        file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
-
-        logger.addHandler(file_handler)
-
         stream_handler = logging.StreamHandler(stream=sys.stdout)
         stream_handler.setLevel(logging.DEBUG)
         stream_handler.setFormatter(logging.Formatter(LOG_FORMAT))
         logger.addHandler(stream_handler)
+
+        # 日志文件只是附加产物：目录不可建、文件被其它进程占用（Windows 上很常见）、
+        # 只读挂载等情况下退化成 console-only，不能让日志初始化把任务或单测打挂。
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            timestamp = datetime.now().strftime("%Y%m%d")
+            log_file_path = os.path.join(LOG_DIR, f"custom_{timestamp}.log")
+            file_handler = logging.FileHandler(
+                log_file_path, mode="a", encoding="utf-8"
+            )
+        except OSError as exc:
+            logger.warning("无法写入日志文件，退化为仅控制台输出: %s", exc)
+            return logger
+
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        logger.addHandler(file_handler)
         return logger
 
     def _clear_old_logs(self):
