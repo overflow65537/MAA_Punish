@@ -2,15 +2,8 @@
 
 from __future__ import annotations
 
-import datetime
 import json
-import tempfile
 from pathlib import Path
-from types import SimpleNamespace
-
-import pytest
-
-from action.basics import role_cache_policy as policy
 
 OPTIONS_PATH = (
     Path(__file__).resolve().parents[2] / "options" / "global_option.json"
@@ -18,6 +11,17 @@ OPTIONS_PATH = (
 CACHE_NODE = "检查box缓存"
 FREQ_OPTION = "角色缓存更新频率"
 HOUR_OPTION = "角色缓存刷新时间"
+PREFIX_OPTION = "角色缓存账号前缀"
+# 新链里会读 cache_prefix 的节点：选项必须全部写到，否则会出现"扫描写了前缀、
+# 计划队伍读默认文件"这种半截生效（多账号下表现为缓存永远是空的）。
+PREFIX_NODES = (
+    "检查box缓存",
+    "扫描角色",
+    "计划队伍",
+    "选人_R",
+    "选人_Y",
+    "选人_B",
+)
 
 
 def _load_options() -> dict:
@@ -68,14 +72,16 @@ class TestOptionChannel:
         assert not (freq_keys & hour_keys)
 
     def test_prefix_option_targets_new_chain_nodes(self):
-        """账号前缀要写到新链的节点上（扫描/计划/写入都读自己节点的 attach）。"""
+        """账号前缀要写到新链的每个消费节点上（扫描/计划/写入都读自己的 attach）。"""
         data = _load_options()
-        prefix_nodes = [
+
+        covered = {
             node
-            for node in ("检查box缓存", "扫描角色", "选人_R", "选人_Y", "选人_B")
-            if _attach_keys(data["option"]["角色缓存账号前缀"], node) == {"cache_prefix"}
-        ]
-        assert len(prefix_nodes) == 5
+            for node in PREFIX_NODES
+            if _attach_keys(data["option"][PREFIX_OPTION], node) == {"cache_prefix"}
+        }
+
+        assert covered == set(PREFIX_NODES), f"前缀没写到: {sorted(set(PREFIX_NODES) - covered)}"
 
     def test_at_most_one_option_writes_param_on_cache_node(self):
         data = _load_options()
@@ -87,63 +93,3 @@ class TestOptionChannel:
             in json.dumps(override.get(CACHE_NODE) or {}, ensure_ascii=False)
         ]
         assert len(writers) <= 1, f"{CACHE_NODE} 上多个选项写 param: {writers}"
-
-
-class _FakeLogger:
-    def __init__(self) -> None:
-        self.messages: list[str] = []
-
-    def _record(self, msg, *args) -> None:
-        self.messages.append(msg % args if args else str(msg))
-
-    def info(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def warning(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def debug(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def error(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def joined(self) -> str:
-        return "\n".join(self.messages)
-
-
-class _FakeContext:
-    def __init__(self, node_data: dict) -> None:
-        self._node_data = node_data
-
-    def get_node_data(self, name: str):
-        return self._node_data
-
-
-@pytest.fixture
-def cache_file():
-    # 不用 pytest 的 tmp_path：本机 %TEMP%\pytest-of-errov 目录 ACL 异常
-    with tempfile.TemporaryDirectory(prefix="maa_punish_cache_") as directory:
-        yield Path(directory) / "role_cache.json"
-
-
-def _prepare(cache_file: Path, monkeypatch, cache_data: dict | None) -> _FakeLogger:
-    if cache_data is not None:
-        policy.write_cache_data(cache_data, cache_file)
-    monkeypatch.setattr(policy, "cache_path", lambda prefix=None: cache_file)
-    logger = _FakeLogger()
-    monkeypatch.setattr(
-        cache_role_module,
-        "LoggerComponent",
-        lambda name: SimpleNamespace(logger=logger),
-    )
-    return logger
-
-
-def _stale_cache() -> dict:
-    return {
-        "main_update_at": (
-            datetime.datetime.now() - datetime.timedelta(days=30)
-        ).timestamp(),
-        "focus": {"角色A": {"cage": 1}},
-    }

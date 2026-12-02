@@ -5,7 +5,12 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from action.basics.PlanTeamAction import PlanTeam, build_patch, next_after
+from action.basics.PlanTeamAction import (
+    PlanTeam,
+    build_patch,
+    next_after,
+    on_error_after,
+)
 from action.basics.selection import cache as box_cache
 from action.basics.selection.cache import BoxCache, save
 from action.basics.selection.types import Card, TeamPlan
@@ -68,7 +73,7 @@ class TestBuildPatch:
 
         assert patch["选人_R"]["attach"]["pick"] == "A"
         assert patch["选人_B"]["attach"]["pick"] == "C"
-        assert "选人_Y" not in patch  # 空位不写名字
+        assert "attach" not in patch.get("选人_Y", {})  # 空位不写名字
 
     def test_always_sets_three_nexts(self):
         patch = build_patch(TeamPlan(R="A"))
@@ -76,6 +81,21 @@ class TestBuildPatch:
         assert patch["写色位_R"]["next"] == ["作战开始"]
         assert patch["写色位_Y"]["next"] == ["作战开始"]
         assert patch["写色位_B"]["next"] == ["作战开始"]
+
+
+class TestOnErrorAfter:
+    def test_b_present_keeps_blue_slot_exit(self):
+        assert on_error_after(TeamPlan(R="A", Y="B", B="C")) == {
+            "选人_Y": ["返回_为下一位"],
+            "编入_Y": ["返回_为下一位"],
+        }
+
+    def test_b_absent_finishes_directly(self):
+        """B 是空的：Y 失败不能去点空的蓝位，直接收场。"""
+        on_error = on_error_after(TeamPlan(R="A", Y="B"))
+
+        assert on_error["选人_Y"] == ["返回_收尾"]
+        assert on_error["编入_Y"] == ["返回_收尾"]
 
 
 class TestRun:
@@ -134,31 +154,53 @@ class TestRun:
         patch = context.pipeline_overrides[-1]
         assert patch["写色位_R"]["next"] == ["作战开始"]
 
-    def test_legacy_element_bridge(self, tmp_path, monkeypatch):
-        """区域节点仍把 need_element 写在旧节点上，动作要能读到。"""
+    def test_element_comes_from_plan_node_attach(self, tmp_path, monkeypatch):
+        """战区/囚笼的区域节点把 element 写在 ``计划队伍.attach`` 上。"""
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, _cache_with([Card(R_NAME, 1)]))
+        save(path, _cache_with([Card(R_NAME, 1), Card("里·超刻", 2)]))
         context = FakeContext(
-            node_data={"选择角色程序": {"attach": {"need_element": "ice"}}}
+            node_data={"计划队伍": {"attach": {"element": "fire"}}}
         )
 
         result = PlanTeam().run(context, _argv())
 
         assert result.success is True
+        patch = context.pipeline_overrides[-1]
+        assert patch["选人_R"]["attach"]["pick"] == "里·超刻"  # 火属性分压过代数
 
-    def test_explicit_false_need_cage_does_not_block_legacy_bridge(self, tmp_path, monkeypatch):
-        """节点 attach 默认是 need_cage:false，不能把这个默认值当成"用户不想过滤"。"""
+    def test_need_cage_follows_selection_node_cage(self, tmp_path, monkeypatch):
+        """节点 attach 默认是 need_cage:false，不能把默认值当成"用户不想过滤"。
+
+        囚笼把 ``cage`` 写在选人节点上（区域节点 PPOverride），计划阶段要跟随它。
+        """
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
         save(path, _cache_with([Card(R_NAME, 1, cage=0), Card(Y_NAME, 2, cage=3)]))
-        context = FakeContext(
-            node_data={"选择角色程序": {"attach": {"cage": True}}}
-        )
+        context = FakeContext(node_data={"选人_R": {"attach": {"cage": True}}})
 
         result = PlanTeam().run(context, _argv({"need_cage": False}))
 
         assert result.success is True
         patch = context.pipeline_overrides[-1]
         assert patch["选人_R"]["attach"]["pick"] == Y_NAME  # 逆冕次数用尽被过滤
+
+    def test_cache_prefix_falls_back_to_selection_node(self, tmp_path, monkeypatch):
+        """选项漏写 ``计划队伍`` 时，前缀从选人节点兜底，不能读成默认缓存。"""
+        seen: list[str | None] = []
+        path = tmp_path / "main_box_cache.json"
+        save(path, _cache_with([Card(R_NAME, 1)]))
+        monkeypatch.setattr(
+            box_cache,
+            "cache_path",
+            lambda prefix=None: (seen.append(prefix), path)[1],
+        )
+        context = FakeContext(
+            node_data={"选人_R": {"attach": {"cache_prefix": "main"}}}
+        )
+
+        result = PlanTeam().run(context, _argv({"element": "ice"}))
+
+        assert result.success is True
+        assert seen == ["main"]
 
     def test_no_candidate_fails(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")

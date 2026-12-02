@@ -64,6 +64,34 @@
         }
     },
 
+    // ── 编排辅助 ─────────────────────────────────────────────────
+    // 每轮选人开头把账本清空：attach 是 dict merge，只写非空位会把上一轮（或上一
+    // 个 Boss）的 Y/B 留在这里，战斗侧就会当成三人队。挂在「清除队伍」之后。
+    "清零队伍色位": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "战斗队伍色位": {
+                        "attach": {
+                            "R": "",
+                            "Y": "",
+                            "B": ""
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "队伍净空_红",
+            "[JumpBack]清空红色位"
+        ]
+    },
+
     // ── 红位（首发 / R） ─────────────────────────────────────────
     "选人_R": {
         "recognition": {
@@ -122,8 +150,15 @@
         ]
     },
     "写色位_R": {
+        // 编入是否成功不靠"点了按钮"，靠"已经回到编队页"：选人页没有「作战开始」，
+        // 编队页才有。识别不到就说明还停在选人页 → 不写账（R14），R 位直接失败。
         "recognition": {
-            "type": "DirectHit"
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
         },
         "action": {
             "type": "Custom",
@@ -240,11 +275,19 @@
             "耐力不足_终止",
             "[JumpBack]关闭未拥有人物提示",
             "写色位_Y"
+        ],
+        "on_error": [
+            "返回_为下一位"
         ]
     },
     "写色位_Y": {
         "recognition": {
-            "type": "DirectHit"
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
         },
         "action": {
             "type": "Custom",
@@ -361,11 +404,19 @@
             "耐力不足_终止",
             "[JumpBack]关闭未拥有人物提示",
             "写色位_B"
+        ],
+        "on_error": [
+            "返回_收尾"
         ]
     },
     "写色位_B": {
         "recognition": {
-            "type": "DirectHit"
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
         },
         "action": {
             "type": "Custom",
@@ -524,8 +575,14 @@
         ]
     },
     "肉鸽_写色位": {
+        // 同主链：确认已经回到"能看见作战开始"的页面再落账（R14）。
         "recognition": {
-            "type": "DirectHit"
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
         },
         "action": {
             "type": "Custom",

@@ -16,8 +16,8 @@
 - ``monthly``：月份不同就重扫；
 - ``never``：只有缓存为空时才扫，之后再不主动扫（另留手动刷新任务）。
 
-``update_frequency`` / ``refresh_hour`` / ``cache_prefix`` 优先取本节点 attach，
-**其次回落到旧节点 ``选择角色程序``**——全局选项现在还写在旧节点上（P6 迁移后删桥）。
+``update_frequency`` / ``refresh_hour`` / ``cache_prefix`` 只读本节点 attach；旧节点
+``选择角色程序`` 的兼容桥在 P6 之后已删除。
 """
 
 from __future__ import annotations

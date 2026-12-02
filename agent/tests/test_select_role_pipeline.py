@@ -1,0 +1,206 @@
+"""新选人链的 pipeline 结构断言（纯 JSON，不需要真机）。
+
+这些约定只有读 pipeline 才能验证，单测抓不到：
+
+- 全资源里 next / on_error / all_of 的节点引用都能解析（改名/删节点立刻报错）；
+- 编入之后到落账之前有一次"已回到编队页"的复核（R14）；
+- 账本清零点挂在清除队伍之后（R15 / N6）；
+- 囚笼的 cage / element 写在选人节点和计划节点上（而不是旧节点）。
+
+``on_error`` 的语义（MaaFramework PipelineTask）：``next`` 列表全部没命中时，回到
+**当前节点**的 on_error；所以"编入_X → 写色位_X"这种结构里，失败出口写在 编入_X 上。
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BASE_PIPELINE = REPO_ROOT / "resource" / "base" / "pipeline"
+
+
+def _strip_jsonc():
+    path = REPO_ROOT / "tools" / "gen_select_role_i18n.py"
+    spec = importlib.util.spec_from_file_location("gen_select_role_i18n", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module.strip_jsonc
+
+
+def _load_all() -> dict[str, dict]:
+    strip = _strip_jsonc()
+    nodes: dict[str, dict] = {}
+    paths = sorted(BASE_PIPELINE.rglob("*.jsonc")) + sorted(BASE_PIPELINE.rglob("*.json"))
+    for path in paths:
+        data = json.loads(strip(path.read_text(encoding="utf-8")))
+        assert isinstance(data, dict), f"{path} 不是节点字典"
+        for name, node in data.items():
+            assert name not in nodes, f"节点重复定义: {name}（{path}）"
+            nodes[name] = node
+    return nodes
+
+
+def _refs(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        out: list[str] = []
+        for item in value:
+            out.extend(_refs(item))
+        return out
+    if isinstance(value, dict):
+        name = value.get("name")
+        return [name] if isinstance(name, str) else []
+    return []
+
+
+def _bare(name: str) -> str:
+    for prefix in ("[JumpBack]", "[Anchor]"):
+        if name.startswith(prefix):
+            return name[len(prefix) :]
+    return name
+
+
+@pytest.fixture(scope="module")
+def nodes() -> dict[str, dict]:
+    return _load_all()
+
+
+class TestReferences:
+    def test_next_and_on_error_resolve(self, nodes):
+        missing: list[str] = []
+        for name, node in nodes.items():
+            for key in ("next", "on_error", "interrupt"):
+                for ref in _refs(node.get(key)):
+                    if not ref.startswith("[Anchor]") and _bare(ref) not in nodes:
+                        missing.append(f"{name}.{key} → {_bare(ref)}")
+
+        assert missing == [], f"悬空节点引用: {missing[:20]}（共 {len(missing)}）"
+
+    def test_anchor_refs_point_to_anchor_nodes(self, nodes):
+        anchors = {
+            name
+            for name, node in nodes.items()
+            if node.get("anchor")
+        }
+        # 项目当前没有用 [Anchor]，留这条是为了以后真加锚点时别漏改
+        assert all(
+            _bare(ref) in nodes or _bare(ref) in anchors
+            for node in nodes.values()
+            for key in ("next", "on_error")
+            for ref in _refs(node.get(key))
+            if ref.startswith("[Anchor]")
+        )
+
+
+class TestSelectChain:
+    @pytest.mark.parametrize("slot", ["R", "Y", "B"])
+    def test_write_slot_requires_battle_prep_page(self, nodes, slot):
+        """写色位要等"回到编队页"才执行：识别不到就不写账（R14）。"""
+        node = nodes[f"写色位_{slot}"]
+
+        assert node["recognition"]["type"] == "And"
+        assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
+        assert node["action"]["param"]["custom_action"] == "WriteTeamSlot"
+
+    @pytest.mark.parametrize(("slot", "expected"), [("R", None), ("Y", "返回_为下一位"), ("B", "返回_收尾")])
+    def test_confirm_failure_exits(self, nodes, slot, expected):
+        """编入没确认时的出口：R 直接失败（继承 Default），Y 跳过，B 收场。"""
+        on_error = nodes[f"编入_{slot}"].get("on_error")
+
+        assert on_error == ([expected] if expected else None)
+
+    def test_roguelike_write_slot_requires_battle_prep_page(self, nodes):
+        node = nodes["肉鸽_写色位"]
+
+        assert node["recognition"]["type"] == "And"
+        assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
+
+    def test_team_roster_is_cleared_before_slots(self, nodes):
+        """账本在每轮选人开头清零，否则上一轮的 Y/B 会残留（R15 / N6）。"""
+        clear = nodes["清零队伍色位"]
+        params = clear["action"]["param"]["custom_action_param"]
+
+        assert params["战斗队伍色位"]["attach"] == {"R": "", "Y": "", "B": ""}
+        assert nodes["清除队伍"]["next"] == ["清零队伍色位"]
+        assert "队伍净空_红" in nodes["清零队伍色位"]["next"]
+
+
+class TestCageChannel:
+    """囚笼：cage 写在选人节点上（三人位都算），element 写在计划节点上。"""
+
+    def _cage_nodes(self, nodes):
+        return {
+            name: node
+            for name, node in nodes.items()
+            if name.startswith("查看Boss_") or name == "查看终极区Boss"
+        }
+
+    def test_every_cage_node_sets_all_three_slots(self, nodes):
+        cage_nodes = self._cage_nodes(nodes)
+
+        assert len(cage_nodes) == 9
+        for name, node in cage_nodes.items():
+            params = node["action"]["param"]["custom_action_param"]
+            for slot in ("R", "Y", "B"):
+                assert params[f"选人_{slot}"]["attach"] == {"cage": True}, f"{name} 漏了 {slot}"
+
+    def test_element_is_written_for_elemental_bosses(self, nodes):
+        expected = {
+            "查看Boss_冰队": "ice",
+            "查看Boss_暗队": "dark",
+            "查看Boss_火队": "fire",
+            "查看Boss_物队": "physical",
+            "查看Boss_雷队": "lightning",
+            "查看终极区Boss": "",
+        }
+
+        for name, element in expected.items():
+            params = nodes[name]["action"]["param"]["custom_action_param"]
+            assert params["计划队伍"]["attach"] == {"element": element}, name
+
+    def test_war_zone_writes_element_to_plan_node(self, nodes):
+        expected = {
+            "查看地图_空区": "nihil",
+            "查看地图_火区": "fire",
+            "查看地图_暗区": "dark",
+            "查看地图_雷区": "lightning",
+            "查看地图_物理区": "physical",
+            "查看地图_冰区": "ice",
+            "查看地图_特性区": "",
+        }
+
+        for name, element in expected.items():
+            params = nodes[name]["action"]["param"]["custom_action_param"]
+            assert params["计划队伍"]["attach"] == {"element": element}, name
+            assert "选择角色程序" not in params, f"{name} 还在写旧节点"
+
+    def test_legacy_node_has_no_cage_or_element(self, nodes):
+        """旧节点只留给肉鸽 1/2/4 当 @max_power 入口，不该再承载 cage/element。"""
+        attach = nodes["选择角色程序"]["attach"]
+
+        assert "cage" not in attach
+        assert "need_element" not in attach
+
+
+class TestScanAndPlan:
+
+    def test_scan_node_defaults(self, nodes):
+        attach = nodes["扫描角色"]["attach"]
+
+        assert attach["read_cage"] is False  # 由选人节点的 cage 兜底
+        assert attach["restore_top"] is False
+        assert attach["max_pages"] >= 1
+
+    def test_plan_node_defaults(self, nodes):
+        attach = nodes["计划队伍"]["attach"]
+
+        assert attach["element"] == ""
+        assert attach["need_cage"] is False  # 由选人节点的 cage 兜底
+        assert attach["size"] == 3
+        assert attach["cache_prefix"] == ""

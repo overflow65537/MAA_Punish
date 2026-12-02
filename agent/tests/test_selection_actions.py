@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from action.basics.ScanRoles import ScanRoles
 from action.basics.SelectRole import SelectRole
 from action.basics.selection import cache as box_cache
@@ -94,6 +96,48 @@ class TestScanRolesRun:
 
         assert result.success is False
 
+    def _capture(self, monkeypatch, holder: dict, tmp_path):
+        self._patch_path(monkeypatch, tmp_path)
+
+        class Stub:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def scan(self, request):
+                holder["request"] = request
+                return ScanResult(cache=BoxCache(elements={"ice": [Card("A", 1)]}), pages=1, cards=1)
+
+        monkeypatch.setattr("action.basics.ScanRoles.RoleScanner", Stub)
+
+    def test_read_cage_follows_selection_node(self, monkeypatch, tmp_path):
+        """囚笼把 cage 写在选人节点上，扫描要跟着读次数点。"""
+        holder: dict = {}
+        self._capture(monkeypatch, holder, tmp_path)
+        context = FakeContext(node_data={"选人_R": {"attach": {"cage": True}}})
+
+        ScanRoles().run(context, _argv("扫描角色"))
+
+        assert holder["request"].read_cage is True
+
+    def test_read_cage_off_without_cage_flag(self, monkeypatch, tmp_path):
+        holder: dict = {}
+        self._capture(monkeypatch, holder, tmp_path)
+
+        ScanRoles().run(FakeContext(), _argv("扫描角色"))
+
+        assert holder["request"].read_cage is False
+
+    @pytest.mark.parametrize(("attach", "expected"), [({"restore_top": False}, False), ({}, True)])
+    def test_restore_top_is_passed_through(self, monkeypatch, tmp_path, attach, expected):
+        """扫描完是否回顶由 attach 决定；节点里写的是 false，就必须真的是 false。"""
+        holder: dict = {}
+        self._capture(monkeypatch, holder, tmp_path)
+        context = FakeContext(node_data={"扫描角色": {"attach": dict(attach)}})
+
+        ScanRoles().run(context, _argv("扫描角色"))
+
+        assert holder["request"].restore_top is expected
+
 
 class TestSelectRoleRun:
     def test_success_writes_picked(self, monkeypatch):
@@ -145,6 +189,23 @@ class TestSelectRoleRun:
         SelectRole().run(context, _argv("选人_R"))
 
         assert seen["element"] == "ice"
+
+    def test_cage_is_consumed_right_after_pick(self, monkeypatch, tmp_path):
+        """点中即清（R9）：编入还没发生，次数就已经扣了。"""
+        path = tmp_path / "box_cache.json"
+        from action.basics.selection.cache import save
+
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, cage=3)]}))
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        _stub_picker(monkeypatch, result=PickResult(True, "露西亚·逆冕"))
+        context = FakeContext(
+            node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕", "cage": True}}}
+        )
+
+        result = SelectRole().run(context, _argv("选人_R"))
+
+        assert result.success is True
+        assert box_cache.load(path).find("露西亚·逆冕").cage == 0
 
 
 class TestStrategyDoesNotSwitchTab:

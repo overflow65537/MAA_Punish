@@ -1,8 +1,7 @@
 """box 缓存：按元素分组，每玩家一份（R10）。
 
-和旧的 ``role_cache.json`` 并存：
-- 旧文件由 RoleSelection / CacheRole 继续使用，直到旧路径删掉；
-- 新文件 ``box_cache.json``（多账号带前缀）只服务新选人。
+新文件 ``box_cache.json``（多账号带前缀）只服务新选人；旧 ``role_cache.json`` 已无
+读取方（手动入口改成了"清空重扫"，见 ``ClearBoxCache``）。
 
 缓存里**只记身份、元素序号和囚笼次数**，不记战力（D1）。
 """

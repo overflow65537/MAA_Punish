@@ -9,14 +9,17 @@
         "next": ["选人_R"]
     }
 
-做三件事：
+做四件事：
 
 1. 读 ``box_cache.json``，按关卡条件算出 R/Y/B；
 2. 把三个名字写进 ``选人_R/Y/B.attach.pick``（只写非空位）；
-3. 按"实际有几个人"改链：空位直接跳过，最后一位指向 ``作战开始``。
+3. 按"实际有几个人"改链：空位直接跳过，最后一位指向 ``作战开始``；
+4. B 位为空时，把 Y 段的两处失败出口改成"直接收场"——否则会去点一个本来就不存在的
+   空蓝位。
 
-参数取值 attach 优先；``element`` / ``need_cage`` 缺失时回落到旧节点
-``选择角色程序.attach``（区域节点现在还写在那儿，P6 迁移后删除）。
+参数取值 attach 优先；``need_cage`` 缺省时跟随 ``选人_R/Y/B.attach.cage``（囚笼的区域
+节点写在那里），``cache_prefix`` 缺省时按"选人_R → 扫描角色 → 检查box缓存"兜底，避免
+多账号选项漏配某个节点就整条链读错缓存。
 """
 
 from __future__ import annotations
@@ -27,7 +30,11 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from action.basics.selection import cache as box_cache
-from action.basics.selection.params import resolve_params
+from action.basics.selection.params import (
+    first_attach_value,
+    resolve_params,
+    slot_attach_flag,
+)
 from action.basics.selection.plan_team import plan_team
 from action.basics.selection.types import LevelCondition, TeamPlan
 from action.combat.config.LoadSetting import ROLE_ACTIONS
@@ -43,7 +50,8 @@ def _log():
 
 NODE_R, NODE_Y, NODE_B = "选人_R", "选人_Y", "选人_B"
 OPEN_Y, OPEN_B, BATTLE = "打开黄位_选人", "打开蓝位_选人", "作战开始"
-LEGACY_NODE = "选择角色程序"
+SKIP_Y, FINISH = "返回_为下一位", "返回_收尾"
+CACHE_PREFIX_NODES = (NODE_R, "扫描角色", "检查box缓存")
 
 
 def next_after(plan: TeamPlan) -> dict[str, str]:
@@ -53,8 +61,18 @@ def next_after(plan: TeamPlan) -> dict[str, str]:
     return {"写色位_R": after_r, "写色位_Y": after_y, "写色位_B": BATTLE}
 
 
+def on_error_after(plan: TeamPlan) -> dict[str, list[str]]:
+    """Y 段失败出口：B 有人就去蓝位接着选；B 是空的就直接收场。
+
+    ``返回_为下一位`` 的 next 写死 ``打开蓝位_选人``，B 空时那个位置本来就不存在，
+    点下去只会白转一圈（甚至自环），所以 B 空时改走 ``返回_收尾``。
+    """
+    exit_node = SKIP_Y if plan.B else FINISH
+    return {NODE_Y: [exit_node], "编入_Y": [exit_node]}
+
+
 def build_patch(plan: TeamPlan) -> dict[str, Any]:
-    """组装一次 override_pipeline 的内容：三个名字 + 三个跳转。"""
+    """组装一次 override_pipeline 的内容：三个名字 + 三个跳转 + Y 段失败出口。"""
     patch: dict[str, Any] = {}
     for color, node in (("R", NODE_R), ("Y", NODE_Y), ("B", NODE_B)):
         name = plan.slot(color)
@@ -62,24 +80,31 @@ def build_patch(plan: TeamPlan) -> dict[str, Any]:
             patch[node] = {"attach": {"pick": name}}
     for node, target in next_after(plan).items():
         patch.setdefault(node, {}).setdefault("next", [target])
+    for node, targets in on_error_after(plan).items():
+        patch.setdefault(node, {})["on_error"] = list(targets)
     return patch
+
+
+def _slot_cage(context: Context) -> bool:
+    """囚笼把 ``cage`` 写在选人节点上（区域节点 PPOverride），计划阶段跟随它。"""
+    return slot_attach_flag(context, "cage")
 
 
 class PlanTeam(CustomAction):
     @guarded
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = resolve_params(context, argv)
-        legacy = context.get_node_data(LEGACY_NODE) or {}
-        legacy_attach = legacy.get("attach") if isinstance(legacy, dict) else {}
-        if not isinstance(legacy_attach, dict):
-            legacy_attach = {}
 
-        element = str(params.get("element") or legacy_attach.get("need_element") or "")
-        # 注意用 or 不用 get(default)：节点 attach 里默认写着 need_cage: false，
-        # 用 get(key, default) 会让默认值把旧节点上的 cage 挡住。
-        need_cage = bool(params.get("need_cage") or legacy_attach.get("cage", False))
+        element = str(params.get("element") or "").strip()
+        # 节点 attach 里默认写着 need_cage: false，用 or 让它只在显式 true 时压过囚笼
+        # 写在选人节点上的 cage；否则默认值会把过滤关掉。
+        need_cage = bool(params.get("need_cage")) or _slot_cage(context)
         size = int(params.get("size", len(("R", "Y", "B"))) or 3)
-        prefix = str(params.get("cache_prefix") or "").strip()
+        prefix = str(
+            params.get("cache_prefix")
+            or first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "")
+            or ""
+        ).strip()
 
         condition = LevelCondition(element=element, need_cage=need_cage, size=size)
         path = box_cache.cache_path(prefix or None)
@@ -102,7 +127,11 @@ class PlanTeam(CustomAction):
         context.override_pipeline(patch)
         _log().debug(
             "PlanTeam: 写链 %s",
-            {node: value["next"] for node, value in patch.items() if "next" in value},
+            {
+                node: (value.get("next") or value.get("on_error"))
+                for node, value in patch.items()
+                if "next" in value or "on_error" in value
+            },
         )
         _log().info("选人：%s", " / ".join(n for n in (plan.R, plan.Y, plan.B) if n))
         return CustomAction.RunResult(success=True)
