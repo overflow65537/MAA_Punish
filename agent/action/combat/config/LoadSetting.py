@@ -36,7 +36,7 @@ ROLE_ACTIONS = {
         "metadata": {  # 角色的属性
             "ice": 100,
             # 代数
-            "generation": 2,
+            "generation": 3,
         },
         # 角色头像模板
         "template": [

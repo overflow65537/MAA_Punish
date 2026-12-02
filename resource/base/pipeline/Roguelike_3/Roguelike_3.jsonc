@@ -608,16 +608,42 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "roguelike_3",
-                    "need_multi": false
-                }
+                "custom_action": "SelectRole"
             }
+        },
+        "attach": {
+            "pick": "@mastery_unfinished",
+            "max_pages": 5,
+            "matrix": true,
+            "matrix_fallback": true,
+            "allow_trial": true
         },
         "post_delay": 1000,
         "next": [
-            "确定编队_矩阵循生"
+            "矩阵_编入_事件"
+        ]
+    },
+    "矩阵_编入_事件": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1041,
+                    617,
+                    116,
+                    68
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "确定编队_矩阵循生",
+            "编队完成_矩阵循生",
+            "矩阵_编入_事件"
         ]
     },
     "确定编队_矩阵循生": {
@@ -1680,16 +1706,19 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "roguelike_3",
-                    "need_multi": false
-                }
+                "custom_action": "SelectRole"
             }
         },
         "attach": {
-            "max_try": 5
-        }
+            "pick": "@mastery_unfinished",
+            "max_pages": 5,
+            "matrix": true,
+            "matrix_fallback": true,
+            "allow_trial": true
+        },
+        "next": [
+            "编入_矩阵循生"
+        ]
     },
     "链路崩溃_reco": {
         "recognition": {
@@ -1717,7 +1746,13 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_delay": 1000,
+        // 点完编入会落到「编队」页（队伍调整 / 开始演算），拿它当复核信号；
+        // 没落到就再点一次（点空/延迟都可能）。
+        "next": [
+            "编队完成_矩阵循生",
+            "编入_矩阵循生"
+        ]
     },
     "编队完成_矩阵循生": {
         "recognition": {

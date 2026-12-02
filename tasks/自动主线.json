@@ -36,7 +36,15 @@
             "cases": [
                 {
                     "name": "默认选人",
-                    "pipeline_override": {},
+                    "pipeline_override": {
+                        "选择首发": {
+                            "next": [
+                                "检查box缓存",
+                                "计划队伍",
+                                "选择首发"
+                            ]
+                        }
+                    },
                     "label": "$case.作战编队_自动主线.默认选人"
                 },
                 {

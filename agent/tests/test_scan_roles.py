@@ -1,0 +1,309 @@
+"""P5 采集层：RoleScanner 的顺序编号 / 去重 / 翻页 / 到底判定 / 次数读取。"""
+
+from __future__ import annotations
+
+import pytest
+
+from action.basics.selection.scan_roles import (
+    ScanRequest,
+    RoleScanner,
+    element_of,
+)
+
+from test_support.fakes import FakeBestResult, FakeContext, FakeRecognitionResult
+
+ROLES = {
+    "里·超刻": {"name": "超刻", "template": ["t/超刻.png"], "metadata": {"fire": 100}},
+    "露西亚·逆冕": {"name": "逆冕", "template": ["t/逆冕.png"], "metadata": {"ice": 100}},
+    "布偶熊·骇影": {"name": "骇影", "template": ["t/骇影.png"], "metadata": {"dark": 100}},
+}
+
+FIRE = (100, 100, 60, 80)
+ICE = (100, 200, 60, 80)
+DARK = (100, 300, 60, 80)
+ICE_TRIAL = (100, 400, 60, 80)
+
+
+def _result(boxes) -> FakeRecognitionResult:
+    if not boxes:
+        return FakeRecognitionResult(hit=False)
+    return FakeRecognitionResult(
+        hit=True, best_result=boxes[0], filtered_results=list(boxes)
+    )
+
+
+class _ScanContext(FakeContext):
+    """按"已经滑了几次"选页；每页是一组卡片字典。"""
+
+    def __init__(self, pages: list[list[dict]], *, end_hit: bool = False) -> None:
+        super().__init__()
+        self.pages = pages or [[]]
+        self.end_hit = end_hit
+        self.forward_swipes = 0
+
+    @property
+    def page_index(self) -> int:
+        return min(self.forward_swipes, len(self.pages) - 1)
+
+    def run_action(self, entry, pipeline_override=None):
+        if entry == "滑动_选人":
+            self.forward_swipes += 1
+        return super().run_action(entry, pipeline_override)
+
+    @property
+    def page(self) -> list[dict]:
+        return self.pages[self.page_index]
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        page = self.page
+        if entry == "识别角色":
+            template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+            hits = [c for c in page if c["template"] == template]
+            return _result([FakeBestResult(box=c["box"]) for c in hits])
+        if entry == "识别试用角色":
+            roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
+            hit = any(c.get("trial") and tuple(c["box"]) == roi for c in page)
+            return _result([FakeBestResult(box=(0, 0, 1, 1))] if hit else [])
+        if entry == "检查到未解锁角色":
+            return _result([FakeBestResult(box=(0, 0, 1, 1))] if self.end_hit else [])
+        if entry.startswith("识别囚笼次数"):
+            roi = tuple(pipeline_override[entry]["recognition"]["param"]["roi"])
+            for card in page:
+                if tuple(card["box"]) == roi and card.get("cage") is not None:
+                    if entry == f"识别囚笼次数{card['cage']}" and card["cage"] > 0:
+                        return _result([FakeBestResult(box=(0, 0, 1, 1))])
+            return _result([])
+        return _result([])
+
+
+def _card(name, box, *, trial=False, cage=None):
+    card = {
+        "name": name,
+        "box": box,
+        "template": ROLES[name]["template"],
+        "trial": trial,
+    }
+    if cage is not None:
+        card["cage"] = cage
+    return card
+
+
+def _forward_swipes(context: FakeContext):
+    return [a for a in context.actions if a == "滑动_选人"]
+
+
+def _back_swipes(context: FakeContext):
+    return [a for a in context.actions if a == "反向滑动_选人"]
+
+
+class TestElementOf:
+    def test_picks_highest_element_score(self):
+        assert element_of({"metadata": {"ice": 60, "fire": 100}}) == "fire"
+
+    def test_missing_metadata(self):
+        assert element_of({}) == ""
+        assert element_of(None) == ""
+
+    def test_non_numeric_ignored(self):
+        assert element_of({"metadata": {"ice": "x", "fire": 40}}) == "fire"
+
+
+class TestScanOrder:
+    def test_numbers_per_element_in_screen_order(self):
+        context = _ScanContext(
+            [
+                [
+                    _card("里·超刻", FIRE),
+                    _card("露西亚·逆冕", ICE),
+                    _card("布偶熊·骇影", DARK),
+                    _card("露西亚·逆冕", ICE_TRIAL, trial=True),
+                ]
+            ],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=3))
+
+        assert [(c.name, c.id) for c in result.cache.cards("fire")] == [("里·超刻", 1)]
+        assert [(c.name, c.id) for c in result.cache.cards("ice")] == [
+            ("露西亚·逆冕", 1),
+            ("露西亚·逆冕[试用]", 2),
+        ]
+        assert [c.id for c in result.cache.cards("dark")] == [1]
+        assert result.pages == 1
+
+    def test_sorted_by_y_not_by_template_order(self):
+        """同一页里必须先按屏幕位置排序再编号。"""
+        context = _ScanContext(
+            [
+                [
+                    _card("布偶熊·骇影", DARK),
+                    _card("露西亚·逆冕", ICE),
+                    _card("里·超刻", FIRE),
+                ]
+            ],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert [c.id for c in result.cache.cards("fire")] == [1]
+        assert [c.id for c in result.cache.cards("ice")] == [1]
+
+    def test_unknown_role_not_counted(self):
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        roles = dict(ROLES)
+        roles.pop("里·超刻")
+
+        result = RoleScanner(context, roles).scan(ScanRequest(max_pages=1))
+
+        assert result.cards == 0
+        assert result.cache.is_empty is True
+
+
+class TestDedupe:
+    def test_same_card_seen_twice_is_not_counted_twice(self):
+        page1 = [_card("露西亚·逆冕", ICE), _card("里·超刻", FIRE)]
+        page2 = [_card("露西亚·逆冕", ICE), _card("布偶熊·骇影", DARK)]
+        context = _ScanContext([page1, page2])
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=5))
+
+        assert [(c.name, c.id) for c in result.cache.cards("ice")] == [("露西亚·逆冕", 1)]
+        assert [c.id for c in result.cache.cards("dark")] == [1]
+
+    def test_owned_and_trial_are_different_cards(self):
+        context = _ScanContext(
+            [[_card("露西亚·逆冕", ICE), _card("露西亚·逆冕", ICE_TRIAL, trial=True)]],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert len(result.cache.cards("ice")) == 2
+
+
+class TestCage:
+    def test_reads_cage_only_when_asked(self):
+        context = _ScanContext([[_card("里·超刻", FIRE, cage=2)]], end_hit=True)
+
+        plain = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+        assert plain.cache.cards("fire")[0].cage == 3  # 默认满次数
+
+        with_cage = RoleScanner(context, ROLES).scan(
+            ScanRequest(max_pages=1, read_cage=True)
+        )
+        assert with_cage.cache.cards("fire")[0].cage == 2
+
+    def test_zero_cage_when_no_dot(self):
+        context = _ScanContext([[_card("里·超刻", FIRE, cage=0)]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(
+            ScanRequest(max_pages=1, read_cage=True)
+        )
+
+        assert result.cache.cards("fire")[0].cage == 0
+
+
+class TestStopConditions:
+    def test_stops_at_unlocked_signal(self):
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=9))
+
+        assert result.pages == 1
+        assert [a for a in context.actions if '滑动' in a] == []
+
+    def test_stops_when_all_templates_matched(self):
+        """全角色玩家没有「未解锁」标志：所有模板都匹配到就结束。"""
+        page = [_card("里·超刻", FIRE)]
+        context = _ScanContext([page, page, page])
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=9))
+
+        # 第 1 页认出超刻并把它的模板从待匹配里拿掉；后面两页认不出任何卡
+        assert result.pages == 3
+        assert result.cards == 1
+        assert len(_forward_swipes(context)) == 2
+
+    def test_stops_after_two_empty_pages(self):
+        """列表到底后继续滑，页面不再变化；连续两页认不出就停。"""
+        context = _ScanContext([[]], end_hit=False)
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=9))
+
+        assert result.pages == 2
+        assert result.ok is False
+        assert len(_forward_swipes(context)) == 1
+
+    def test_stops_at_max_pages(self):
+        pages = [
+            [_card("里·超刻", FIRE)],
+            [_card("露西亚·逆冕", ICE)],
+            [_card("布偶熊·骇影", DARK)],
+        ]
+        context = _ScanContext(pages)
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=2))
+
+        assert result.pages == 2
+        assert len(_forward_swipes(context)) == 1
+
+    def test_restores_scroll_position(self):
+        pages = [
+            [_card("里·超刻", FIRE)],
+            [_card("露西亚·逆冕", ICE)],
+            [_card("布偶熊·骇影", DARK)],
+        ]
+        context = _ScanContext(pages)
+
+        RoleScanner(context, ROLES).scan(ScanRequest(max_pages=3))
+
+        assert len(_forward_swipes(context)) == 2
+        assert len(_back_swipes(context)) == 2
+
+    def test_restore_can_be_disabled(self):
+        pages = [[_card("里·超刻", FIRE)], [_card("露西亚·逆冕", ICE)]]
+        context = _ScanContext(pages)
+
+        RoleScanner(context, ROLES).scan(ScanRequest(max_pages=2, restore_top=False))
+
+        assert _back_swipes(context) == []
+
+    def test_stopping_signal_aborts(self):
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
+        context.tasker.stopping = True
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=5))
+
+        assert result.cards == 0
+        assert [a for a in context.actions if '滑动' in a] == []
+
+
+class TestResult:
+    def test_ok_only_when_something_found(self):
+        empty = _ScanContext([[]], end_hit=True)
+        assert RoleScanner(empty, ROLES).scan(ScanRequest(max_pages=1)).ok is False
+
+        found = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        assert RoleScanner(found, ROLES).scan(ScanRequest(max_pages=1)).ok is True
+
+
+class _PhantomScanContext(_ScanContext):
+    """没命中时框架仍会在 all_results 里挂低分候选——扫描不能把它们当卡。"""
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        result = super().run_recognition(entry, image, pipeline_override)
+        if entry == "识别角色" and not result.hit:
+            result.filtered_results = [FakeBestResult(box=(1, 1, 10, 10))]
+        return result
+
+
+class TestNoPhantomCards:
+    def test_unmatched_roles_do_not_add_cards(self):
+        context = _PhantomScanContext([[]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert result.cards == 0
+        assert result.cache.is_empty is True

@@ -13,7 +13,6 @@ from action.combat.core.team import (
     publish_team_roster,
     role_display_name_to_cls,
     roster_from_entry_qte,
-    roster_from_role_selection,
     should_infer_team_size_from_qte,
 )
 
@@ -70,18 +69,6 @@ class TestRoleDisplayNameToCls:
         assert role_display_name_to_cls(None) == ""
         assert role_display_name_to_cls("") == ""
         assert role_display_name_to_cls("[试用]") == ""
-
-
-class TestRosterFromRoleSelection:
-    def test_maps_attacker_tank_support_to_colors(self):
-        roster = roster_from_role_selection(
-            "露西亚·逆冕",
-            "神威·不落日",
-            "布偶熊·骇影",
-        )
-        assert roster["R"] == "InverseCrown"
-        assert roster["Y"] == "Aeternion"
-        assert roster["B"] == "Spectre"
 
 
 class TestRosterFromEntryQte:

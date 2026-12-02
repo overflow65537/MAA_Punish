@@ -2,7 +2,11 @@ from maa.agent.agent_server import AgentServer
 from action.basics.ScreenShot import ScreenShot
 from action.basics.PPOverride import PPOverride
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
-from action.basics.RoleSelection import RoleSelection
+from action.basics.SelectRole import SelectRole
+from action.basics.WriteTeamSlot import WriteTeamSlot
+from action.basics.ScanRoles import ScanRoles
+from action.basics.PlanTeamAction import PlanTeam
+from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.Post_Stop import PostStop
 from action.basics.Notice import Notice
 from action.basics.RedmeeCode import RedeemCode
@@ -17,7 +21,7 @@ from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.AutoCounter import AutoCounter
 from recognition.exclusives.NextStageRecognition import NextStageRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
-from recognition.exclusives.CacheRole import CacheRole
+from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
@@ -43,8 +47,8 @@ class Agent_CheckBlueZone(CheckBlueZone):
     pass
 
 
-@AgentServer.custom_recognition("CacheRole")
-class Agent_CacheRole(CacheRole):
+@AgentServer.custom_recognition("BoxCacheFresh")
+class Agent_BoxCacheFresh(BoxCacheFresh):
     pass
 
 
@@ -78,8 +82,28 @@ class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
     pass
 
 
-@AgentServer.custom_action("RoleSelection")
-class Agent_RoleSelection(RoleSelection):
+@AgentServer.custom_action("SelectRole")
+class Agent_SelectRole(SelectRole):
+    pass
+
+
+@AgentServer.custom_action("WriteTeamSlot")
+class Agent_WriteTeamSlot(WriteTeamSlot):
+    pass
+
+
+@AgentServer.custom_action("ScanRoles")
+class Agent_ScanRoles(ScanRoles):
+    pass
+
+
+@AgentServer.custom_action("PlanTeam")
+class Agent_PlanTeam(PlanTeam):
+    pass
+
+
+@AgentServer.custom_action("ClearBoxCache")
+class Agent_ClearBoxCache(ClearBoxCache):
     pass
 
 

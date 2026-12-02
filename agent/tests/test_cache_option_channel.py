@@ -11,12 +11,11 @@ from types import SimpleNamespace
 import pytest
 
 from action.basics import role_cache_policy as policy
-from recognition.exclusives import CacheRole as cache_role_module
 
 OPTIONS_PATH = (
     Path(__file__).resolve().parents[2] / "options" / "global_option.json"
 )
-CACHE_NODE = "是否需要缓存"
+CACHE_NODE = "检查box缓存"
 FREQ_OPTION = "角色缓存更新频率"
 HOUR_OPTION = "角色缓存刷新时间"
 
@@ -68,17 +67,15 @@ class TestOptionChannel:
         assert hour_keys == {"refresh_hour"}
         assert not (freq_keys & hour_keys)
 
-    def test_role_selection_nodes_keep_both_values(self):
+    def test_prefix_option_targets_new_chain_nodes(self):
+        """账号前缀要写到新链的节点上（扫描/计划/写入都读自己节点的 attach）。"""
         data = _load_options()
-        for node in (
-            "选择角色程序",
-            "选择角色程序_onlyNode",
-            "选择角色程序_矩阵循生",
-        ):
-            freq_keys = _attach_keys(data["option"][FREQ_OPTION], node)
-            hour_keys = _attach_keys(data["option"][HOUR_OPTION], node)
-            assert freq_keys == {"update_frequency"}
-            assert hour_keys == {"refresh_hour"}
+        prefix_nodes = [
+            node
+            for node in ("检查box缓存", "扫描角色", "选人_R", "选人_Y", "选人_B")
+            if _attach_keys(data["option"]["角色缓存账号前缀"], node) == {"cache_prefix"}
+        ]
+        assert len(prefix_nodes) == 5
 
     def test_at_most_one_option_writes_param_on_cache_node(self):
         data = _load_options()
@@ -150,46 +147,3 @@ def _stale_cache() -> dict:
         ).timestamp(),
         "focus": {"角色A": {"cage": 1}},
     }
-
-
-class TestCacheRoleReadsNodeAttach:
-    def test_reads_frequency_and_hour_from_attach(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext(
-            {"attach": {"update_frequency": "never", "refresh_hour": 14}}
-        )
-        argv = SimpleNamespace(node_name=CACHE_NODE, custom_recognition_param="")
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None  # never -> 不触发更新
-        assert "update_frequency=never" in logger.joined()
-        assert "refresh_hour=14" in logger.joined()
-
-    def test_attach_wins_over_custom_recognition_param(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext({"attach": {"update_frequency": "never"}})
-        argv = SimpleNamespace(
-            node_name=CACHE_NODE,
-            custom_recognition_param=json.dumps({"update_frequency": "weekly"}),
-        )
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None  # attach 的 never 生效，param 的 weekly 不应触发更新
-        assert "update_frequency=never" in logger.joined()
-
-    def test_falls_back_to_custom_recognition_param(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext({})
-        argv = SimpleNamespace(
-            node_name=CACHE_NODE,
-            custom_recognition_param=json.dumps(
-                {"update_frequency": "never", "refresh_hour": 0}
-            ),
-        )
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None
-        assert "refresh_hour=0" in logger.joined()

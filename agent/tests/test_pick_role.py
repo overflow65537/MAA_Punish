@@ -1,0 +1,486 @@
+"""P3 界面层：RolePicker 的翻页 / 找卡 / 点卡 / 确认选中。"""
+
+from __future__ import annotations
+
+import pytest
+
+import random as module_random
+
+from action.basics.selection.pick_role import (
+    MASTERY_UNFINISHED,
+    MAX_POWER,
+    PickRequest,
+    RolePicker,
+    xywh,
+)
+
+from test_support.fakes import (
+    FakeBestResult,
+    FakeContext,
+    FakeRecognitionResult,
+)
+
+ROLES = {
+    "露西亚·逆冕": {"name": "逆冕", "template": ["t/逆冕.png"]},
+    "里·超刻": {"name": "超刻", "template": ["t/超刻.png"]},
+}
+
+OWNED = (100, 200, 60, 80)
+TRIAL = (100, 100, 60, 80)
+OTHER = (100, 400, 60, 80)
+
+
+def _result(boxes) -> FakeRecognitionResult:
+    if not boxes:
+        return FakeRecognitionResult(hit=False)
+    return FakeRecognitionResult(
+        hit=True, best_result=boxes[0], filtered_results=list(boxes)
+    )
+
+
+class _PickContext(FakeContext):
+    """按 entry + 覆盖参数返回脚本化结果的 Context。"""
+
+    def __init__(
+        self,
+        cards: list[dict],
+        *,
+        detail_texts: list[str] | None = None,
+        tab_box: tuple[int, int, int, int] | None = None,
+        end_hit: bool = False,
+    ) -> None:
+        super().__init__()
+        self.cards = cards
+        self.detail_texts = detail_texts or []
+        self.tab_box = tab_box
+        self.end_hit = end_hit
+        self.recognition_calls: list[str] = []
+        self._power_card: dict | None = None
+        self._mastery_card: dict | None = None
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        self.recognition_calls.append(entry)
+        if entry == "识别角色":
+            template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+            hits = [c for c in self.cards if c["template"] == template]
+            return _result([FakeBestResult(box=c["box"]) for c in hits])
+        if entry == "识别试用角色":
+            roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
+            hit = any(c["trial"] and tuple(c["box"]) == roi for c in self.cards)
+            return _result([FakeBestResult(box=(0, 0, 1, 1))] if hit else [])
+        if entry == "识别战斗参数":
+            # ROI 是卡片框放宽后的区域，左上角仍对齐卡片
+            roi = tuple(pipeline_override["识别战斗参数"]["recognition"]["param"]["roi"])
+            for card in self.cards:
+                if tuple(card["box"])[:2] == roi[:2] and card.get("power") is not None:
+                    self._power_card = card
+                    return _result(
+                        [FakeBestResult(box=card["box"], text="战斗参数")]
+                    )
+            return _result([])
+        if entry == "识别战力":
+            card = self._power_card
+            if card and card.get("power") is not None:
+                return _result(
+                    [FakeBestResult(box=card["box"], text=str(card["power"]))]
+                )
+            return _result([])
+        if entry == "识别精通标签":
+            roi = tuple(pipeline_override["识别精通标签"]["recognition"]["param"]["roi"])
+            for card in self.cards:
+                if tuple(card["box"])[:2] == roi[:2]:
+                    self._mastery_card = card
+                    return _result([FakeBestResult(box=card["box"], text="精通等级")])
+            return _result([])
+        if entry == "识别精通数字":
+            card = self._mastery_card
+            if card and card.get("mastery_unfinished"):
+                return _result([FakeBestResult(box=(0, 0, 1, 1), text="3")])
+            return _result([])
+        if entry == "识别详情面板":
+            return _result(
+                [FakeBestResult(box=(0, 0, 1, 1), text=text) for text in self.detail_texts]
+            )
+        if entry == "检查到未解锁角色":
+            return _result([FakeBestResult(box=(0, 0, 1, 1))] if self.end_hit else [])
+        if entry.startswith("打开") and self.tab_box:
+            return _result([FakeBestResult(box=self.tab_box)])
+        return _result([])
+
+
+def _card(name, box, *, trial=False, **extra):
+    card = {
+        "name": name,
+        "box": box,
+        "template": ROLES[name]["template"],
+        "trial": trial,
+    }
+    card.update(extra)
+    return card
+
+
+class TestXywh:
+    def test_tuple_and_object(self):
+        assert xywh((1, 2, 3, 4)) == (1, 2, 3, 4)
+
+        class Rect:
+            x, y, w, h = 5, 6, 7, 8
+
+        assert xywh(Rect()) == (5, 6, 7, 8)
+
+
+class TestPickByName:
+    def test_picks_owned_card(self):
+        context = _PickContext(
+            [_card("露西亚·逆冕", TRIAL, trial=True), _card("露西亚·逆冕", OWNED)],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_trial_target_clicks_trial_card(self):
+        context = _PickContext(
+            [_card("露西亚·逆冕", TRIAL, trial=True), _card("露西亚·逆冕", OWNED)],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕[试用]", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_allow_trial_false_refuses_trial_only(self):
+        context = _PickContext(
+            [_card("露西亚·逆冕", TRIAL, trial=True)], detail_texts=["逆冕"]
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", allow_trial=False, max_pages=1)
+        )
+
+        assert result.ok is False
+        assert context.tasker.controller.clicks == []
+
+    def test_click_without_confirmation_still_fails(self):
+        """点下去但右侧详情没变 → 不能算成功（编入按钮常驻，不是信号）。"""
+        context = _PickContext(
+            [_card("露西亚·逆冕", OWNED)], detail_texts=["别人"]
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", max_pages=1)
+        )
+
+        assert result.ok is False
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_unknown_role_fails_without_swiping(self):
+        context = _PickContext([])
+
+        result = RolePicker(context, ROLES).pick(PickRequest("不存在", max_pages=3))
+
+        assert result.ok is False
+        assert context.actions == []
+
+
+class TestPaging:
+    def test_swipes_until_max_pages(self):
+        context = _PickContext([])
+
+        RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=2))
+
+        assert context.actions.count("滑动_选人") == 2
+
+    def test_stops_at_list_end(self):
+        context = _PickContext([], end_hit=True)
+
+        RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=5))
+
+        assert context.actions == []
+
+    def test_stopping_signal_aborts(self):
+        context = _PickContext([])
+        context.tasker.stopping = True
+
+        result = RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕"))
+
+        assert result.ok is False
+        assert context.actions == []
+
+
+class TestMaxPower:
+    def test_picks_highest_power_on_page(self):
+        context = _PickContext(
+            [
+                _card("露西亚·逆冕", OWNED, power=5000),
+                _card("里·超刻", OTHER, power=7000),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MAX_POWER, max_pages=1)
+        )
+
+        assert result.ok is True
+        assert result.name == "里·超刻"
+        assert context.tasker.controller.clicks == [(130, 440)]
+
+    def test_ignores_cards_without_power(self):
+        context = _PickContext(
+            [
+                _card("露西亚·逆冕", OWNED, power=5000),
+                _card("里·超刻", OTHER),
+            ],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MAX_POWER, max_pages=1)
+        )
+
+        assert result.ok is True
+        assert result.name == "露西亚·逆冕"
+
+    def test_no_recognized_card_returns_false(self):
+        context = _PickContext([])
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MAX_POWER, max_pages=1)
+        )
+
+        assert result.ok is False
+
+
+class TestMastery:
+    def test_picks_first_unfinished(self):
+        context = _PickContext(
+            [
+                _card("露西亚·逆冕", OWNED, mastery_unfinished=True),
+                _card("里·超刻", OTHER, mastery_unfinished=True),
+            ],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1)
+        )
+
+        assert result.ok is True
+        assert result.name == "露西亚·逆冕"
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_skips_finished_character(self):
+        context = _PickContext(
+            [
+                _card("露西亚·逆冕", OWNED),
+                _card("里·超刻", OTHER, mastery_unfinished=True),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1)
+        )
+
+        assert result.name == "里·超刻"
+
+
+class TestElementTab:
+    def test_clicks_element_tab_before_picking(self):
+        context = _PickContext(
+            [_card("露西亚·逆冕", OWNED)],
+            detail_texts=["逆冕"],
+            tab_box=(10, 300, 40, 40),
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", element="ice", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks[0] == (30, 320)
+        assert context.tasker.controller.clicks[-1] == (130, 240)
+
+    def test_unknown_element_is_ignored(self):
+        context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", element="wind", max_pages=1)
+        )
+
+        assert result.ok is True
+
+    def test_missing_tab_does_not_block(self):
+        context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", element="ice", max_pages=1)
+        )
+
+        assert result.ok is True
+
+
+class TestRequestValidation:
+    def test_empty_target_rejected(self):
+        context = _PickContext([])
+
+        assert RolePicker(context, ROLES).pick(PickRequest("")).ok is False
+
+
+class _PhantomContext(_PickContext):
+    """模拟框架行为：没命中时 box=null，但 all_results 里还挂着低分候选。"""
+
+    def __init__(self, cards, *, phantom_box, detail_texts=None):
+        super().__init__(cards, detail_texts=detail_texts or [])
+        self.phantom_box = phantom_box
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if entry == "识别角色":
+            template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+            real = [c for c in self.cards if c["template"] == template]
+            if real:
+                return super().run_recognition(entry, image, pipeline_override)
+            # 没命中：hit=False，但候选里有框
+            return FakeRecognitionResult(
+                hit=False,
+                best_result=None,
+                filtered_results=[FakeBestResult(box=self.phantom_box)],
+            )
+        return super().run_recognition(entry, image, pipeline_override)
+
+
+class TestNoPhantomHits:
+    def test_miss_with_candidates_is_not_a_hit(self):
+        context = _PhantomContext(
+            [_card("露西亚·逆冕", OWNED)], phantom_box=(81, 127, 82, 82)
+        )
+        picker = RolePicker(context, ROLES)
+
+        assert picker._hits(context.run_recognition("识别角色", pipeline_override={"识别角色": {"recognition": {"param": {"template": ROLES["露西亚·逆冕"]["template"]}}}})) != []
+
+    def test_power_mode_ignores_unmatched_roles(self):
+        """没命中的角色不能贡献卡框，否则会点到空位、还会认错名字。"""
+        context = _PhantomContext(
+            [_card("露西亚·逆冕", OWNED, power=5000)],
+            phantom_box=(81, 127, 82, 82),
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest(MAX_POWER, max_pages=1))
+
+        assert result.ok is True
+        assert result.name == "露西亚·逆冕"
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+
+class TestMatrixMode:
+    """矩阵循生右侧没有角色详情面板：点中即可，不要求读到名字。"""
+
+    MATRIX_ROLES = {
+        "里·超刻": {
+            "name": "超刻",
+            "template": ["人物索引/里/超刻/矩阵_超刻.png"],
+            "metadata": {"fire": 100},
+        }
+    }
+
+    def test_click_without_detail_panel_is_success(self):
+        card = {
+            "name": "里·超刻",
+            "box": OWNED,
+            "template": ["人物索引/里/超刻/矩阵_超刻.png"],
+            "mastery_unfinished": True,
+            "trial": False,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, self.MATRIX_ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1, matrix=True)
+        )
+
+        assert result.ok is True
+        assert result.name == ""
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+
+class TestMatrixFallback:
+    """翻完 max_pages 没找到精通未满 → 从有矩阵模板的角色里随机挑一个按名字找。"""
+
+    ROLES = {
+        "露娜·终焉": {
+            "name": "终焉",
+            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
+            "metadata": {"nihil": 100},
+        },
+        "拉弥亚·深谣": {
+            "name": "深谣",
+            "template": ["人物索引/拉弥亚/深谣/矩阵_深谣.png"],
+            "metadata": {"ice": 100},
+        },
+    }
+
+    def test_random_candidate_is_clicked(self, monkeypatch):
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        card = {
+            "name": "露娜·终焉",
+            "box": OWNED,
+            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
+            "trial": False,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, self.ROLES).pick(
+            PickRequest(
+                MASTERY_UNFINISHED,
+                max_pages=1,
+                matrix=True,
+                matrix_fallback=True,
+            )
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_no_matrix_templates_fails(self, monkeypatch):
+        context = _PickContext([], detail_texts=[])
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(
+                MASTERY_UNFINISHED,
+                max_pages=1,
+                matrix=True,
+                matrix_fallback=True,
+            )
+        )
+
+        assert result.ok is False
+
+    def test_trial_card_is_accepted(self, monkeypatch):
+        """矩阵里给的卡带「试玩」角标，兜底时不能因为没有本体就跳过。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        card = {
+            "name": "露娜·终焉",
+            "box": OWNED,
+            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
+            "trial": True,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, self.ROLES).pick(
+            PickRequest(
+                MASTERY_UNFINISHED,
+                max_pages=1,
+                matrix=True,
+                matrix_fallback=True,
+            )
+        )
+
+        assert result.ok is True

@@ -120,19 +120,6 @@ def role_display_name_to_cls(role_name: str | None) -> str:
     return str(role_info.get("cls_name", "")).strip()
 
 
-def roster_from_role_selection(
-    attacker: str | None,
-    tank: str | None,
-    support: str | None,
-) -> dict[str, str]:
-    """战前配队：进攻→R，装甲→Y，支援→B。"""
-    return {
-        "R": role_display_name_to_cls(attacker),
-        "Y": role_display_name_to_cls(tank),
-        "B": role_display_name_to_cls(support),
-    }
-
-
 def publish_team_roster(context: Context, roster: dict[str, str]) -> None:
     """RoleSelection 完成后写入 Pipeline attach，供战斗内读取。"""
     attach = {color: str(roster.get(color, "")).strip() for color in TEAM_COLORS}

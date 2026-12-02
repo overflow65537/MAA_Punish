@@ -1,0 +1,567 @@
+{
+    // ══════════════════════════════════════════════════════════════
+    // 选人链（新）：低代码只负责"换界面"，网格内的事交给 SelectRole
+    //
+    //   选人_R → 编入_R → 写色位_R → 打开黄位_选人 → 进入选人_黄 → 选人_Y
+    //          → 编入_Y → 写色位_Y → 打开蓝位_选人 → 进入选人_蓝 → 选人_B
+    //          → 编入_B → 写色位_B → 作战开始
+    //
+    // · R 失败 → 不写 on_error → 继承 Default（返回主菜单_err）
+    // · Y/B 失败 → on_error 跳过该位
+    // · 单人/双人：option 覆盖 写色位_X.next 剪掉后面的段
+    // ══════════════════════════════════════════════════════════════
+
+    // 精通等级"未满"判定：先找标签，再读标签右边的数字（0~11）。
+    // 不能整卡 OCR——矩阵的卡面上还有「等级 5」这种单数字，会被误判成精通等级。
+    "识别精通标签": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    77,
+                    54,
+                    190,
+                    590
+                ],
+                "expected": [
+                    "精通等级",
+                    "精通"
+                ]
+            }
+        }
+    },
+    "识别精通数字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    77,
+                    54,
+                    190,
+                    590
+                ],
+                "expected": [
+                    "^(0|[1-9]|1[0-1])$"
+                ],
+                "only_rec": true
+            }
+        }
+    },
+
+    // 点卡后用它确认"选中生效"：右侧详情面板的角色名。
+    // 注意：编入队伍按钮常驻，不能拿它当选中信号（2026-12-02 真机确认）。
+    "识别详情面板": {        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    880,
+                    120,
+                    400,
+                    130
+                ],
+                "expected": ".*"
+            }
+        }
+    },
+
+    // ── 红位（首发 / R） ─────────────────────────────────────────
+    "选人_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_R"
+        ],
+        "timeout": 6000
+    },
+    "编入_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "耐力不足_终止",
+            "[JumpBack]关闭未拥有人物提示",
+            "写色位_R"
+        ]
+    },
+    "写色位_R": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "选人_R"
+                }
+            }
+        },
+        "next": [
+            "打开黄位_选人"
+        ]
+    },
+
+    // ── 黄位（装甲 / Y） ─────────────────────────────────────────
+    "打开黄位_选人": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    810,
+                    292,
+                    318,
+                    272
+                ],
+                "template": "幻痛囚笼/队伍净空_蓝黄.png"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "进入选人_黄",
+            "打开黄位_选人"
+        ]
+    },
+    "进入选人_黄": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    22,
+                    613,
+                    154,
+                    91
+                ],
+                "expected": "效应筛选"
+            }
+        },
+        "next": [
+            "选人_Y"
+        ]
+    },
+    "选人_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_Y"
+        ],
+        "on_error": [
+            "返回_为下一位"
+        ],
+        "timeout": 6000
+    },
+    "编入_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "耐力不足_终止",
+            "[JumpBack]关闭未拥有人物提示",
+            "写色位_Y"
+        ]
+    },
+    "写色位_Y": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "Y",
+                    "source": "选人_Y"
+                }
+            }
+        },
+        "next": [
+            "打开蓝位_选人"
+        ]
+    },
+
+    // ── 蓝位（辅助 / B） ─────────────────────────────────────────
+    "打开蓝位_选人": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    186,
+                    297,
+                    229,
+                    235
+                ],
+                "template": "幻痛囚笼/队伍净空_蓝黄.png"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "进入选人_蓝",
+            "打开蓝位_选人"
+        ]
+    },
+    "进入选人_蓝": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    22,
+                    613,
+                    154,
+                    91
+                ],
+                "expected": "效应筛选"
+            }
+        },
+        "next": [
+            "选人_B"
+        ]
+    },
+    "选人_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_B"
+        ],
+        "on_error": [
+            "返回_收尾"
+        ],
+        "timeout": 6000
+    },
+    "编入_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "耐力不足_终止",
+            "[JumpBack]关闭未拥有人物提示",
+            "写色位_B"
+        ]
+    },
+    "写色位_B": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "B",
+                    "source": "选人_B"
+                }
+            }
+        },
+        "next": [
+            "作战开始"
+        ]
+    },
+
+    // ── 跳过与收场 ───────────────────────────────────────────────
+    "返回_为下一位": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "打开蓝位_选人"
+        ]
+    },
+    "返回_收尾": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "作战开始"
+        ]
+    },
+    "耐力不足_终止": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "next": [
+            "停止任务"
+        ]
+    },
+
+    // ── 扫描（采集 box，写 box_cache.json） ───────────────────────
+    // 不切 tab、不读战力；按列表顺序给每个元素单独编号。
+    "扫描角色": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ScanRoles"
+            }
+        },
+        "attach": {
+            "read_cage": false,
+            "max_pages": 20,
+            "cache_prefix": "",
+            // 扫完不往回滑：紧接着的选人第一步就是点属性 tab，列表会被重置。
+            // 往回滑只会白等 N × 0.8 秒。
+            "restore_top": false
+        },
+        "next": [
+            "计划队伍"
+        ]
+    },
+
+    // 缓存过期才扫（命中 = 需要扫描，和旧的 CacheRole 语义一致）。
+    // 放在「选择首发」之后：这时选人列表已经打开，扫完顺手滑回顶部。
+    "检查box缓存": {
+        "max_hit": 1,
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "BoxCacheFresh"
+            }
+        },
+        "next": [
+            "扫描角色"
+        ]
+    },
+
+    // ── 肉鸽 1/2/4（单页选战力最高） ─────────────────────────────
+    // 这三条链没有 R/Y/B 三色位：选一张 → 编入 → 记账 → 开战。
+    // 「编入」的 ROI 同时覆盖主界面（920,464 一带）和矩阵循生（1041,617）两个位置。
+    "肉鸽_编入": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    900,
+                    440,
+                    380,
+                    300
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "肉鸽_写色位"
+        ]
+    },
+    "肉鸽_写色位": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "选择角色程序"
+                }
+            }
+        },
+        "next": [
+            "作战开始"
+        ]
+    },
+
+    // ── 计划（缓存 → 三个名字 + 改链） ───────────────────────────
+    // 放在「选择首发」之后、选人之前；空位会被直接从链上跳过。
+    "计划队伍": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PlanTeam"
+            }
+        },
+        "attach": {
+            "element": "",
+            "need_cage": false,
+            "size": 3,
+            "cache_prefix": ""
+        },
+        "next": [
+            "选人_R"
+        ]
+    }
+}

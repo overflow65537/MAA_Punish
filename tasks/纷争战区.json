@@ -23,7 +23,15 @@
             "cases": [
                 {
                     "name": "自动选择",
-                    "pipeline_override": {},
+                    "pipeline_override": {
+                        "选择首发": {
+                            "next": [
+                                "检查box缓存",
+                                "计划队伍",
+                                "选择首发"
+                            ]
+                        }
+                    },
                     "label": "$case.自行选择编队_战区.自动选择"
                 },
                 {
@@ -50,7 +58,19 @@
                 },
                 {
                     "name": "选择人物",
-                    "pipeline_override": {},
+                    "pipeline_override": {
+                        "选择首发": {
+                            "next": [
+                                "选人_R",
+                                "选择首发"
+                            ]
+                        },
+                        "写色位_R": {
+                            "next": [
+                                "作战开始"
+                            ]
+                        }
+                    },
                     "option": [
                         "选择火队角色_战区",
                         "选择雷队角色_战区",
@@ -301,20 +321,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -332,20 +341,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -363,20 +361,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -394,20 +381,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -425,20 +401,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -456,20 +421,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -487,20 +441,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -518,20 +461,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -549,20 +481,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -580,20 +501,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -611,20 +521,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -642,20 +541,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -673,20 +561,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -712,20 +589,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -743,20 +609,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -774,20 +629,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -805,20 +649,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -836,20 +669,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -867,20 +689,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -898,20 +709,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -929,20 +729,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -960,20 +749,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -991,20 +769,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -1022,20 +789,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -1053,20 +809,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -1084,20 +829,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -1123,20 +857,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -1154,20 +877,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -1185,20 +897,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -1216,20 +917,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -1247,20 +937,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -1278,20 +957,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -1309,20 +977,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -1340,20 +997,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -1371,20 +1017,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -1402,20 +1037,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -1433,20 +1057,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -1464,20 +1077,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -1495,20 +1097,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -1534,20 +1125,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -1565,20 +1145,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -1596,20 +1165,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -1627,20 +1185,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -1658,20 +1205,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -1689,20 +1225,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -1720,20 +1245,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -1751,20 +1265,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -1782,20 +1285,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -1813,20 +1305,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -1844,20 +1325,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -1875,20 +1345,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -1906,20 +1365,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -1945,20 +1393,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -1976,20 +1413,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -2007,20 +1433,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -2038,20 +1453,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -2069,20 +1473,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -2100,20 +1493,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -2131,20 +1513,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -2162,20 +1533,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -2193,20 +1553,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -2224,20 +1573,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -2255,20 +1593,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -2286,20 +1613,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -2317,20 +1633,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -2356,20 +1661,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -2387,20 +1681,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
                                         }
                                     }
@@ -2418,20 +1701,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
                                         }
                                     }
@@ -2449,20 +1721,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
                                         }
                                     }
@@ -2480,20 +1741,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
                                         }
                                     }
@@ -2511,20 +1761,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
                                         }
                                     }
@@ -2542,20 +1781,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
                                         }
                                     }
@@ -2573,20 +1801,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
                                         }
                                     }
@@ -2604,20 +1821,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
                                         }
                                     }
@@ -2635,20 +1841,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
                                         }
                                     }
@@ -2666,20 +1861,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
                                         }
                                     }
@@ -2697,20 +1881,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -2728,20 +1901,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
                                         }
                                     }
@@ -2767,20 +1929,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·逆冕"
-                                                ]
+                                                "pick": "露西亚·逆冕"
                                             }
                                         }
                                     }
@@ -2798,24 +1949,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
+                                                "pick": "里·超刻"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "里·超刻"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -2832,24 +1969,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
+                                                "pick": "露娜·终焉"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露娜·终焉"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -2866,24 +1989,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
+                                                "pick": "比安卡·深痕"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·深痕"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -2900,24 +2009,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
+                                                "pick": "拉弥亚·深谣"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "拉弥亚·深谣"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -2934,24 +2029,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
+                                                "pick": "露西亚·深红囚影"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·深红囚影"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -2968,24 +2049,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
+                                                "pick": "露西亚·誓焰"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "露西亚·誓焰"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3002,24 +2069,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
+                                                "pick": "曲·启明"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "曲·启明"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3036,24 +2089,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
+                                                "pick": "比安卡·晖暮"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "比安卡·晖暮"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3070,24 +2109,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
+                                                "pick": "赛琳娜·希声"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "赛琳娜·希声"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3104,24 +2129,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
+                                                "pick": "维罗妮卡·铮骨"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "维罗妮卡·铮骨"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3138,20 +2149,9 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
-                                            }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "丽芙·霁梦"
-                                                ]
+                                                "pick": "丽芙·霁梦"
                                             }
                                         }
                                     }
@@ -3169,24 +2169,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
+                                                "pick": "布偶熊·骇影"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "布偶熊·骇影"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }
@@ -3203,24 +2189,10 @@
                                 "param": {
                                     "custom_action": "PPOverride",
                                     "custom_action_param": {
-                                        "选择角色程序": {
+                                        "选人_R": {
                                             "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "伊什梅尔·幻日"
-                                                ]
+                                                "pick": "伊什梅尔·幻日"
                                             }
-                                        },
-                                        "选择角色程序_onlyNode": {
-                                            "attach": {
-                                                "weight_mode": "exclusive",
-                                                "pick": [
-                                                    "伊什梅尔·幻日"
-                                                ]
-                                            }
-                                        },
-                                        "识别人物": {
-                                            "enabled": true
                                         }
                                     }
                                 }

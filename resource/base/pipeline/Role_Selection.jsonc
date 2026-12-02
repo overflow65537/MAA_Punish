@@ -209,40 +209,9 @@
             "timeout": 2000
         },
         "next": [
-            "角色耐力不足",
             "[JumpBack]关闭未拥有人物提示",
             "空任务"
         ]
-    },
-    "角色耐力不足": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    514,
-                    318,
-                    272,
-                    91
-                ],
-                "expected": "挑战角色耐力不足"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    618,
-                    16
-                ]
-            }
-        },
-        "next": [
-            "返回_重新选人"
-        ],
-        "on_error": [],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.角色耐力不足"
-        }
     },
     "卸下队伍": {
         "recognition": {
@@ -262,29 +231,6 @@
             "type": "Click"
         },
         "post_delay": 1000
-    },
-    "返回_重新选人": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "返回_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ClickAnchor",
-                "custom_action_param": {
-                    "position": "left"
-                }
-            }
-        },
-        "post_delay": 1500,
-        "next": [
-            "选择首发_重新选人"
-        ]
     },
     "清空红色位": {
         "recognition": {
@@ -512,31 +458,6 @@
             "选择首发"
         ]
     },
-    "选择首发_重新选人": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    140,
-                    301,
-                    979,
-                    182
-                ],
-                "expected": "首发"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_wait_freezes": {
-            "time": 1000,
-            "timeout": 5000
-        },
-        "next": [
-            "选择角色程序_onlyNode",
-            "选择首发_重新选人"
-        ]
-    },
     "选择角色程序": {
         "recognition": {
             "type": "OCR",
@@ -553,114 +474,34 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "standard",
-                    "need_multi": true
-                }
+                "custom_action": "SelectRole"
             }
         },
         "next": [
-            "作战开始"
+            "肉鸽_编入"
         ],
         "attach": {
-            "cage": false,
-            "need_element": "",
-            "pick": [],
-            "need_multi": true
-        }
-    },
-    "选择角色程序_onlyNode": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    983,
-                    464,
-                    276,
-                    244
-                ],
-                "expected": "队伍"
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "standard",
-                    "need_multi": true
-                }
-            }
-        },
-        "attach": {
-            "cage": false,
-            "need_element": "",
-            "pick": [],
-            "need_multi": true
+            "pick": "@max_power",
+            "max_pages": 1,
+            "allow_trial": true
         }
     },
     "缓存角色": {
-        "next": [
-            "打开成员列表",
-            "[JumpBack]返回主菜单"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.缓存角色"
-        }
-    },
-    "缓存角色程序": {
+        // 手动入口只负责"清掉缓存，下次自动组队重扫"。
+        // 不在这里自己找界面扫：只有选人列表里有试用角标和囚笼次数点，
+        // 换个界面扫会写出 cage 全默认的假数据。
         "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    845,
-                    288,
-                    132,
-                    101
-                ],
-                "expected": "进化"
-            }
+            "type": "DirectHit"
         },
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "cache_refresh",
-                    "need_multi": false
-                }
+                "custom_action": "ClearBoxCache"
             }
         },
-        "next": [
-            "返回主菜单"
-        ]
-    },
-    "打开成员列表": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    812,
-                    148,
-                    173,
-                    112
-                ],
-                "expected": "成员"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_wait_freezes": {
-            "time": 100,
-            "timeout": 2000
-        },
-        "post_delay": 1000,
-        "next": [
-            "缓存角色程序",
-            "打开成员列表"
-        ]
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.缓存角色"
+        }
     },
     "作战准备": {
         "recognition": {
@@ -710,18 +551,6 @@
                 "connected": true
             }
         }
-    },
-    "是否需要缓存": {
-        "max_hit": 1,
-        "recognition": {
-            "type": "Custom",
-            "param": {
-                "custom_recognition": "CacheRole"
-            }
-        },
-        "next": [
-            "缓存角色"
-        ]
     },
     "检查人物是否拥有": {
         "recognition": {
