@@ -13,6 +13,10 @@
 
 成功后把实际点中的名字写回本节点的 ``attach.picked``，供 ``WriteTeamSlot`` 落账时读取，
 这样"点中的是谁"只有一处事实来源。
+
+``cage: true``（囚笼）时，**点中即把该角色在 box 缓存里的剩余次数写 0**（R9）。
+放在这里而不是编入之后：点完之后流程就回到低代码，等"编入成功"再回来扣次数要额外
+跨节点通信；点中即清与需求口径一致，且编入失败也不回滚（一次挑战机会已经用掉）。
 """
 
 from __future__ import annotations
@@ -22,11 +26,13 @@ from typing import Any
 from maa.context import Context
 from maa.custom_action import CustomAction
 
+from action.basics.selection import cache as box_cache
 from action.basics.selection.params import normalize_pick, resolve_params
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
     PickRequest,
+    PickResult,
     RolePicker,
 )
 from action.basics.selection.types import ELEMENTS, base_name
@@ -98,6 +104,28 @@ class SelectRole(CustomAction):
                 {argv.node_name: {"attach": {"picked": result.name}}}
             )
             _log().info("SelectRole: 选中 %s", result.name)
+            self._consume_cage(params, result)
         else:
             _log().error("SelectRole: 未找到 %s", request.target)
         return CustomAction.RunResult(success=result.ok)
+
+    @staticmethod
+    def _consume_cage(params: dict[str, Any], result: PickResult) -> None:
+        """囚笼：点中即把该角色的剩余次数写 0（R9，本体/试用视为同一张卡）。
+
+        缓存里没有这个角色（还没扫过 / 前缀不对）只警告，不影响选人结果。
+        """
+        if not bool(params.get("cage")):
+            return
+        name = base_name(result.name)
+        if not name:
+            _log().warning("SelectRole: cage 模式但没读到角色名，跳过扣次数")
+            return
+        prefix = str(params.get("cache_prefix") or "").strip()
+        path = box_cache.cache_path(prefix or None)
+        cached = box_cache.load(path)
+        if not cached.set_cage(name, 0):
+            _log().warning("角色 %s 不在 box 缓存 %s 中，跳过扣次数", name, path.name)
+            return
+        box_cache.save(path, cached)
+        _log().info("角色 %s 囚笼次数已清零（%s）", name, path.name)

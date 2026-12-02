@@ -1,26 +1,22 @@
-"""P4 记账：WriteTeamSlot 落账 + 扣次数（§7.3 / R9 / R15）。
+"""P4 记账：WriteTeamSlot 落账（§7.3 / R15）。
 
 契约要点：
 - attach 优先，其次 custom_action_param（D5）；
 - 每次写入都返回/提交写满 R/Y/B 的三键 attach，避免 dict merge 留旧值；
 - 角色名解析不到 cls_name 时返回 False，绝不写假账；
-- cage 且 use_box_cache 时把角色剩余次数写 0；角色不在缓存里只 warning。
+- 这里**不碰缓存**：囚笼次数由 SelectRole「点中即清」（R9）。
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from action.basics.WriteTeamSlot import WriteTeamSlot
-from action.basics.selection import cache as box_cache
-from action.basics.selection.cache import BoxCache, save
 from action.basics.selection.roster import merge_slot
-from action.basics.selection.types import Card
 from action.combat.core.team import TEAM_COLORS, TEAM_ROSTER_NODE
 from test_support.fakes import FakeContext
 
@@ -53,24 +49,6 @@ def _roster(context: FakeContext) -> dict[str, str]:
     node = context.get_node_data(TEAM_ROSTER_NODE)
     assert node is not None, f"没有写入 {TEAM_ROSTER_NODE}"
     return node["attach"]
-
-
-def _write_cache(tmp_path: Path, elements: dict[str, list[Card]]) -> Path:
-    path = tmp_path / "box_cache.json"
-    save(path, BoxCache(elements=elements))
-    return path
-
-
-def _patch_cache_path(monkeypatch, path: Path) -> Path:
-    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
-    return path
-
-
-def _forbid_cache(monkeypatch) -> None:
-    def _fail(prefix=None):
-        raise AssertionError("这组参数不应读写 box 缓存")
-
-    monkeypatch.setattr(box_cache, "cache_path", _fail)
 
 
 # -- merge_slot 纯函数 -------------------------------------------------
@@ -255,135 +233,7 @@ class TestWriteTeamSlotLedger:
         assert missing in caplog.text
 
 
-# -- WriteTeamSlot 扣次数 ----------------------------------------------
-
-
-class TestWriteTeamSlotCage:
-    def test_cage_writes_zero_to_box_cache(self, tmp_path, monkeypatch):
-        path = _write_cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
-        _patch_cache_path(monkeypatch, path)
-        context = FakeContext()
-
-        result = _run(
-            context,
-            {"slot": "R", "name": R_NAME, "cage": True, "use_box_cache": True},
-        )
-
-        assert result.success is True
-        assert _roster(context)["R"] == R_CLS
-        assert box_cache.load(path).find(R_NAME).cage == 0
-
-    def test_cage_zeroes_owned_and_trial_cards(self, tmp_path, monkeypatch):
-        path = _write_cache(
-            tmp_path,
-            {"ice": [Card(R_NAME, 1, cage=3), Card(R_NAME + "[试用]", 2, cage=3)]},
-        )
-        _patch_cache_path(monkeypatch, path)
-
-        result = _run(
-            FakeContext(),
-            {
-                "slot": "R",
-                "name": R_NAME + "[试用]",
-                "cage": True,
-                "use_box_cache": True,
-            },
-        )
-
-        assert result.success is True
-        assert [card.cage for card in box_cache.load(path).cards("ice")] == [0, 0]
-
-    @pytest.mark.parametrize(
-        ("cage", "use_box_cache"),
-        [(False, True), (True, False), (False, False)],
-    )
-    def test_cage_needs_both_switches(self, monkeypatch, cage, use_box_cache):
-        _forbid_cache(monkeypatch)
-
-        result = _run(
-            FakeContext(),
-            {
-                "slot": "R",
-                "name": R_NAME,
-                "cage": cage,
-                "use_box_cache": use_box_cache,
-            },
-        )
-
-        assert result.success is True
-
-    def test_attach_false_cage_wins_over_param(self, monkeypatch):
-        """attach 里显式 cage=false 必须压过 param 的 cage=true（D5）。"""
-        _forbid_cache(monkeypatch)
-        context = FakeContext(
-            node_data={
-                SLOT_NODE: {
-                    "attach": {"slot": "R", "name": R_NAME, "cage": False}
-                }
-            }
-        )
-
-        result = _run(
-            context,
-            {"slot": "Y", "name": Y_NAME, "cage": True, "use_box_cache": True},
-        )
-
-        assert result.success is True
-        assert _roster(context)["R"] == R_CLS
-
-    def test_cache_prefix_is_passed_to_cache_path(self, tmp_path, monkeypatch):
-        seen: list[str | None] = []
-        missing = tmp_path / "box_cache.json"
-
-        def _record(prefix=None):
-            seen.append(prefix)
-            return missing
-
-        monkeypatch.setattr(box_cache, "cache_path", _record)
-
-        result = _run(
-            FakeContext(),
-            {
-                "slot": "R",
-                "name": R_NAME,
-                "cage": True,
-                "use_box_cache": True,
-                "cache_prefix": "账号1",
-            },
-        )
-
-        assert result.success is True
-        assert seen == ["账号1"]
-
-    def test_role_missing_from_cache_only_warns(self, tmp_path, monkeypatch, caplog):
-        path = _write_cache(tmp_path, {"fire": [Card("里·超刻", 1, cage=3)]})
-        _patch_cache_path(monkeypatch, path)
-        context = FakeContext()
-
-        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-            result = _run(
-                context,
-                {"slot": "R", "name": R_NAME, "cage": True, "use_box_cache": True},
-            )
-
-        assert result.success is True
-        assert _roster(context)["R"] == R_CLS
-        assert "不在 box 缓存" in caplog.text
-        assert box_cache.load(path).find("里·超刻").cage == 3  # 其它角色不受影响
-
-    def test_missing_cache_file_only_warns(self, tmp_path, monkeypatch, caplog):
-        path = tmp_path / "box_cache.json"
-        _patch_cache_path(monkeypatch, path)
-
-        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-            result = _run(
-                FakeContext(),
-                {"slot": "R", "name": R_NAME, "cage": True, "use_box_cache": True},
-            )
-
-        assert result.success is True
-        assert "不在 box 缓存" in caplog.text
-        assert path.exists() is False  # 找不到角色不回写空缓存
+# -- WriteTeamSlot 落账 ------------------------------------------------
 
 
 class TestSourceNode:
@@ -470,16 +320,3 @@ class TestSourceNode:
         assert result.success is False
         assert context.get_node_data(TEAM_ROSTER_NODE) is None
         assert "找不到 cls_name" in caplog.text
-
-    def test_cage_inherited_from_source(self, tmp_path, monkeypatch):
-        path = tmp_path / "box_cache.json"
-        _patch_cache_path(monkeypatch, path)
-        save(path, BoxCache(elements={"ice": [Card(R_NAME, 1, cage=3)]}))
-        context = FakeContext(
-            node_data={"选人_R": {"attach": {"picked": R_NAME, "cage": True}}}
-        )
-
-        result = _run(context, {"slot": "R", "source": "选人_R"})
-
-        assert result.success is True
-        assert box_cache.load(path).find(R_NAME).cage == 0

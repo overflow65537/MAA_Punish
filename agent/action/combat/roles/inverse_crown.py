@@ -87,10 +87,14 @@ class InverseCrown(BaseRole):
         return bool(self.action.check_status(_SPECIAL_BALL_NODE))
 
     def _is_cage_mode(self) -> bool:
-        node = self.combat.context.get_node_data("选择角色程序")
+        # 囚笼的 cage 开关写在选人节点上（区域节点 PPOverride → 选人_R/Y/B.attach）
+        node = self.combat.context.get_node_data("选人_R")
         if node is None:
             return False
-        return bool(node.get("attach", {}).get("cage", False))
+        attach = node.get("attach") or {}
+        if not isinstance(attach, dict):
+            return False
+        return bool(attach.get("cage", False))
 
     def _enter_skill(self, *, switch_after: bool) -> None:
         self._skill_switch_after = switch_after

@@ -1,22 +1,21 @@
-"""MAA_Punish 编入成功后落账 + 扣次数（P4 记账层）。
+"""MAA_Punish 编入成功后落账（P4 记账层）。
 
-只做两件事：
-1. 把刚编入的角色 cls_name 写进 ``战斗队伍色位.attach``（§7.3，R15 记账只记
-   实际编入）；
-2. 囚笼模式（``cage``）下把该角色在 box 缓存里的剩余次数写成 0（R9）。
+只做一件事：把刚编入的角色 cls_name 写进 ``战斗队伍色位.attach``（§7.3，R15 记账只记
+实际编入）。
 
-不播报、不收场、不点界面：编入是否真的成功由 pipeline 的识别节点判定（R14），
-CustomAction 只在成功后调用；找不到角色库映射时宁可失败，绝不写假账。
+囚笼的次数消耗**不在这里**：需求口径是"点中即清"，由 ``SelectRole`` 在点中那一刻写 0
+（见 ``SelectRole._consume_cage``）；这里再扣一次既重复又容易和"编入是否成功"纠缠。
+
+不播报、不收场、不点界面：编入是否真的成功由 pipeline 的识别节点判定（R14，
+``写色位_X`` 的识别是"已经回到编队页"），CustomAction 只在成功后调用；找不到角色库
+映射时宁可失败，绝不写假账。
 
 参数（attach 优先，其次 ``custom_action_param``，与旧 RoleSelection.run 一致）::
 
     {
         "slot": "R",              # 必填，R / Y / B
         "name": "露西亚·逆冕",      # 可选；给了就优先用它
-        "source": "选人_R",        # 可选；name 为空时从该节点的 picked / pick 取名
-        "cage": false,            # 可选，默认 false；是否扣囚笼次数（缺省时也看 source 节点）
-        "cache_prefix": "",       # 可选；多账号 box 缓存前缀
-        "use_box_cache": false    # 可选，默认跟随 cage；是否读写 box 缓存
+        "source": "选人_R"        # 可选；name 为空时从该节点的 picked / pick 取名
     }
 """
 
@@ -28,7 +27,6 @@ from typing import Any
 from maa.context import Context
 from maa.custom_action import CustomAction
 
-from action.basics.selection import cache as box_cache
 from action.basics.selection.roster import merge_slot
 from action.combat.core.team import TEAM_ROSTER_NODE, role_display_name_to_cls
 
@@ -39,7 +37,6 @@ from action.basics.selection.logging_util import get_logger
 def _log():
     """惰性取文件 logger（模块导入时不建文件，单测里退化成普通 logger）。"""
     return get_logger(__name__)
-
 
 
 def _parse_param(raw: str | None) -> dict[str, Any]:
@@ -90,7 +87,7 @@ def _source_attach(context: Context, source: str) -> dict[str, Any]:
 
 
 class WriteTeamSlot(CustomAction):
-    """把一次成功编入落到 ``战斗队伍色位``，可选扣囚笼次数。"""
+    """把一次成功编入落到 ``战斗队伍色位``。"""
 
     @guarded
     def run(
@@ -114,17 +111,6 @@ class WriteTeamSlot(CustomAction):
             name = _as_name(source_attach.get("picked")) or _as_name(
                 source_attach.get("pick")
             )
-
-        cage = bool(_resolve(attach, param, "cage", False))
-        if not cage:
-            cage = bool(source_attach.get("cage", False))
-        use_box_cache = _resolve(attach, param, "use_box_cache", None)
-        use_box_cache = cage if use_box_cache is None else bool(use_box_cache)
-        cache_prefix = str(
-            _resolve(attach, param, "cache_prefix", "")
-            or source_attach.get("cache_prefix")
-            or ""
-        ).strip()
 
         if not slot:
             _log().error("缺少必填参数 slot（R/Y/B）")
@@ -152,20 +138,5 @@ class WriteTeamSlot(CustomAction):
 
         context.override_pipeline({TEAM_ROSTER_NODE: {"attach": roster}})
 
-        if cage and use_box_cache:
-            self._consume_cage(name, cache_prefix)
-
         _log().info("色位 %s 记为 %s（%s）", slot, cls_name, name)
         return CustomAction.RunResult(success=True)
-
-    @staticmethod
-    def _consume_cage(name: str, cache_prefix: str) -> None:
-        """囚笼编入成功：把该角色剩余次数写成 0（R9，本体/试用一起改）。"""
-        path = box_cache.cache_path(cache_prefix or None)
-        cached = box_cache.load(path)
-        if not cached.set_cage(name, 0):
-            # 缓存里没有这个角色（未刷新 / 前缀不对）：只警告，不影响编入成功
-            _log().warning("角色 %s 不在 box 缓存 %s 中，跳过扣次数", name, path.name)
-            return
-        box_cache.save(path, cached)
-        _log().info("角色 %s 囚笼次数已清零（%s）", name, path.name)
