@@ -1,12 +1,16 @@
 """从基础节点复制本地化 ``expected``，给新选人节点生成语言覆盖文件。
 
-背景：``interface.json`` 里语言资源是 ``base + <lang>`` 叠加加载，
-所以 ``resource/<lang>/pipeline/*.jsonc`` 只需要覆盖"和基础资源不同的字段"。
-新节点（``Select_Role.jsonc``）的 OCR 文案必须跟它对应的基础节点保持一致：
+背景：``interface.json`` 里语言资源是 ``base + <lang>`` 叠加加载，所以
+``resource/<lang>/pipeline/*.jsonc`` 只需要覆盖"和基础资源不同的字段"。新节点
+（``Select_Role.jsonc``）的 OCR 文案必须跟它对应的基础节点保持一致：
 
     选人_R / 选人_Y / 选人_B        ← 选择角色程序
     进入选人_黄 / 进入选人_蓝        ← 确认进入选人界面
-    耐力不足_终止                   ← 角色耐力不足
+    编入_R / 编入_Y / 编入_B        ← 编入队伍
+    肉鸽_编入 / 矩阵_编入_事件       ← 编入队伍
+
+没有源可抄的（源节点已删除、或基础资源里根本没有对应文案）写在 ``EXTRA`` 里：
+每加一个都必须有出处，不能现编。
 
 用法：
     python tools/gen_select_role_i18n.py            # 只打印
@@ -23,14 +27,34 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE_PIPELINE = ROOT / "resource" / "base" / "pipeline"
 LANGS = ("en_US", "ja_JP", "zh_TW")
 
-# 新节点 → 提供 expected 的基础节点
+# 新节点 → 提供本地化 expected 的基础节点（在 resource/<lang>/pipeline/Role_Selection.jsonc 里）
 SOURCE_MAP = {
     "选人_R": "选择角色程序",
     "选人_Y": "选择角色程序",
     "选人_B": "选择角色程序",
     "进入选人_黄": "确认进入选人界面",
     "进入选人_蓝": "确认进入选人界面",
-    "耐力不足_终止": "角色耐力不足",
+    "编入_R": "编入队伍",
+    "编入_Y": "编入队伍",
+    "编入_B": "编入队伍",
+    "肉鸽_编入": "编入队伍",
+    "矩阵_编入_事件": "编入队伍",
+}
+
+# 没有源节点的文案。耐力不足的源节点「角色耐力不足」在 P6 已删，三语文案沿用已
+# 提交的值；识别精通标签是矩阵界面独有，只有繁中能由简体机械转换得出，英日没有
+# 权威文案，**故意不覆盖**（英日客户端在矩阵里会走中文预期，属于已知缺口）。
+EXTRA = {
+    "en_US": {
+        "耐力不足_终止": ["Stamina of Construct"],
+    },
+    "ja_JP": {
+        "耐力不足_终止": ["スタミナが不足しています"],
+    },
+    "zh_TW": {
+        "耐力不足_终止": ["挑戰角色耐力不足"],
+        "识别精通标签": ["精通等級", "精通"],
+    },
 }
 
 
@@ -75,23 +99,33 @@ def load_jsonc(path: Path) -> dict:
     return json.loads(strip_jsonc(path.read_text(encoding="utf-8")))
 
 
-def localized_expected(lang: str, source_node: str) -> list[str] | None:
-    for name in ("Role_Selection.jsonc",):
-        path = ROOT / "resource" / lang / "pipeline" / name
-        if not path.is_file():
-            continue
-        data = load_jsonc(path)
-        node = data.get(source_node)
-        if not isinstance(node, dict):
-            continue
-        expected = (
-            node.get("recognition", {}).get("param", {}).get("expected")
-            if isinstance(node.get("recognition"), dict)
-            else None
-        )
-        if expected:
-            return expected if isinstance(expected, list) else [expected]
+def expected_of(node: object) -> list[str] | None:
+    """取节点上的 expected，嵌套写法与旧式顶层写法都认。"""
+    if not isinstance(node, dict):
+        return None
+    recognition = node.get("recognition")
+    if isinstance(recognition, dict):
+        param = recognition.get("param")
+        if isinstance(param, dict):
+            value = param.get("expected")
+            if isinstance(value, str):
+                return [value]
+            if isinstance(value, list) and value:
+                return [str(v) for v in value]
+    # zh_TW 里大量节点把 expected 直接写在节点上；实测框架会把它合并进 recognition.param
+    value = node.get("expected")
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and value:
+        return [str(v) for v in value]
     return None
+
+
+def localized_expected(lang: str, source_node: str) -> list[str] | None:
+    path = ROOT / "resource" / lang / "pipeline" / "Role_Selection.jsonc"
+    if not path.is_file():
+        return None
+    return expected_of(load_jsonc(path).get(source_node))
 
 
 def build_patch(lang: str) -> dict:
@@ -101,7 +135,17 @@ def build_patch(lang: str) -> dict:
         if expected is None:
             continue
         patch[new_node] = {"recognition": {"param": {"expected": expected}}}
+    for node, expected in EXTRA.get(lang, {}).items():
+        patch[node] = {"recognition": {"param": {"expected": list(expected)}}}
     return patch
+
+
+def patch_path(lang: str) -> Path:
+    return ROOT / "resource" / lang / "pipeline" / "Select_Role.jsonc"
+
+
+def render(patch: dict) -> str:
+    return json.dumps(patch, ensure_ascii=False, indent=4) + "\n"
 
 
 def main() -> int:
@@ -115,15 +159,15 @@ def main() -> int:
         if not patch:
             print(f"{lang}: 没有可复制的本地化文案，跳过")
             continue
-        text = json.dumps(patch, ensure_ascii=False, indent=4) + "\n"
+        text = render(patch)
         if args.write:
-            target = ROOT / "resource" / lang / "pipeline" / "Select_Role.jsonc"
+            target = patch_path(lang)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
             print(f"{lang}: 写入 {target.relative_to(ROOT)}（{len(patch)} 个节点）")
             wrote += 1
         else:
-            print(f"===== {lang} =====")
+            print(f"===== {lang}（{len(patch)} 个节点）=====")
             print(text)
     print(f"完成：写入 {wrote} 个文件" if args.write else "dry-run 结束")
     return 0
