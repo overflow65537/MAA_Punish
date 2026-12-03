@@ -227,18 +227,32 @@
             "[JumpBack]关闭奖励"
         ]
     },
+    "血清界面": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    151,
+                    40,
+                    408,
+                    168
+                ],
+                "expected": "是否使用"
+            }
+        }
+    },
     "退出血清界面": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    "取消_文字"
+                    "取消_文字",
+                    "血清界面"
                 ]
             }
         },
         "action": {
-            "type": "Click",
-            "param": {}
+            "type": "Click"
         },
         "post_delay": 1000,
         "next": [

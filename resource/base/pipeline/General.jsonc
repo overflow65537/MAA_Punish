@@ -82,9 +82,25 @@
         "next": [
             "检查主界面2",
             "[JumpBack]关闭奖励",
+            "[JumpBack]关闭体力界面",
             "[JumpBack]确定",
             "[JumpBack]返回主菜单_reco"
         ]
+    },
+    "关闭体力界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "取消_文字",
+                    "血清界面"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
     },
     "返回主菜单_reco": {
         "recognition": {
