@@ -126,7 +126,12 @@ class TestSelectChain:
         clear = nodes["清零队伍色位"]
         params = clear["action"]["param"]["custom_action_param"]
 
-        assert params["战斗队伍色位"]["attach"] == {"R": "", "Y": "", "B": ""}
+        assert params["战斗队伍色位"]["attach"] == {
+            "R": "",
+            "Y": "",
+            "B": "",
+            "names": {"R": "", "Y": "", "B": ""},
+        }
         assert nodes["清除队伍"]["next"] == ["清零队伍色位"]
         assert "队伍净空_红" in nodes["清零队伍色位"]["next"]
 

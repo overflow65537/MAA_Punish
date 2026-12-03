@@ -29,6 +29,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from action.basics.selection.roster import merge_slot
+from action.basics.selection.types import TEAM_COLORS
 from action.combat.core.team import TEAM_ROSTER_NODE, role_display_name_to_cls
 
 from action.basics.selection.action_guard import guarded
@@ -136,6 +137,13 @@ class WriteTeamSlot(CustomAction):
         except KeyError:
             _log().error("非法色位: %r（只接受 R/Y/B）", slot)
             return CustomAction.RunResult(success=False)
+
+        # cls_name 不唯一（「GeneralFight」是 17 个泛用手法角色共用的），光靠它反查不出
+        # 上场的是谁。这里把角色名一并记下来，囚笼扣次数时直接按名字扣，不猜。
+        names = old_attach.get("names")
+        names = dict(names) if isinstance(names, dict) else {}
+        names[slot] = name
+        roster["names"] = {color: str(names.get(color) or "") for color in TEAM_COLORS}
 
         context.override_pipeline({TEAM_ROSTER_NODE: {"attach": roster}})
 

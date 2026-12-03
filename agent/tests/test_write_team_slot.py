@@ -45,10 +45,20 @@ def _run(
     return WriteTeamSlot().run(context, _argv(param, node_name=node_name))
 
 
-def _roster(context: FakeContext) -> dict[str, str]:
+def _attach(context: FakeContext) -> dict:
     node = context.get_node_data(TEAM_ROSTER_NODE)
     assert node is not None, f"没有写入 {TEAM_ROSTER_NODE}"
     return node["attach"]
+
+
+def _roster(context: FakeContext) -> dict[str, str]:
+    """只看三个色位；``names`` 由单独的用例验。"""
+    attach = _attach(context)
+    return {color: attach[color] for color in TEAM_COLORS}
+
+
+def _names(context: FakeContext) -> dict[str, str]:
+    return _attach(context)["names"]
 
 
 # -- merge_slot 纯函数 -------------------------------------------------
@@ -114,8 +124,16 @@ class TestWriteTeamSlotLedger:
 
         assert result.success is True
         assert _roster(context) == {"R": R_CLS, "Y": "", "B": ""}
+        assert _names(context) == {"R": R_NAME, "Y": "", "B": ""}
         assert context.pipeline_overrides[-1] == {
-            TEAM_ROSTER_NODE: {"attach": {"R": R_CLS, "Y": "", "B": ""}}
+            TEAM_ROSTER_NODE: {
+                "attach": {
+                    "R": R_CLS,
+                    "Y": "",
+                    "B": "",
+                    "names": {"R": R_NAME, "Y": "", "B": ""},
+                }
+            }
         }
 
     def test_does_not_touch_ui_or_teardown(self):

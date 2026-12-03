@@ -26,8 +26,6 @@ from action.basics.selection.params import (
     first_attach_value,
     slot_attach_flag,
 )
-from action.combat.config.LoadSetting import ROLE_ACTIONS
-from action.combat.core.team import GENERIC_CLS_NAME
 
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
@@ -43,36 +41,23 @@ def _log():
     return get_logger(__name__)
 
 
-def _cls_to_display() -> dict[str, str]:
-    """cls_name → 角色全名（缓存里存的是全名）。"""
-    index: dict[str, str] = {}
-    for name, info in ROLE_ACTIONS.items():
-        cls_name = str((info or {}).get("cls_name") or "").strip()
-        if cls_name:
-            index.setdefault(cls_name, name)
-    return index
-
-
 def roster_names(roster: dict[str, Any]) -> list[str]:
-    """把 ``战斗队伍色位`` 里的 cls_name 换成缓存里的角色全名（无效/占位跳过）。"""
-    index = _cls_to_display()
-    names: list[str] = []
+    """从 ``战斗队伍色位.attach.names`` 取出本场上场的角色全名。
+
+    **不能拿 cls_name 反查**：``GeneralFight`` 是 17 个泛用手法角色共用的 cls，
+    反查会猜错人；而 ``cls`` 本身也只够决定战斗手法，不够记账。名字由
+    ``WriteTeamSlot`` 在编入确认时一并写入，预留编队路径不写这个字段 → 这里取到空，
+    自然就不会去动缓存（那种情况我们确实不知道上场的是谁）。
+    """
+    names = roster.get("names")
+    if not isinstance(names, dict):
+        return []
+    ordered: list[str] = []
     for color in TEAM_COLORS:
-        cls_name = str(roster.get(color) or "").strip()
-        if not cls_name:
-            continue
-        # 预设编队路径写的是占位 cls（而且 GeneralFight 正好撞上「亚里莎·回音」的 cls），
-        # 那种情况下我们根本不知道上场的是谁，不能瞎扣。
-        if cls_name == GENERIC_CLS_NAME:
-            _log().debug("ConsumeCage: 色位 %s 是通用占位，跳过", color)
-            continue
-        name = index.get(cls_name)
-        if not name:
-            _log().debug("ConsumeCage: 色位 %s 的 %s 不在角色表里，跳过", color, cls_name)
-            continue
-        if name not in names:
-            names.append(name)
-    return names
+        name = str(names.get(color) or "").strip()
+        if name and name not in ordered:
+            ordered.append(name)
+    return ordered
 
 
 def is_cage_mode(context: Context) -> bool:
@@ -105,8 +90,8 @@ class ConsumeCage(CustomAction):
         roster = attach_of(context, ROSTER_NODE)
         names = roster_names(roster)
         if not names:
-            _log().warning(
-                "ConsumeCage: 战斗队伍色位 里没有可识别的角色（%r），本次不扣次数", roster
+            _log().info(
+                "ConsumeCage: 战斗队伍色位 没有角色名（预设编队/未走选人），本次不扣次数"
             )
             self._mark_charged(context, node)
             return CustomAction.RunResult(success=True)
