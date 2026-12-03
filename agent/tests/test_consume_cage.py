@@ -40,6 +40,7 @@ def _context(
     roster: dict | None = None,
     node_attach: dict | None = None,
     prefix_nodes: dict | None = None,
+    cage: bool = True,
 ) -> tuple[FakeContext, object]:
     path = tmp_path / "box_cache.json"
     save(path, BoxCache(elements={"ice": list(cards)}))
@@ -55,6 +56,8 @@ def _context(
     }
     for node, attach in (prefix_nodes or {}).items():
         node_data[node] = {"attach": attach}
+    if cage:
+        node_data.setdefault("选人_R", {"attach": {}})["attach"]["cage"] = True
     return FakeContext(node_data=node_data), path
 
 
@@ -74,6 +77,22 @@ class TestRosterNames:
 
 
 class TestConsumeCage:
+    def test_skipped_outside_cage_mode(self, tmp_path, monkeypatch):
+        """战区/主线也会经过「战斗结束」，没有 cage 标记时绝不能动囚笼次数。"""
+        context, path = _context(
+            tmp_path,
+            monkeypatch,
+            [Card(R_NAME, 1, cage=3)],
+            roster={"R": R_CLS, "Y": "", "B": ""},
+            cage=False,
+        )
+
+        result = _run(context)
+
+        assert result.success is True
+        assert box_cache.load(path).find(R_NAME).cage == 3
+        assert context.get_node_data(NODE)["attach"]["charged"] is True
+
     def test_decrements_every_slot(self, tmp_path, monkeypatch):
         context, path = _context(
             tmp_path,
@@ -172,7 +191,7 @@ class TestConsumeCage:
             node_data={
                 TEAM_ROSTER_NODE: {"attach": {"R": R_CLS, "Y": "", "B": ""}},
                 NODE: {"attach": {}},
-                "选人_R": {"attach": {"cache_prefix": "main"}},
+                "选人_R": {"attach": {"cache_prefix": "main", "cage": True}},
             }
         )
 

@@ -21,7 +21,11 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from action.basics.selection import cache as box_cache
-from action.basics.selection.params import attach_of, first_attach_value
+from action.basics.selection.params import (
+    attach_of,
+    first_attach_value,
+    slot_attach_flag,
+)
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.team import GENERIC_CLS_NAME
 
@@ -29,6 +33,7 @@ from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
 
 ROSTER_NODE = "战斗队伍色位"
+PLAN_NODE = "计划队伍"
 TEAM_COLORS = ("R", "Y", "B")
 CACHE_PREFIX_NODES = ("选人_R", "选人_Y", "选人_B", "扫描角色", "检查box缓存")
 
@@ -70,6 +75,17 @@ def roster_names(roster: dict[str, Any]) -> list[str]:
     return names
 
 
+def is_cage_mode(context: Context) -> bool:
+    """当前这一局是不是囚笼（只有囚笼有次数）。
+
+    ``战斗结束`` 这一屏战区/主线也会遇到，所以节点即使被误接到别处，也必须先过这道
+    闸，否则会拿别的模式的阵容去扣囚笼次数。
+    """
+    return bool(attach_of(context, PLAN_NODE).get("need_cage")) or slot_attach_flag(
+        context, "cage"
+    )
+
+
 class ConsumeCage(CustomAction):
     """战斗结束：把本场上场角色的剩余次数各 -1（只写实测，不做预测）。"""
 
@@ -79,6 +95,11 @@ class ConsumeCage(CustomAction):
         attach = attach_of(context, node)
         if bool(attach.get("charged")):
             _log().info("ConsumeCage: 本轮已经扣过次数，跳过重复扣减")
+            return CustomAction.RunResult(success=True)
+
+        if not is_cage_mode(context):
+            _log().info("ConsumeCage: 当前不是囚笼（没有 cage 标记），不扣次数")
+            self._mark_charged(context, node)
             return CustomAction.RunResult(success=True)
 
         roster = attach_of(context, ROSTER_NODE)
