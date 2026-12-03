@@ -107,7 +107,14 @@ class SelectRole(CustomAction):
             _log().info("SelectRole: 选中 %s", result.name)
             self._writeback_cage(params, result)
         else:
-            _log().error("SelectRole: 未找到 %s", request.target)
+            # 区分"没这张卡"和"有卡但次数不够"：手动模式（排他单选）两者都直接失败，
+            # 但日志要能一眼看出是哪一种，否则会当成"角色不在这页"去查模板。
+            reason = ""
+            if request.cage:
+                left = (result.observed or {}).get(base_name(target))
+                if left == 0:
+                    reason = "（次数已用尽）"
+            _log().error("SelectRole: 未找到 %s%s", request.target, reason)
         return CustomAction.RunResult(success=result.ok)
 
     @staticmethod

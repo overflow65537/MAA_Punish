@@ -149,6 +149,23 @@ class TestSelectRoleRun:
         assert result.success is True
         assert context.get_node_data("选人_R")["attach"]["picked"] == "露西亚·逆冕"
 
+    def test_failure_distinguishes_exhausted_cage(self, monkeypatch, caplog):
+        """次数用尽也要打"未找到"吗？不——日志要能区分开来。"""
+        import logging as _logging
+
+        _stub_picker(
+            monkeypatch,
+            result=PickResult(False, observed={"露西亚·逆冕": 0}),
+        )
+        context = FakeContext(
+            node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕", "cage": True}}}
+        )
+
+        with caplog.at_level(_logging.ERROR, logger="action.basics.SelectRole"):
+            SelectRole().run(context, _argv("选人_R"))
+
+        assert "次数已用尽" in caplog.text
+
     def test_not_found_fails(self, monkeypatch):
         _stub_picker(monkeypatch, result=PickResult(False))
         context = FakeContext(node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕"}}})
