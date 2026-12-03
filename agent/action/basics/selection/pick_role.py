@@ -18,7 +18,12 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from action.basics.selection.cage_bar import measure_cage
-from action.basics.selection.types import base_name, element_of, templates_for
+from action.basics.selection.types import (
+    ELEMENTS,
+    base_name,
+    element_of,
+    templates_for,
+)
 
 ROLE_NODE = "识别角色"
 TRIAL_NODE = "识别试用角色"
@@ -513,18 +518,47 @@ class RolePicker:
         time.sleep(SWIPE_SETTLE)
 
     def _open_element_tab(self, element: str) -> None:
+        """切到目标属性 tab，并保证列表回到顶部。
+
+        只点一次 tab 不够：**目标 tab 本来就是选中态时，点击未必让游戏重置滚动**
+        （扫描完停在底部、换人重试时列表停在中间都会踩到，见 issue #186）。所以先点
+        一个**别的** tab 制造一次真正的切换，再点回目标 tab——第二次一定是"切换"，
+        游戏一定把列表重置到该属性的第一页。
+        """
         node = ELEMENT_TABS.get(element)
         if not node:
             self.logger.warning("PickRole: 未知属性 %r，跳过切 tab", element)
             return
+        other = self._click_any_other_tab(element)
+        if other:
+            self.logger.info(
+                "PickRole: 先切到 %s 再切回 %s，强制列表回顶", other, element
+            )
+        self._click_tab(element)
+
+    def _click_tab(self, element: str, *, quiet: bool = False) -> bool:
+        node = ELEMENT_TABS.get(element)
+        if not node:
+            return False
         reco = self.context.run_recognition(entry=node, image=self._screencap())
         if not (reco and reco.hit):
-            self.logger.warning("PickRole: 没看到 %s 的 tab", element)
-            return
+            if not quiet:
+                self.logger.warning("PickRole: 没看到 %s 的 tab", element)
+            return False
         x, y, w, h = xywh(self._first_box(reco))
         controller = self.context.tasker.controller
         controller.post_click(x + w // 2, y + h // 2).wait()
         time.sleep(TAB_SETTLE)
+        return True
+
+    def _click_any_other_tab(self, element: str) -> str:
+        """随便切到一个别的属性 tab（用来制造一次真实的切换）。"""
+        for other in ELEMENTS:
+            if other == element:
+                continue
+            if self._click_tab(other, quiet=True):
+                return other
+        return ""
 
     # -- 小工具 -------------------------------------------------------
 

@@ -47,12 +47,14 @@ class _PickContext(FakeContext):
         *,
         detail_texts: list[str] | None = None,
         tab_box: tuple[int, int, int, int] | None = None,
+        tab_boxes: dict[str, tuple[int, int, int, int]] | None = None,
         end_hit: bool = False,
     ) -> None:
         super().__init__()
         self.cards = cards
         self.detail_texts = detail_texts or []
         self.tab_box = tab_box
+        self.tab_boxes = tab_boxes or {}
         self.end_hit = end_hit
         self.recognition_calls: list[str] = []
         self._power_card: dict | None = None
@@ -103,9 +105,24 @@ class _PickContext(FakeContext):
             )
         if entry == "检查到未解锁角色":
             return _result([FakeBestResult(box=(0, 0, 1, 1))] if self.end_hit else [])
-        if entry.startswith("打开") and self.tab_box:
-            return _result([FakeBestResult(box=self.tab_box)])
+        if entry.startswith("打开"):
+            box = self.tab_boxes.get(entry, self.tab_box)
+            if box:
+                return _result([FakeBestResult(box=box)])
         return _result([])
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    """切 tab / 点卡里的 sleep 只是节奏控制，测试里换成空实现省时间。"""
+    import action.basics.selection.pick_role as module
+
+    class _Time:
+        @staticmethod
+        def sleep(_seconds):
+            return None
+
+    monkeypatch.setattr(module, "time", _Time)
 
 
 def _card(name, box, *, trial=False, **extra):
@@ -317,6 +334,40 @@ class TestElementTab:
         )
 
         assert result.ok is True
+
+    def test_forces_a_real_switch_before_target_tab(self):
+        """目标 tab 本来就是选中态时，只点一次不会重置列表；先切到别的属性再切回来（#186）。"""
+        context = _PickContext(
+            [_card("露西亚·逆冕", OWNED)],
+            detail_texts=["逆冕"],
+            tab_boxes={
+                "打开物理属性": (10, 300, 40, 40),
+                "打开冰属性": (10, 360, 40, 40),
+            },
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", element="ice", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks[:2] == [(30, 320), (30, 380)]
+        assert context.tasker.controller.clicks[-1] == (130, 240)
+
+    def test_no_other_tab_falls_back_to_single_click(self):
+        """别家 tab 认不出来时不能卡住：退化成只点目标 tab。"""
+        context = _PickContext(
+            [_card("露西亚·逆冕", OWNED)],
+            detail_texts=["逆冕"],
+            tab_boxes={"打开冰属性": (10, 360, 40, 40)},
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", element="ice", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks[0] == (30, 380)
 
     def test_missing_tab_does_not_block(self):
         context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
