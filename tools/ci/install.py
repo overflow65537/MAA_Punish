@@ -1,4 +1,5 @@
 from pathlib import Path
+import argparse
 import shutil
 import sys
 
@@ -10,7 +11,22 @@ from gen_resource_hash import apply_resource_hashes
 # 仓库根目录（本脚本位于 tools/ci/）
 REPO_ROOT = Path(__file__).resolve().parents[2]
 install_path = REPO_ROOT / "install"
-version = len(sys.argv) > 1 and sys.argv[1] or "v0.0.1"
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="组装 install/ 安装包目录")
+    parser.add_argument("version", nargs="?", default="v0.0.1", help="写入 interface.json 的版本号")
+    parser.add_argument(
+        "--no-resource-hash",
+        action="store_true",
+        help=(
+            "不写入 resource.hash。maafw 的 hash 按目录遍历顺序计算，"
+            "目标平台与构建平台的文件系统遍历顺序不同时（如 macOS 包在 ubuntu 上构建）"
+            "写进去的值与目标平台运行时算出的不一致，应跳过"
+        ),
+    )
+    return parser.parse_args(argv)
+
 
 # 安装包资源（原 assets/ 下内容，现位于仓库根目录）
 RESOURCE_ITEMS = (
@@ -34,7 +50,7 @@ _AGENT_COPY_IGNORE = shutil.ignore_patterns(
 )
 
 
-def install_resource():
+def install_resource(version: str, *, write_hash: bool = True):
     for name in RESOURCE_ITEMS:
         src = REPO_ROOT / name
         dst = install_path / name
@@ -59,12 +75,20 @@ def install_resource():
         interface = jsonc.load(f)
 
     interface["version"] = version
+    if not write_hash:
+        # 源文件里若残留 hash，跨平台构建发出去必然对不上，直接清掉
+        for entry in interface.get("resource", []):
+            if isinstance(entry, dict):
+                entry.pop("hash", None)
     with open(interface_path, "w", encoding="utf-8") as f:
         jsonc.dump(interface, f, ensure_ascii=False, indent=4)
 
-    # 在当前构建平台上生成 hash（跨平台字节/换行差异会导致不一致）
-    comment = apply_resource_hashes(interface_path, root=install_path)
-    print(comment)
+    # hash 依赖构建机的文件系统遍历顺序，跨平台构建时与目标平台不一致，故可跳过
+    if write_hash:
+        comment = apply_resource_hashes(interface_path, root=install_path)
+        print(comment)
+    else:
+        print("skip resource hash: 目标平台与构建平台的文件系统遍历顺序不同")
 
 
 def install_chores():
@@ -102,5 +126,6 @@ def install_chores():
 
 
 if __name__ == "__main__":
-    install_resource()
+    args = parse_args()
+    install_resource(args.version, write_hash=not args.no_resource_hash)
     install_chores()

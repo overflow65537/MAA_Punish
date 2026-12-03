@@ -119,28 +119,32 @@ jobs:
 
   build:
     needs: [meta]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
     name: Build ${{ matrix.platform }}-${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
+        # runner 决定跑在哪台机器上，platform 决定用哪个上游产物、产什么包名，两者已解耦。
         include:
-          - os: windows-latest
+          - runner: windows-latest
             platform: win
             arch: aarch64
-          - os: windows-latest
+          - runner: windows-latest
             platform: win
             arch: x86_64
-          - os: ubuntu-latest
+          - runner: ubuntu-latest
             platform: linux
             arch: aarch64
-          - os: ubuntu-latest
+          - runner: ubuntu-latest
             platform: linux
             arch: x86_64
-          - os: macos-latest
+          # macOS 包不需要 macOS 机器：MFW.app 是上游 MFW-PyQt6 的预编译产物，
+          # 本仓库只做拷贝、恢复可执行位、tar 打包，全部跨平台。
+          # macOS 托管 runner 排队严重，所以产物一样在 ubuntu 上构建。
+          - runner: ubuntu-latest
             platform: macos
             arch: aarch64
-          - os: macos-latest
+          - runner: ubuntu-latest
             platform: macos
             arch: x86_64
 
@@ -160,7 +164,9 @@ jobs:
           python -m pip install pyinstaller
           python -m pip install -r requirements.txt
           python -m pip install json-with-comments
-          python ./tools/ci/install.py ${{ needs.meta.outputs.tag }}
+          # macOS 包在 ubuntu 上组装：maafw 的 resource.hash 按目录遍历顺序计算，
+          # APFS 与 ext4 的顺序不同，写进去的值到 Mac 上必然对不上，故对 macOS 跳过。
+          python ./tools/ci/install.py ${{ needs.meta.outputs.tag }} ${{ matrix.platform == 'macos' && '--no-resource-hash' || '' }}
 
       - name: Download MFW
         uses: robinraju/release-downloader@v1.13
@@ -171,7 +177,8 @@ jobs:
           extract: true
           latest: true
 
-      # zip / upload-artifact 不保留 Unix 可执行位；Linux 为 MFW，macOS 为 MFW.app
+      # zip / upload-artifact 不保留 Unix 可执行位；Linux 为 MFW，macOS 为 MFW.app。
+      # 两者现在都在 ubuntu 上跑，下面 macOS 分支同时充当"上游 tar 是否解包正常"的校验。
       - name: Restore Unix executable bits
         if: matrix.platform != 'win'
         shell: bash
