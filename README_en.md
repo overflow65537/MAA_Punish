@@ -94,28 +94,28 @@ Download: [https://github.com/overflow65537/MAA_Punish/releases](https://github.
 
 ### macOS
 
-- For an Intel Mac, download `MPA-macos-x86_64-vXXX.dmg`.
-- For an Apple Silicon (M1, M2, …) Mac, download `MPA-macos-aarch64-vXXX.dmg`.
+- For an Intel Mac, download `MPA-macos-x86_64-vXXX.tar.gz`.
+- For an Apple Silicon (M1, M2, …) Mac, download `MPA-macos-aarch64-vXXX.tar.gz`.
 - Then:
-  1. Open the dmg and copy **all** of its contents to a local folder (keep `MFW.app`, `MFWUpdater`, `maafw/`, `resource/` and the rest in the same folder). Your home folder is recommended:
+  1. Extract it into a local folder (keep `MFW.app`, `MFWUpdater`, `maafw/`, `resource/` and the rest in the same folder). Your home folder is recommended:
 
      ```zsh
      mkdir -p ~/MPA
-     cp -R /Volumes/MPA/. ~/MPA/
+     tar -xzf MPA-macos-*.tar.gz -C ~/MPA
      ```
 
-  2. Open the folder and run the program:
+  2. Run the program:
 
      ```zsh
-     open ~/MPA
+     open ~/MPA/MFW.app
      ```
 
-     Find `MFW.app` (or `FOS`) and double-click it. Don't copy the `.app` out on its own.
+     You can also open `~/MPA` and double-click `MFW.app`. Don't copy the `.app` out on its own.
 
   ⚠️ Gatekeeper warning:
   `MFW.app` isn't signed by Apple, so Gatekeeper may block it with "cannot be opened because the developer cannot be verified" or "is damaged" (the latter is usually a false alarm; the file isn't really damaged). Hold **Control**, right-click `MFW.app`, choose "Open", and confirm in the dialog. After allowing it once, you can double-click it normally.
 
-  If you downloaded the dmg in a browser, macOS may also mark the files as quarantined (`com.apple.quarantine`). If it still won't open, look for an "Open Anyway" button in System Settings → Privacy & Security, or remove the quarantine flag (change the path to where you installed it):
+  If you downloaded the archive in a browser, macOS may also mark the files as quarantined (`com.apple.quarantine`). If it still won't open, look for an "Open Anyway" button in System Settings → Privacy & Security, or remove the quarantine flag (change the path to where you installed it):
 
   ```zsh
   xattr -rd com.apple.quarantine ~/MPA

@@ -83,28 +83,28 @@
 
 ### macOS
 
-- 若您的 Mac 采用 Intel 处理器，请下载 `MPA-macos-x86_64-vXXX.dmg`
-- 若您的 Mac 采用 M1、M2 等 ARM 处理器，请下载 `MPA-macos-aarch64-vXXX.dmg`
+- 若您的 Mac 采用 Intel 处理器，请下载 `MPA-macos-x86_64-vXXX.tar.gz`
+- 若您的 Mac 采用 M1、M2 等 ARM 处理器，请下载 `MPA-macos-aarch64-vXXX.tar.gz`
 - 使用方法如下：
-  1. 双击打开 dmg，将其中全部内容复制到本地目录（请保持 `MFW.app`、`MFWUpdater`、`maafw/` 与 `resource/` 等文件在同一目录）。推荐复制到用户目录：
+  1. 解压到本地目录（请保持 `MFW.app`、`MFWUpdater`、`maafw/` 与 `resource/` 等文件在同一目录）。推荐解压到用户目录：
 
      ```zsh
      mkdir -p ~/MPA
-     cp -R /Volumes/MPA/. ~/MPA/
+     tar -xzf MPA-macos-*.tar.gz -C ~/MPA
      ```
 
-  2. 打开程序目录并运行主程序：
+  2. 运行主程序：
 
      ```zsh
-     open ~/MPA
+     open ~/MPA/MFW.app
      ```
 
-     找到 `MFW.app`（或 `FOS`）并双击运行。不要只拷走 `.app`。
+     也可以打开 `~/MPA` 后双击 `MFW.app`。不要只把 `.app` 单独拷走。
 
   ⚠️Gatekeeper 安全提示处理：
   由于 `MFW.app` 没有 Apple 代码签名，Gatekeeper 可能拦截并提示“无法打开，因为无法验证开发者”或“已损坏”（后者多为误报，并非文件真的损坏）。请按住 **Control** 键并右键点击 `MFW.app`，选择“打开”，在弹窗中再次确认；首次放行后，之后可直接双击启动。
 
-  若从浏览器下载 dmg，macOS 还可能给文件加上隔离属性（`com.apple.quarantine`）。若上述方式仍无法打开，可在「系统设置 → 隐私与安全性」中查看是否有“仍要打开”按钮，或执行以下命令移除隔离属性（将路径改为你的实际安装目录）：
+  若从浏览器下载压缩包，macOS 还可能给文件加上隔离属性（`com.apple.quarantine`）。若上述方式仍无法打开，可在「系统设置 → 隐私与安全性」中查看是否有“仍要打开”按钮，或执行以下命令移除隔离属性（将路径改为你的实际安装目录）：
 
   ```zsh
   xattr -rd com.apple.quarantine ~/MPA
