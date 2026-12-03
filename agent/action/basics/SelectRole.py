@@ -50,6 +50,17 @@ def _log():
 __all__ = ["SelectRole", "derive_element", "normalize_pick", "resolve_params"]
 
 
+def _target_power(params: dict[str, Any], target: str) -> int | None:
+    """目标角色的战力（缓存里扫描时读到的），给"目标在上还是在下"做判据。"""
+    if target in (MAX_POWER, MASTERY_UNFINISHED) or base_name(target) not in ROLE_ACTIONS:
+        return None
+    if bool(params.get("matrix", False)):
+        return None  # 矩阵卡面没有「战斗参数」
+    prefix = str(params.get("cache_prefix") or "").strip()
+    card = box_cache.load(box_cache.cache_path(prefix or None)).find(base_name(target))
+    return card.power if card else None
+
+
 def derive_element(role_info: dict[str, Any] | None) -> str:
     """从角色 metadata 的元素分推出主属性（和旧 ``_get_role_element_task`` 同源）。
 
@@ -85,6 +96,7 @@ class SelectRole(CustomAction):
         request = PickRequest(
             target=target,
             element=element,
+            power=_target_power(params, target),
             allow_trial=bool(params.get("allow_trial", True)),
             max_pages=int(params.get("max_pages", 16) or 16),
             matrix=bool(params.get("matrix", False)),

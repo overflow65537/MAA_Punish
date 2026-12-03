@@ -20,6 +20,7 @@ from typing import Any, Mapping
 
 from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.cache import DEFAULT_CAGE, BoxCache
+from action.basics.selection.power import read_power
 from action.basics.selection.types import (
     Card,
     base_name,
@@ -51,6 +52,8 @@ class ScanRequest:
     cache_prefix: str = ""
     matrix: bool = False
     """肉鸽 3（矩阵循生）的卡面不同，要用 ``矩阵_`` 前缀的模板。"""
+    read_power: bool = False
+    """同时读战力：选人列表按战力降序，缓存下来给"目标在上还是在下"做判据（#186）。"""
     restore_top: bool = True
     """扫完把列表滑回顶部：后面紧跟着的选人要从顶开始找。"""
 
@@ -116,8 +119,9 @@ class RoleScanner:
                 cage = (
                     self._read_cage(image, box) if request.read_cage else DEFAULT_CAGE
                 )
+                power = read_power(self.context, image, box) if request.read_power else None
                 cache.elements.setdefault(element, []).append(
-                    Card(name=display, id=counters[element], cage=cage)
+                    Card(name=display, id=counters[element], cage=cage, power=power)
                 )
             self.logger.info(
                 "ScanRoles: 第 %d 页，认出 %d 张，新增 %d 张，待匹配模板 %d 个，耗时 %.1fs",

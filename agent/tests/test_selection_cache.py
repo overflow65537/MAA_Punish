@@ -200,6 +200,54 @@ class TestCacheIo:
         assert cache_path("账/号").name == "账号_box_cache.json"
 
 
+class TestPower:
+    """战力是"位置键"（#186）：扫描时读、选人时用来判方向。"""
+
+    def test_card_accepts_power(self):
+        assert Card("露西亚·逆冕", 1, power=7254).power == 7254
+        assert Card("露西亚·逆冕", 1).power is None
+
+    def test_rejects_non_positive_power(self):
+        with pytest.raises(ValueError):
+            Card("露西亚·逆冕", 1, power=0)
+
+    def test_round_trip(self, tmp_path):
+        path = tmp_path / "box_cache.json"
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+
+        assert load(path).find("露西亚·逆冕").power == 7254
+
+    def test_old_files_without_power_are_still_readable(self, tmp_path):
+        path = tmp_path / "box_cache.json"
+        path.write_text(
+            json.dumps(
+                {"version": 2, "elements": {"ice": [{"name": "露西亚·逆冕", "id": 1, "cage": 2}]}}
+            ),
+            encoding="utf-8",
+        )
+
+        card = load(path).find("露西亚·逆冕")
+
+        assert card.power is None
+        assert card.cage == 2
+
+    def test_set_cage_keeps_power(self):
+        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]})
+
+        cache.set_cage("露西亚·逆冕", 0)
+
+        card = cache.find("露西亚·逆冕")
+        assert card.cage == 0
+        assert card.power == 7254
+
+    def test_set_power(self):
+        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕", 1)]})
+
+        assert cache.set_power("露西亚·逆冕", 7000) is True
+
+        assert cache.find("露西亚·逆冕").power == 7000
+
+
 class TestLegacyMigration:
     def test_assigns_per_element_ids_in_scan_order(self):
         focus = {

@@ -57,6 +57,8 @@ class Card:
     name: str
     id: int
     cage: int = 3
+    power: int | None = None
+    """扫描时读到的战力；读不到就是 None（选人导航用它判断"目标在上还是在下"）。"""
 
     def __post_init__(self) -> None:
         if not base_name(self.name):
@@ -65,6 +67,8 @@ class Card:
             raise ValueError(f"Card.id 必须 >= 1: {self.id}")
         if self.cage < 0:
             raise ValueError(f"Card.cage 不能为负: {self.cage}")
+        if self.power is not None and self.power <= 0:
+            raise ValueError(f"Card.power 必须为正或 None: {self.power}")
 
     @property
     def base_name(self) -> str:

@@ -22,8 +22,17 @@ from test_support.fakes import (
 )
 
 ROLES = {
-    "露西亚·逆冕": {"name": "逆冕", "template": ["t/逆冕.png"]},
-    "里·超刻": {"name": "超刻", "template": ["t/超刻.png"]},
+    "露西亚·逆冕": {
+        "name": "逆冕",
+        "template": ["t/逆冕.png"],
+        "metadata": {"ice": 100},
+    },
+    "里·超刻": {"name": "超刻", "template": ["t/超刻.png"], "metadata": {"fire": 100}},
+    "赛琳娜·希声": {
+        "name": "希声",
+        "template": ["t/希声.png"],
+        "metadata": {"ice": 100},
+    },
 }
 
 OWNED = (100, 200, 60, 80)
@@ -65,7 +74,8 @@ class _PickContext(FakeContext):
         self.recognition_calls.append(entry)
         if entry == "识别角色":
             template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
-            hits = [c for c in self.cards if c["template"] == template]
+            wanted = set(template) if isinstance(template, (list, tuple)) else {template}
+            hits = [c for c in self.cards if wanted & set(c["template"])]
             return _result([FakeBestResult(box=c["box"]) for c in hits])
         if entry == "识别试用角色":
             roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
@@ -408,6 +418,81 @@ class TestSettle:
         assert RolePicker._same_image(image, None) is False
         assert RolePicker._same_image(b"a", b"a") is True
         assert RolePicker._same_image(b"a", b"b") is False
+
+
+class TestPowerDirection:
+    """战力判向（#186）：页底卡战力跟目标比大小，判断目标在下面还是上面。"""
+
+    def _picker(self, cards, target_power):
+        context = _PickContext(cards)
+        picker = RolePicker(context, ROLES)
+        picker._hints_left = 8
+        return picker, context, PickRequest("露西亚·逆冕", element="ice", power=target_power)
+
+    def test_target_is_below(self):
+        picker, _, request = self._picker(
+            [_card("赛琳娜·希声", (100, 100, 60, 80), power=7000)], 6000
+        )
+
+        assert picker._direction_hint(None, request) == "down"
+
+    def test_target_is_above(self):
+        picker, _, request = self._picker(
+            [_card("赛琳娜·希声", (100, 100, 60, 80), power=5000)], 6000
+        )
+
+        assert picker._direction_hint(None, request) == "up"
+
+    def test_same_power_tier_is_ambiguous(self):
+        picker, _, request = self._picker(
+            [_card("赛琳娜·希声", (100, 100, 60, 80), power=6040)], 6000
+        )
+
+        assert picker._direction_hint(None, request) is None
+
+    def test_without_cached_power_does_nothing(self):
+        picker, _, request = self._picker(
+            [_card("赛琳娜·希声", (100, 100, 60, 80), power=5000)], None
+        )
+
+        assert picker._direction_hint(None, request) is None
+
+    def test_uses_bottom_card_ignoring_floated_top(self):
+        """已编入的角色会浮到最上面，战力乱序；只信最下面那张。"""
+        picker, _, request = self._picker(
+            [
+                _card("露西亚·逆冕", (100, 100, 60, 80), power=9999),  # 浮顶
+                _card("赛琳娜·希声", (100, 300, 60, 80), power=5000),  # 页底
+            ],
+            6000,
+        )
+
+        assert picker._direction_hint(None, request) == "up"
+
+    def test_budget_limits_how_many_times_it_asks(self):
+        picker, _, request = self._picker(
+            [_card("赛琳娜·希声", (100, 100, 60, 80), power=7000)], 6000
+        )
+        picker._hints_left = 1
+
+        assert picker._direction_hint(None, request) == "down"
+        assert picker._direction_hint(None, request) is None  # 预算用完就不再识别
+
+
+class TestOvershoot:
+    def test_goes_back_one_page_when_hint_says_up(self, monkeypatch):
+        context = _PickContext([])
+        picker = RolePicker(context, ROLES)
+        hints = iter(["down", "up"])
+        monkeypatch.setattr(
+            picker, "_direction_hint", lambda image, request: next(hints, None)
+        )
+        backs: list[int] = []
+        monkeypatch.setattr(picker, "_swipe_page_back", lambda: backs.append(1))
+
+        picker._search_pages(PickRequest("露西亚·逆冕", max_pages=3, power=6000))
+
+        assert backs == [1]
 
 
 class TestRetryRound:

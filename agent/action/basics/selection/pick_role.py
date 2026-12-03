@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from action.basics.selection.cage_bar import measure_cage
+from action.basics.selection.power import read_power
 from action.basics.selection.types import (
     ELEMENTS,
     base_name,
@@ -63,6 +64,11 @@ MAX_ROUNDS = 2
 PAGE_SETTLE_TRIES = 3
 PAGE_SETTLE_INTERVAL = 0.35
 IMAGE_DIFF_EPS = 2.0  # 平均像素差小于这个值就当成同一帧
+# 位置判据（#186）：列表按战力降序，页底卡战力跟目标比大小可知目标在上还是在下
+POWER_TOL = 50  # 战力差小于这个值就认为"同一档"，不判方向（同战力并列很常见）
+MAX_BACK_STEPS = 2  # 一次搜索里最多往回退几页（发现滑过头时）
+MAX_FLIPS = 2  # 方向来回跳几次就放弃用战力导航
+HINT_BUDGET = 8  # 一次搜索里最多做几次战力判向（每页多 3 次识别，别无节制）
 
 
 @dataclass(frozen=True)
@@ -79,6 +85,8 @@ class PickRequest:
     """翻完 max_pages 还没找到时，从"有矩阵模板的角色"里随机挑一个按名字找。"""
     cage: bool = False
     """囚笼模式：点卡前先读卡下方的次数条，次数为 0 / 不可用就不点。"""
+    power: int | None = None
+    """目标角色的战力（来自缓存）。给了就能在找不到时判断"目标在上还是在下"。"""
 
 
 @dataclass(frozen=True)
@@ -118,6 +126,8 @@ class RolePicker:
         self.logger = logger or logging.getLogger(__name__)
         # 本次调用里顺带读到的次数（角色名 → 剩余次数），由 pick() 带回给 SelectRole
         self._observed: dict[str, int] = {}
+        # 本轮还能做几次"战力判向"（每页要多 3 次识别，给个预算）
+        self._hints_left = HINT_BUDGET
         # 详情面板只显示短名（如「深谣」），用它反查角色表的全名
         self._short_index = {
             str(role.get("name") or "").strip(): key
@@ -185,6 +195,10 @@ class RolePicker:
         last_signature: tuple | None = None
         empty_pages = 0
         swipes = 0
+        backs = 0
+        flips = 0
+        last_direction: str | None = None
+        self._hints_left = HINT_BUDGET
         for page in range(max(1, request.max_pages)):
             if self._stopping():
                 self.logger.info("PickRole: 收到停止信号")
@@ -221,6 +235,21 @@ class RolePicker:
             if self._at_list_end(image):
                 self.logger.info("PickRole: 已到列表底部，第 %d 页", page + 1)
                 break
+
+            direction = self._direction_hint(image, request)
+            if direction == "up" and backs < MAX_BACK_STEPS and swipes > 0:
+                if last_direction == "down":
+                    flips += 1
+                if flips < MAX_FLIPS:
+                    self.logger.info("PickRole: 目标在上方，回退一页重找（第 %d 次）", backs + 1)
+                    self._swipe_page_back()
+                    backs += 1
+                    swipes = max(0, swipes - 1)
+                    last_direction = "up"
+                    continue
+                self.logger.warning("PickRole: 方向反复横跳，放弃战力判向，改回线性")
+                self._hints_left = 0
+            last_direction = direction or last_direction
             self._swipe_next_page()
             swipes += 1
         return None, swipes
@@ -425,36 +454,8 @@ class RolePicker:
         return PickResult(True, name)
 
     def _read_power(self, image: Any, box: Any) -> int | None:
-        """读一张卡的战力。
-
-        两步走（和旧 ``recognize_role`` 一样）：先用「识别战斗参数」定位标签
-        （ROI 放宽，保证标签右边的数字也在框里），再用「识别战力」读标签右边的数字。
-        单步直接 OCR 卡面会读到「战斗参数」这四个字本身，或者干脆读不到数字。
-        """
-        x, y, w, h = xywh(box)
-        label = self.context.run_recognition(
-            entry=POWER_NODE,
-            image=image,
-            pipeline_override={
-                POWER_NODE: {
-                    "recognition": {"param": {"roi": (x, y, w + 200, h + 60)}}
-                }
-            },
-        )
-        if not (label and label.hit):
-            return None
-        value = self.context.run_recognition(
-            entry=POWER_VALUE_NODE,
-            image=image,
-            pipeline_override={
-                POWER_VALUE_NODE: {
-                    "recognition": {"param": {"expected": [POWER_PATTERN]}}
-                }
-            },
-        )
-        text = self._text(value) if value and value.hit else self._text(label)
-        digits = "".join(ch for ch in text if ch.isdigit())
-        return int(digits) if digits else None
+        """读一张卡的战力（扫描侧共用同一个实现）。"""
+        return read_power(self.context, image, box)
 
     def _mastery_unfinished(self, image: Any, box: Any) -> bool:
         """读这张卡的精通等级，判断是否 < 12。
@@ -548,6 +549,67 @@ class RolePicker:
                 *SWIPE_BEGIN, *SWIPE_END, SWIPE_DURATION
             ).wait()
         self._wait_settled()
+
+    def _swipe_page_back(self) -> None:
+        """往回退一页（发现滑过头时用）。"""
+        if not self.context.run_action(SWIPE_BACK_ACTION):
+            self.context.tasker.controller.post_swipe(
+                *SWIPE_END, *SWIPE_BEGIN, SWIPE_DURATION
+            ).wait()
+        self._wait_settled()
+
+    def _element_templates(self, element: str, matrix: bool) -> list[str]:
+        """该属性下所有角色的模板（用来在一页里认出"任意一张卡"）。"""
+        templates: list[str] = []
+        for role in self.roles.values():
+            if element_of(role) != element:
+                continue
+            templates.extend(templates_for(role, matrix))
+        return templates
+
+    def _direction_hint(self, image: Any, request: PickRequest) -> str | None:
+        """目标在下面还是上面：拿**页面最下方那张卡**的战力跟目标比。
+
+        列表按战力降序；已经编入的角色会浮到最上面（战力乱序），所以只信最下面那张。
+        返回 ``"down"`` / ``"up"`` / ``None``（判不出来）。
+        """
+        if not request.power or request.power <= 0:
+            return None
+        if not request.element or self._hints_left <= 0:
+            return None
+        templates = self._element_templates(request.element, request.matrix)
+        if not templates:
+            return None
+
+        self._hints_left -= 1
+        reco = self.context.run_recognition(
+            entry=ROLE_NODE,
+            image=image,
+            pipeline_override={
+                ROLE_NODE: {"recognition": {"param": {"template": templates}}}
+            },
+        )
+        boxes = self._hits(reco)
+        if not boxes:
+            return None
+        bottom = max(boxes, key=lambda box: xywh(box)[1] + xywh(box)[3])
+        power = self._read_power(image, bottom)
+        if not power:
+            return None
+
+        if power > request.power + POWER_TOL:
+            self.logger.info(
+                "PickRole: 页底卡战力 %d > 目标 %d，目标在下方", power, request.power
+            )
+            return "down"
+        if power < request.power - POWER_TOL:
+            self.logger.info(
+                "PickRole: 页底卡战力 %d < 目标 %d，目标在上方（滑过头了）",
+                power,
+                request.power,
+            )
+            return "up"
+        return None
 
     def _back_to_top(self, swipes: int) -> None:
         """沿本次下滑的页数反向滑回去（至少一页）。"""

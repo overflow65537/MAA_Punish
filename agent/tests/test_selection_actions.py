@@ -245,6 +245,60 @@ class TestSelectRoleRun:
         assert box_cache.load(path).find("露西亚·逆冕").cage == 0
 
 
+class TestTargetPower:
+    def test_passes_cached_power_to_picker(self, monkeypatch, tmp_path):
+        from action.basics.selection.cache import save
+
+        path = tmp_path / "box_cache.json"
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        seen: dict = {}
+
+        class Stub:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def pick(self, request):
+                seen["power"] = request.power
+                return PickResult(True, request.target)
+
+        monkeypatch.setattr("action.basics.SelectRole.RolePicker", Stub)
+        context = FakeContext(node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕"}}})
+
+        SelectRole().run(context, _argv("选人_R"))
+
+        assert seen["power"] == 7254
+
+    def test_matrix_needs_no_power(self, monkeypatch, tmp_path):
+        from action.basics.selection.cache import save
+
+        path = tmp_path / "box_cache.json"
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        seen: dict = {}
+
+        class Stub:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def pick(self, request):
+                seen["power"] = request.power
+                return PickResult(True, "")
+
+        monkeypatch.setattr("action.basics.SelectRole.RolePicker", Stub)
+        context = FakeContext(
+            node_data={
+                "选人_R": {
+                    "attach": {"pick": "露西亚·逆冕", "matrix": True, "element": "ice"}
+                }
+            }
+        )
+
+        SelectRole().run(context, _argv("选人_R"))
+
+        assert seen["power"] is None
+
+
 class TestStrategyDoesNotSwitchTab:
     def _run(self, monkeypatch, target):
         seen = {}

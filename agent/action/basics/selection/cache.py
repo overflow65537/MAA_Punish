@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -20,7 +20,7 @@ from action.basics.selection.types import Card, ELEMENTS, base_name
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3  # v3：Card 增加 power（战力），旧文件按 None 读
 DEFAULT_CAGE = 3
 
 
@@ -68,7 +68,18 @@ class BoxCache:
         for el, cards in self.elements.items():
             for index, card in enumerate(cards):
                 if card.base_name == target:
-                    cards[index] = Card(name=card.name, id=card.id, cage=value)
+                    cards[index] = replace(card, cage=value)
+                    hit = True
+        return hit
+
+    def set_power(self, name: str, value: int | None) -> bool:
+        """更新某角色的战力（扫描/选人时读到的新值）。"""
+        target = base_name(name)
+        hit = False
+        for el, cards in self.elements.items():
+            for index, card in enumerate(cards):
+                if card.base_name == target:
+                    cards[index] = replace(card, power=value)
                     hit = True
         return hit
 
@@ -85,7 +96,12 @@ class BoxCache:
             "cache_prefix": self.cache_prefix,
             "elements": {
                 element: [
-                    {"name": card.name, "id": card.id, "cage": card.cage}
+                    {
+                        "name": card.name,
+                        "id": card.id,
+                        "cage": card.cage,
+                        "power": card.power,
+                    }
                     for card in cards
                 ]
                 for element, cards in self.elements.items()
@@ -126,10 +142,12 @@ def _card_from_dict(raw: Any) -> Card | None:
     if not isinstance(raw, dict):
         return None
     try:
+        power = raw.get("power")
         return Card(
             name=str(raw.get("name") or ""),
             id=int(raw.get("id") or 0),
             cage=int(raw.get("cage", DEFAULT_CAGE)),
+            power=int(power) if isinstance(power, (int, float)) and power > 0 else None,
         )
     except (TypeError, ValueError):
         return None

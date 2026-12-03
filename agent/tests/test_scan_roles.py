@@ -236,6 +236,40 @@ class TestCage:
         assert result.cache.cards("fire")[0].cage == 3
 
 
+class TestPowerScan:
+    """扫描时读战力：选人导航拿它判断"目标在上还是在下"。"""
+
+    @staticmethod
+    def _patch_power(monkeypatch, value):
+        import action.basics.selection.scan_roles as module
+
+        monkeypatch.setattr(module, "read_power", lambda context, image, box: value)
+
+    def test_reads_power_when_asked(self, monkeypatch):
+        self._patch_power(monkeypatch, 7000)
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(
+            ScanRequest(max_pages=1, read_power=True)
+        )
+
+        assert result.cache.cards("fire")[0].power == 7000
+
+    def test_power_off_by_default(self, monkeypatch):
+        called: list[int] = []
+        import action.basics.selection.scan_roles as module
+
+        monkeypatch.setattr(
+            module, "read_power", lambda *a, **k: called.append(1) or 7000
+        )
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert called == []
+        assert result.cache.cards("fire")[0].power is None
+
+
 class TestStopConditions:
     def test_stops_at_unlocked_signal(self):
         context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)

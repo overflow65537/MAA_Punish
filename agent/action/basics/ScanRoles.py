@@ -55,6 +55,8 @@ class ScanRoles(CustomAction):
             max_pages=int(params.get("max_pages", 20) or 20),
             cache_prefix=prefix,
             matrix=bool(params.get("matrix", False)),
+            # 矩阵（肉鸽 3）的卡面没有「战斗参数」，读战力只会浪费识别
+            read_power=not bool(params.get("matrix", False)),
             restore_top=bool(params.get("restore_top", True)),
         )
         _log().info(
