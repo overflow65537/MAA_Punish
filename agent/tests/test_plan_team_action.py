@@ -131,6 +131,7 @@ class TestRun:
         assert patch["写色位_R"]["next"] == ["打开黄位_选人"]
         assert patch["写色位_Y"]["next"] == ["打开蓝位_选人"]
         assert patch["写色位_B"]["next"] == ["作战开始"]
+        assert patch["计划队伍"]["attach"]["planned"] is True  # 自动模式的标记
 
     def test_cage_filter_uses_condition(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")

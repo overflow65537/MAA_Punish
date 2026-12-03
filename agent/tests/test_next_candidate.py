@@ -46,9 +46,12 @@ def _context(
 
     node_data: dict = {
         "计划队伍": {
-            "attach": plan
-            if plan is not None
-            else {"element": "ice", "need_cage": True, "size": 3}
+            "attach": dict(
+                plan
+                if plan is not None
+                else {"element": "ice", "need_cage": True, "size": 3},
+                planned=True,
+            )
         }
     }
     node_data[source] = {"attach": dict(source_attach or {})}
@@ -195,6 +198,25 @@ class TestNextCandidate:
 
         assert result.success is False
 
+    def test_manual_pick_is_never_swapped(self, tmp_path, monkeypatch):
+        """手动「选择人物」：计划队伍没跑过，不能把玩家指定的角色换成别人。"""
+        context = _context(
+            tmp_path,
+            monkeypatch,
+            [Card(TANK, 1), Card(TANK2, 2)],
+            source="选人_Y",
+            source_attach={"pick": TANK, "picked": TANK},
+            plan={"element": "", "need_cage": True, "size": 3},
+        )
+        context.get_node_data("计划队伍")["attach"].pop("planned")  # 手动模式没有这个标记
+
+        result = NextCandidate().run(
+            context, _argv({"slot": "Y", "source": "选人_Y"}, node="换人_Y")
+        )
+
+        assert result.success is False
+        assert context.pipeline_overrides == []
+
     def test_missing_source_fails(self, tmp_path, monkeypatch):
         context = _context(tmp_path, monkeypatch, [Card(TANK, 1)])
 
@@ -212,7 +234,9 @@ class TestNextCandidate:
         )
         context = FakeContext(
             node_data={
-                "计划队伍": {"attach": {"element": "ice", "need_cage": True}},
+                "计划队伍": {
+                    "attach": {"element": "ice", "need_cage": True, "planned": True}
+                },
                 "选人_Y": {
                     "attach": {
                         "pick": TANK,

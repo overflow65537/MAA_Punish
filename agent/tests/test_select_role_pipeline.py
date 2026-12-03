@@ -132,6 +132,7 @@ class TestSelectChain:
             "B": "",
             "names": {"R": "", "Y": "", "B": ""},
         }
+        assert params["计划队伍"]["attach"] == {"planned": False}
         assert nodes["清除队伍"]["next"] == ["清零队伍色位"]
         assert "队伍净空_红" in nodes["清零队伍色位"]["next"]
 

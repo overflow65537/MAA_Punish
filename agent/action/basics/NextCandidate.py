@@ -97,6 +97,13 @@ class NextCandidate(CustomAction):
                 excluded.add(name)
 
         plan_attach = attach_of(context, PLAN_NODE)
+        if not plan_attach.get("planned"):
+            # 手动「选择人物」模式：玩家明确指定了角色，不能悄悄换成别人。
+            _log().warning(
+                "NextCandidate: %s 位是手动指定的角色（计划队伍没跑过），不自动换人", slot
+            )
+            return CustomAction.RunResult(success=False)
+
         element = str(plan_attach.get("element") or "").strip()
         need_cage = bool(plan_attach.get("need_cage")) or slot_attach_flag(context, "cage")
         size = int(plan_attach.get("size", len(TEAM_COLORS)) or len(TEAM_COLORS))

@@ -51,6 +51,7 @@ def _log():
 NODE_R, NODE_Y, NODE_B = "选人_R", "选人_Y", "选人_B"
 OPEN_Y, OPEN_B, BATTLE = "打开黄位_选人", "打开蓝位_选人", "作战开始"
 SKIP_Y, FINISH = "返回_为下一位", "返回_收尾"
+PLAN_NODE = "计划队伍"
 CACHE_PREFIX_NODES = (NODE_R, "扫描角色", "检查box缓存")
 
 
@@ -126,6 +127,9 @@ class PlanTeam(CustomAction):
             return CustomAction.RunResult(success=False)
 
         patch = build_patch(plan)
+        # 「这一局是自动规划出来的」标记：换人只在自动模式下允许，手动指定角色时
+        # （计划队伍压根没跑）不许被换成别人。
+        patch[PLAN_NODE] = {"attach": {"planned": True}}
         context.override_pipeline(patch)
         _log().debug(
             "PlanTeam: 写链 %s",
