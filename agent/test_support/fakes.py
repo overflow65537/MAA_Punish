@@ -35,8 +35,11 @@ class FakeController:
     clicks: list[tuple[int, int]] = field(default_factory=list)
     swipes: list[tuple[int, int, int, int, int]] = field(default_factory=list)
     image: bytes = b"fake"
+    image_seq: list = field(default_factory=list)
 
     def post_screencap(self) -> FakeJob:
+        if self.image_seq:
+            return FakeJob(image=self.image_seq.pop(0))
         return FakeJob(image=self.image)
 
     def post_click(self, x: int, y: int) -> FakeJob:

@@ -57,6 +57,12 @@ SWIPE_SETTLE = 0.8
 TAB_SETTLE = 0.8
 CLICK_SETTLE = 0.35
 CONFIRM_RETRY_DELAY = 0.8
+# 按名字找卡失败时回顶重搜的轮数（含第一轮）；@max_power 只看一页，不重试
+MAX_ROUNDS = 2
+# 判"这一页就是长这样"之前，等画面稳定：连续两帧相同才算（切 tab / 翻页可能卡顿）
+PAGE_SETTLE_TRIES = 3
+PAGE_SETTLE_INTERVAL = 0.35
+IMAGE_DIFF_EPS = 2.0  # 平均像素差小于这个值就当成同一帧
 
 
 @dataclass(frozen=True)
@@ -143,12 +149,46 @@ class RolePicker:
         if request.element:
             self._open_element_tab(request.element)
 
+        # 按名字找卡失败时回顶再搜一轮：单帧空白（切 tab 卡顿/加载中）或某一页漏检
+        # 都会让目标被"滑过去"，只向前滑是回不来的。
+        rounds = 1 if request.target == MAX_POWER else MAX_ROUNDS
+        for attempt in range(rounds):
+            result, swipes = self._search_pages(request)
+            if result is not None:
+                return result
+            if attempt + 1 >= rounds:
+                break
+            self.logger.warning(
+                "PickRole: 第 %d 轮没找到 %s（翻了 %d 页），回顶再搜一轮",
+                attempt + 1,
+                request.target,
+                swipes,
+            )
+            self._back_to_top(swipes)
+
+        if request.target == MASTERY_UNFINISHED:
+            self.logger.info(
+                "PickRole: 翻完 %d 页没有精通未满的角色", request.max_pages
+            )
+            if request.matrix_fallback:
+                return self._matrix_fallback(request)
+        self.logger.info("PickRole: 未找到 %s", request.target)
+        return PickResult(False)
+
+    def _search_pages(
+        self, request: PickRequest
+    ) -> tuple[PickResult | None, int]:
+        """从当前位置往下翻，返回 (找到的结果, 本次一共下滑了几页)。
+
+        没找到时返回 ``None``，由 ``_pick`` 决定要不要回顶再来一轮。
+        """
         last_signature: tuple | None = None
         empty_pages = 0
+        swipes = 0
         for page in range(max(1, request.max_pages)):
             if self._stopping():
                 self.logger.info("PickRole: 收到停止信号")
-                return PickResult(False)
+                return PickResult(False), swipes
             image = self._screencap()
             if request.target == MAX_POWER:
                 result = self._pick_by_power(image, request)
@@ -175,21 +215,15 @@ class RolePicker:
             else:
                 result = self._pick_by_name(image, request)
             if result.ok:
-                return result
+                return result, swipes
             if request.target == MAX_POWER:
                 break  # 只看一页
             if self._at_list_end(image):
                 self.logger.info("PickRole: 已到列表底部，第 %d 页", page + 1)
                 break
             self._swipe_next_page()
-        if request.target == MASTERY_UNFINISHED:
-            self.logger.info(
-                "PickRole: 翻完 %d 页没有精通未满的角色", request.max_pages
-            )
-            if request.matrix_fallback:
-                return self._matrix_fallback(request)
-        self.logger.info("PickRole: 未找到 %s", request.target)
-        return PickResult(False)
+            swipes += 1
+        return None, swipes
 
     # -- 三种策略 -----------------------------------------------------
 
@@ -508,14 +542,57 @@ class RolePicker:
     def _swipe_next_page(self) -> None:
         # 走 pipeline 的「滑动_选人」：它带 end_hold: 200，直接 post_swipe 没有这个参数，
         # 松手太快会被惯性甩过头（矩阵那种长列表尤其明显）。
-        if self.context.run_action(SWIPE_ACTION):
+        if not self.context.run_action(SWIPE_ACTION):
+            self.logger.warning("PickRole: 滑动_选人 执行失败，退回裸滑动")
+            self.context.tasker.controller.post_swipe(
+                *SWIPE_BEGIN, *SWIPE_END, SWIPE_DURATION
+            ).wait()
+        self._wait_settled()
+
+    def _back_to_top(self, swipes: int) -> None:
+        """沿本次下滑的页数反向滑回去（至少一页）。"""
+        for _ in range(max(1, swipes)):
+            if self._stopping():
+                return
+            if not self.context.run_action(SWIPE_BACK_ACTION):
+                self.context.tasker.controller.post_swipe(
+                    *SWIPE_END, *SWIPE_BEGIN, SWIPE_DURATION
+                ).wait()
             time.sleep(SWIPE_SETTLE)
-            return
-        self.logger.warning("PickRole: 滑动_选人 执行失败，退回裸滑动")
-        self.context.tasker.controller.post_swipe(
-            *SWIPE_BEGIN, *SWIPE_END, SWIPE_DURATION
-        ).wait()
-        time.sleep(SWIPE_SETTLE)
+
+    def _wait_settled(self) -> Any:
+        """等画面稳定后返回这一帧。
+
+        切 tab / 翻页之后游戏可能还在转场或卡顿，这时候截到的第一帧可能是**上一屏的
+        残留**（没有头像、也没有未解锁占位）。拿这一帧去判定"这页没有目标卡"就会
+        白滑一页、把顶部角色永久滑掉，所以要先等连续两帧一样。
+        """
+        previous = self._screencap()
+        for _ in range(PAGE_SETTLE_TRIES):
+            time.sleep(PAGE_SETTLE_INTERVAL)
+            current = self._screencap()
+            if self._same_image(previous, current):
+                return current
+            previous = current
+        return previous
+
+    @staticmethod
+    def _same_image(left: Any, right: Any) -> bool:
+        if left is None or right is None:
+            return False
+        if isinstance(left, (bytes, bytearray)) or isinstance(right, (bytes, bytearray)):
+            return left == right
+        try:
+            import numpy as np
+
+            if getattr(left, "shape", None) != getattr(right, "shape", None):
+                return False
+            diff = np.abs(
+                np.asarray(left, dtype=np.int16) - np.asarray(right, dtype=np.int16)
+            )
+            return float(diff.mean()) <= IMAGE_DIFF_EPS
+        except Exception:  # noqa: BLE001 - 非图像输入按"不同"处理
+            return False
 
     def _open_element_tab(self, element: str) -> None:
         """切到目标属性 tab，并保证列表回到顶部。
@@ -535,6 +612,7 @@ class RolePicker:
                 "PickRole: 先切到 %s 再切回 %s，强制列表回顶", other, element
             )
         self._click_tab(element)
+        self._wait_settled()
 
     def _click_tab(self, element: str, *, quiet: bool = False) -> bool:
         node = ELEMENT_TABS.get(element)

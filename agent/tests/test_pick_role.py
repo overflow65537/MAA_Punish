@@ -10,6 +10,7 @@ from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
     PickRequest,
+    PickResult,
     RolePicker,
     xywh,
 )
@@ -196,7 +197,8 @@ class TestPickByName:
         )
 
         assert result.ok is False
-        assert context.tasker.controller.clicks == [(130, 240)]
+        # 失败后会回顶再搜一轮，所以点了两次
+        assert context.tasker.controller.clicks == [(130, 240), (130, 240)]
 
     def test_unknown_role_fails_without_swiping(self):
         context = _PickContext([])
@@ -213,14 +215,17 @@ class TestPaging:
 
         RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=2))
 
-        assert context.actions.count("滑动_选人") == 2
+        # 两轮各翻 2 页；轮间回顶 2 次
+        assert context.actions.count("滑动_选人") == 4
+        assert context.actions.count("反向滑动_选人") == 2
 
     def test_stops_at_list_end(self):
         context = _PickContext([], end_hit=True)
 
         RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=5))
 
-        assert context.actions == []
+        # 一上来就是底部（没翻过页）：不往下滑，只回顶再确认一轮
+        assert context.actions == ["反向滑动_选人"]
 
     def test_stopping_signal_aborts(self):
         context = _PickContext([])
@@ -377,6 +382,72 @@ class TestElementTab:
         )
 
         assert result.ok is True
+
+
+class TestSettle:
+    def test_waits_for_stable_frame(self):
+        """切 tab/翻页后第一帧可能是上一屏残留：要等到连续两帧一样再用。"""
+        import numpy as np
+
+        blank = np.zeros((8, 8, 3), dtype=np.uint8)
+        cards = np.full((8, 8, 3), 200, dtype=np.uint8)
+        context = _PickContext([])
+        context.tasker.controller.image_seq = [blank, cards, cards]
+
+        frame = RolePicker(context, ROLES)._wait_settled()
+
+        assert np.array_equal(frame, cards)
+
+    def test_identical_frames_are_same(self):
+        import numpy as np
+
+        image = np.zeros((8, 8, 3), dtype=np.uint8)
+
+        assert RolePicker._same_image(image, image.copy()) is True
+        assert RolePicker._same_image(image, np.full((8, 8, 3), 90, dtype=np.uint8)) is False
+        assert RolePicker._same_image(image, None) is False
+        assert RolePicker._same_image(b"a", b"a") is True
+        assert RolePicker._same_image(b"a", b"b") is False
+
+
+class TestRetryRound:
+    def test_second_round_goes_back_to_top(self, monkeypatch):
+        """第一轮没找到 → 回顶（按本轮下滑页数）再搜一轮。"""
+        context = _PickContext([])
+        picker = RolePicker(context, ROLES)
+        rounds = []
+
+        def _search(request):
+            rounds.append(1)
+            if len(rounds) == 1:
+                return None, 3
+            return PickResult(True, request.target), 0
+
+        backs: list[int] = []
+        monkeypatch.setattr(picker, "_search_pages", _search)
+        monkeypatch.setattr(picker, "_back_to_top", lambda n: backs.append(n))
+
+        result = picker.pick(PickRequest("露西亚·逆冕", max_pages=3))
+
+        assert result.ok is True
+        assert len(rounds) == 2
+        assert backs == [3]
+
+    def test_max_power_does_not_retry(self, monkeypatch):
+        context = _PickContext([])
+        picker = RolePicker(context, ROLES)
+        rounds = []
+
+        monkeypatch.setattr(
+            picker,
+            "_search_pages",
+            lambda request: (rounds.append(1), (None, 0))[1],
+        )
+
+        result = picker.pick(PickRequest("@max_power", max_pages=3))
+
+        assert result.ok is False
+        assert len(rounds) == 1
 
 
 class TestRequestValidation:
