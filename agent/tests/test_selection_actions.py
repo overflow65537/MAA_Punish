@@ -190,8 +190,8 @@ class TestSelectRoleRun:
 
         assert seen["element"] == "ice"
 
-    def test_cage_is_consumed_right_after_pick(self, monkeypatch, tmp_path):
-        """点中即清（R9）：编入还没发生，次数就已经扣了。"""
+    def test_pick_does_not_zero_cage(self, monkeypatch, tmp_path):
+        """点中不清零：次数只在「战斗结束/保存分数」那一刻扣（真机口径）。"""
         path = tmp_path / "box_cache.json"
         from action.basics.selection.cache import save
 
@@ -200,6 +200,26 @@ class TestSelectRoleRun:
         _stub_picker(monkeypatch, result=PickResult(True, "露西亚·逆冕"))
         context = FakeContext(
             node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕", "cage": True}}}
+        )
+
+        result = SelectRole().run(context, _argv("选人_R"))
+
+        assert result.success is True
+        assert box_cache.load(path).find("露西亚·逆冕").cage == 3
+
+    def test_pick_writes_back_measured_cage(self, monkeypatch, tmp_path):
+        """预检读到的实测值要回写（预检跳过的人通常读到 0）。"""
+        path = tmp_path / "box_cache.json"
+        from action.basics.selection.cache import save
+
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, cage=3)]}))
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        _stub_picker(
+            monkeypatch,
+            result=PickResult(True, "", observed={"露西亚·逆冕": 0}),
+        )
+        context = FakeContext(
+            node_data={"选人_R": {"attach": {"pick": "@max_power", "cage": True}}}
         )
 
         result = SelectRole().run(context, _argv("选人_R"))

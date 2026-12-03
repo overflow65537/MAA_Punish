@@ -62,13 +62,15 @@ def next_after(plan: TeamPlan) -> dict[str, str]:
 
 
 def on_error_after(plan: TeamPlan) -> dict[str, list[str]]:
-    """Y 段失败出口：B 有人就去蓝位接着选；B 是空的就直接收场。
+    """Y 段的终局出口：B 有人就去蓝位接着选；B 是空的就直接收场。
 
-    ``返回_为下一位`` 的 next 写死 ``打开蓝位_选人``，B 空时那个位置本来就不存在，
-    点下去只会白转一圈（甚至自环），所以 B 空时改走 ``返回_收尾``。
+    ``选人_Y`` 失败现在先进 ``换人_Y``（预检读到 0 也算失败），换到没候选了才走
+    ``换人_Y.on_error``；``编入_Y`` 失败仍然直接跳过该位（可能已经编入了一半，
+    不再换人来叠人）。``返回_为下一位`` 的 next 写死 ``打开蓝位_选人``，B 空时那个
+    位置本来就不存在，所以 B 空时要改走 ``返回_收尾``。
     """
     exit_node = SKIP_Y if plan.B else FINISH
-    return {NODE_Y: [exit_node], "编入_Y": [exit_node]}
+    return {"换人_Y": [exit_node], "编入_Y": [exit_node]}
 
 
 def build_patch(plan: TeamPlan) -> dict[str, Any]:

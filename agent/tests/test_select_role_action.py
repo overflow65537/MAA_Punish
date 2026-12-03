@@ -81,7 +81,9 @@ class TestResolveParams:
         assert resolve_params(context, argv) == {}
 
 
-# -- 点中即清囚笼次数（R9） -------------------------------------------
+# -- 预检读数的回写（不再点中即清） -------------------------------------------
+# 扣次数已经挪到「战斗结束/保存分数」（见 ConsumeCage），这里只负责把预检读到的
+# 实测值写回缓存；不写预测值，所以不会出现"编入失败却把次数清零"。
 
 
 def _cache(tmp_path, elements: dict[str, list[Card]]):
@@ -90,27 +92,45 @@ def _cache(tmp_path, elements: dict[str, list[Card]]):
     return path
 
 
-class TestConsumeCage:
+class TestWritebackCage:
     def test_does_nothing_when_cage_is_off(self, monkeypatch):
         touched: list[str | None] = []
         monkeypatch.setattr(
             box_cache, "cache_path", lambda prefix=None: touched.append(prefix)
         )
 
-        SelectRole._consume_cage({}, PickResult(True, R_NAME))
+        SelectRole._writeback_cage({}, PickResult(True, R_NAME, observed={R_NAME: 0}))
 
         assert touched == []
 
-    def test_zeroes_owned_and_trial_cards(self, tmp_path, monkeypatch):
-        path = _cache(
-            tmp_path,
-            {"ice": [Card(R_NAME, 1, cage=3), Card(R_NAME + "[试用]", 2, cage=3)]},
+    def test_does_nothing_without_observations(self, monkeypatch):
+        touched: list[str | None] = []
+        monkeypatch.setattr(
+            box_cache, "cache_path", lambda prefix=None: touched.append(prefix)
         )
+
+        SelectRole._writeback_cage({"cage": True}, PickResult(True, R_NAME))
+
+        assert touched == []
+
+    def test_writes_measured_count(self, tmp_path, monkeypatch):
+        path = _cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
 
-        SelectRole._consume_cage({"cage": True}, PickResult(True, R_NAME + "[试用]"))
+        SelectRole._writeback_cage(
+            {"cage": True}, PickResult(True, "", observed={R_NAME: 0})
+        )
 
-        assert [card.cage for card in box_cache.load(path).cards("ice")] == [0, 0]
+        assert box_cache.load(path).find(R_NAME).cage == 0
+
+    def test_does_not_zero_the_picked_role(self, tmp_path, monkeypatch):
+        """选中的角色不再被清零——那一步现在归「战斗结束」。"""
+        path = _cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+
+        SelectRole._writeback_cage({"cage": True}, PickResult(True, R_NAME))
+
+        assert box_cache.load(path).find(R_NAME).cage == 3
 
     def test_uses_cache_prefix_of_the_account(self, tmp_path, monkeypatch):
         seen: list[str | None] = []
@@ -121,42 +141,21 @@ class TestConsumeCage:
             lambda prefix=None: (seen.append(prefix), path)[1],
         )
 
-        SelectRole._consume_cage(
-            {"cage": True, "cache_prefix": "main"}, PickResult(True, R_NAME)
+        SelectRole._writeback_cage(
+            {"cage": True, "cache_prefix": "main"},
+            PickResult(True, "", observed={R_NAME: 2}),
         )
 
         assert seen == ["main"]
-        assert box_cache.load(path).find(R_NAME).cage == 0
+        assert box_cache.load(path).find(R_NAME).cage == 2
 
-    def test_role_missing_from_cache_only_warns(self, tmp_path, monkeypatch, caplog):
+    def test_role_missing_from_cache_is_ignored(self, tmp_path, monkeypatch):
         path = _cache(tmp_path, {"fire": [Card("里·超刻", 1, cage=3)]})
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
 
-        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-            SelectRole._consume_cage({"cage": True}, PickResult(True, R_NAME))
-
-        assert "不在 box 缓存" in caplog.text
-        assert box_cache.load(path).find("里·超刻").cage == 3  # 其它角色不受影响
-
-    def test_missing_cache_file_does_not_create_one(self, tmp_path, monkeypatch, caplog):
-        path = tmp_path / "box_cache.json"
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
-
-        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-            SelectRole._consume_cage({"cage": True}, PickResult(True, R_NAME))
-
-        assert "不在 box 缓存" in caplog.text
-        assert path.exists() is False
-
-    def test_empty_name_skips(self, tmp_path, monkeypatch, caplog):
-        """矩阵界面读不到角色名（require_name=False）：不猜名字，只记一条警告。"""
-        touched: list[str | None] = []
-        monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: touched.append(prefix)
+        SelectRole._writeback_cage(
+            {"cage": True}, PickResult(True, "", observed={R_NAME: 0})
         )
 
-        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
-            SelectRole._consume_cage({"cage": True}, PickResult(True, ""))
-
-        assert touched == []
-        assert "没读到角色名" in caplog.text
+        assert box_cache.load(path).find("里·超刻").cage == 3  # 其它角色不受影响
+        assert box_cache.load(path).find(R_NAME) is None

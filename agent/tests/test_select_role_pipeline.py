@@ -192,6 +192,11 @@ class TestStaminaFallback:
     """耐力不足不再整体失败，而是换下一个候选（上限 2 次）。"""
 
     @pytest.mark.parametrize("slot", ["R", "Y", "B"])
+    def test_pick_failure_also_swaps(self, nodes, slot):
+        """预检读到 0 会让选人失败，这时也要换人，而不是跳过/中止。"""
+        assert nodes[f"选人_{slot}"]["on_error"] == [f"换人_{slot}"]
+
+    @pytest.mark.parametrize("slot", ["R", "Y", "B"])
     def test_join_failure_first_tries_stamina_node(self, nodes, slot):
         assert nodes[f"编入_{slot}"]["next"][0] == f"耐力不足_{slot}"
 
@@ -223,6 +228,53 @@ class TestStaminaFallback:
         source = (REPO_ROOT / "agent" / "agent_file.py").read_text(encoding="utf-8")
 
         assert 'custom_action("NextCandidate")' in source
+
+
+@pytest.fixture(scope="module")
+def cage_nodes() -> dict[str, dict]:
+    """只看囚笼文件：战区/主线也用「战斗结束」，那里没有次数。"""
+    strip = _strip_jsonc()
+    path = BASE_PIPELINE / "Phantom_Pain_Cage.jsonc"
+    return json.loads(strip(path.read_text(encoding="utf-8")))
+
+
+class TestCageCharge:
+    """次数在「战斗结束/保存分数」那一屏扣（真机口径：只有打完才 -1）。"""
+
+    def test_charge_node_sits_before_save(self, nodes):
+        node = nodes["战斗结束_扣次数"]
+
+        assert node["recognition"]["type"] == "And"
+        assert node["recognition"]["param"]["all_of"] == ["战斗结束_颜色", "战斗结束_文字"]
+        assert node["action"]["param"]["custom_action"] == "ConsumeCage"
+        assert node["next"] == ["战斗结束"]  # 先扣、再点保存
+
+    def test_every_cage_battle_end_goes_through_charge(self, cage_nodes):
+        for name in ("执行A区", "执行B区", "执行C区", "没打满", "囚笼作战程序"):
+            refs = [_bare(r) for r in _refs(cage_nodes[name].get("next"))]
+
+            assert "战斗结束_扣次数" in refs, f"{name} 没走扣次数节点"
+
+    def test_direct_battle_end_reference_is_gone(self, cage_nodes):
+        """旧的直接跳「战斗结束」会绕过扣次数；除了扣次数节点自己，谁都不该再直连。"""
+        offenders = [
+            name
+            for name, node in cage_nodes.items()
+            if name != "战斗结束_扣次数"
+            and "战斗结束" in [_bare(r) for r in _refs(node.get("next"))]
+        ]
+
+        assert offenders == [], f"这些节点绕过了扣次数: {offenders}"
+
+    def test_round_reset_clears_charged_flag(self, nodes):
+        params = nodes["清零队伍色位"]["action"]["param"]["custom_action_param"]
+
+        assert params["战斗结束_扣次数"]["attach"] == {"charged": False}
+
+    def test_consume_cage_is_registered(self):
+        source = (REPO_ROOT / "agent" / "agent_file.py").read_text(encoding="utf-8")
+
+        assert 'custom_action("ConsumeCage")' in source
 
 
 class TestScanAndPlan:

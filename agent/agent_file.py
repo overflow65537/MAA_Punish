@@ -8,6 +8,7 @@ from action.basics.ScanRoles import ScanRoles
 from action.basics.PlanTeamAction import PlanTeam
 from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.NextCandidate import NextCandidate
+from action.basics.ConsumeCage import ConsumeCage
 from action.basics.Post_Stop import PostStop
 from action.basics.Notice import Notice
 from action.basics.RedmeeCode import RedeemCode
@@ -110,6 +111,11 @@ class Agent_ClearBoxCache(ClearBoxCache):
 
 @AgentServer.custom_action("NextCandidate")
 class Agent_NextCandidate(NextCandidate):
+    pass
+
+
+@AgentServer.custom_action("ConsumeCage")
+class Agent_ConsumeCage(ConsumeCage):
     pass
 
 

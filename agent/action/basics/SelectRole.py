@@ -14,9 +14,9 @@
 成功后把实际点中的名字写回本节点的 ``attach.picked``，供 ``WriteTeamSlot`` 落账时读取，
 这样"点中的是谁"只有一处事实来源。
 
-``cage: true``（囚笼）时，**点中即把该角色在 box 缓存里的剩余次数写 0**（R9）。
-放在这里而不是编入之后：点完之后流程就回到低代码，等"编入成功"再回来扣次数要额外
-跨节点通信；点中即清与需求口径一致，且编入失败也不回滚（一次挑战机会已经用掉）。
+``cage: true``（囚笼）时只做一件事：把预检**顺带读到的**次数回写缓存（实测值）。
+真正扣次数在「战斗结束/保存分数」那一刻（``ConsumeCage``），因为真机确认游戏只在战斗
+完成后才 -1——选中、编入、开战都不扣。
 """
 
 from __future__ import annotations
@@ -105,46 +105,31 @@ class SelectRole(CustomAction):
                 {argv.node_name: {"attach": {"picked": result.name}}}
             )
             _log().info("SelectRole: 选中 %s", result.name)
-            self._consume_cage(params, result)
+            self._writeback_cage(params, result)
         else:
             _log().error("SelectRole: 未找到 %s", request.target)
         return CustomAction.RunResult(success=result.ok)
 
     @staticmethod
-    def _consume_cage(params: dict[str, Any], result: PickResult) -> None:
-        """囚笼：点中即把该角色的剩余次数写 0（R9，本体/试用视为同一张卡）。
+    def _writeback_cage(params: dict[str, Any], result: PickResult) -> None:
+        """把预检读到的次数写回缓存（实测值，不做预测）。
 
-        同时把预检**顺带读到的**次数回写缓存（``PickResult.observed``）：预检跳过的
-        卡读到的通常是 0，这一步正好把"缓存说还有、游戏里已经用完"的漂移纠正回来。
+        预检跳过的卡读到的通常是 0，正好把"缓存说还有、游戏里已经用完"的漂移纠正回来。
         缓存里没有这个角色（还没扫过 / 前缀不对）只警告，不影响选人结果。
         """
         if not bool(params.get("cage")):
             return
         observed = dict(result.observed or {})
-        picked = base_name(result.name)
-        if not observed and not picked:
-            _log().warning("SelectRole: cage 模式但没读到角色名，跳过扣次数")
+        if not observed:
             return
 
         prefix = str(params.get("cache_prefix") or "").strip()
         path = box_cache.cache_path(prefix or None)
         cached = box_cache.load(path)
         changed = False
-
         for name, count in observed.items():
             if cached.set_cage(name, int(count)):
                 _log().info("角色 %s 次数读数为 %d，回写缓存（%s）", name, count, path.name)
                 changed = True
-
-        if not picked:
-            if changed:
-                box_cache.save(path, cached)
-            return
-        if cached.set_cage(picked, 0):
-            _log().info("角色 %s 囚笼次数已清零（%s）", picked, path.name)
-            changed = True
-        else:
-            _log().warning("角色 %s 不在 box 缓存 %s 中，跳过扣次数", picked, path.name)
-
         if changed:
             box_cache.save(path, cached)

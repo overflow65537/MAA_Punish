@@ -86,15 +86,15 @@ class TestBuildPatch:
 class TestOnErrorAfter:
     def test_b_present_keeps_blue_slot_exit(self):
         assert on_error_after(TeamPlan(R="A", Y="B", B="C")) == {
-            "选人_Y": ["返回_为下一位"],
+            "换人_Y": ["返回_为下一位"],
             "编入_Y": ["返回_为下一位"],
         }
 
     def test_b_absent_finishes_directly(self):
-        """B 是空的：Y 失败不能去点空的蓝位，直接收场。"""
+        """B 是空的：Y 换到没人了也不能去点空的蓝位，直接收场。"""
         on_error = on_error_after(TeamPlan(R="A", Y="B"))
 
-        assert on_error["选人_Y"] == ["返回_收尾"]
+        assert on_error["换人_Y"] == ["返回_收尾"]
         assert on_error["编入_Y"] == ["返回_收尾"]
 
 
