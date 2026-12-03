@@ -10,7 +10,6 @@ from action.basics.selection.cache import (
     BoxCache,
     DEFAULT_CAGE,
     cache_path,
-    from_legacy_focus,
     load,
     save,
 )
@@ -26,19 +25,15 @@ from action.basics.selection.types import (
 class TestCard:
     def test_rejects_empty_name(self):
         with pytest.raises(ValueError):
-            Card(name="", id=1)
-
-    def test_rejects_zero_id(self):
-        with pytest.raises(ValueError):
-            Card(name="露西亚·逆冕", id=0)
+            Card(name="")
 
     def test_rejects_negative_cage(self):
         with pytest.raises(ValueError):
-            Card(name="露西亚·逆冕", id=1, cage=-1)
+            Card(name="露西亚·逆冕", cage=-1)
 
     def test_trial_variant_shares_base_name(self):
-        owned = Card(name="布偶熊·骇影", id=1)
-        trial = Card(name="布偶熊·骇影[试用]", id=2)
+        owned = Card(name="布偶熊·骇影")
+        trial = Card(name="布偶熊·骇影[试用]")
 
         assert owned.base_name == trial.base_name
         assert owned.is_trial is False
@@ -105,16 +100,16 @@ class TestBoxCache:
     def _cache(self) -> BoxCache:
         return BoxCache(
             elements={
-                "ice": [Card("露西亚·逆冕", 1), Card("比安卡·深痕", 2)],
-                "fire": [Card("里·超刻", 1)],
+                "ice": [Card("露西亚·逆冕"), Card("比安卡·深痕")],
+                "fire": [Card("里·超刻")],
             }
         )
 
     def test_find_across_elements(self):
         cache = self._cache()
 
-        assert cache.find("比安卡·深痕").id == 2
-        assert cache.find("里·超刻").id == 1
+        assert cache.find("比安卡·深痕").name == "比安卡·深痕"
+        assert cache.find("里·超刻").name == "里·超刻"
         assert cache.find("不存在") is None
 
     def test_find_restricted_to_element(self):
@@ -123,20 +118,28 @@ class TestBoxCache:
         assert cache.find("里·超刻", element="ice") is None
 
     def test_find_accepts_trial_name(self):
-        cache = BoxCache(elements={"ice": [Card("布偶熊·骇影[试用]", 1)]})
+        cache = BoxCache(elements={"ice": [Card("布偶熊·骇影[试用]")]})
 
         assert cache.find("布偶熊·骇影").is_trial is True
 
     def test_set_cage_updates_owned_and_trial(self):
         cache = BoxCache(
-            elements={"ice": [Card("布偶熊·骇影", 1), Card("布偶熊·骇影[试用]", 2)]}
+            elements={"ice": [Card("布偶熊·骇影"), Card("布偶熊·骇影[试用]")]}
         )
 
         assert cache.set_cage("布偶熊·骇影", 0) is True
         assert [c.cage for c in cache.cards("ice")] == [0, 0]
 
     def test_round_trip(self):
-        cache = self._cache()
+        cache = BoxCache(
+            elements={
+                "ice": [
+                    Card("露西亚·逆冕", power=7254),
+                    Card("比安卡·深痕", power=6889),
+                ],
+                "fire": [Card("里·超刻", power=5600)],
+            }
+        )
 
         restored = BoxCache.from_dict(cache.to_dict())
 
@@ -147,11 +150,11 @@ class TestBoxCache:
             "elements": {
                 "ice": [
                     {"name": "A", "id": 1},
-                    {"name": "", "id": 2},
-                    {"name": "B", "id": 0},
-                    {"name": "A", "id": 1},
+                    {"name": ""},
+                    {"name": "B", "cage": "x"},
+                    {"name": "A"},
                 ],
-                "wind": [{"name": "C", "id": 1}],
+                "wind": [{"name": "C"}],
             }
         }
 
@@ -160,12 +163,19 @@ class TestBoxCache:
         assert list(cache.elements) == ["ice"]
         assert [c.name for c in cache.cards("ice")] == ["A"]
 
-    def test_from_dict_sorts_by_id(self):
-        raw = {"elements": {"ice": [{"name": "B", "id": 2}, {"name": "A", "id": 1}]}}
+    def test_from_dict_sorts_by_power_desc(self):
+        raw = {
+            "elements": {
+                "ice": [
+                    {"name": "B", "power": 5000},
+                    {"name": "A", "power": 7000},
+                ]
+            }
+        }
 
         cache = BoxCache.from_dict(raw)
 
-        assert [c.id for c in cache.cards("ice")] == [1, 2]
+        assert [c.name for c in cache.cards("ice")] == ["A", "B"]
 
     def test_from_dict_tolerates_garbage(self):
         assert BoxCache.from_dict(None).is_empty is True
@@ -176,7 +186,7 @@ class TestBoxCache:
 class TestCacheIo:
     def test_save_then_load(self, tmp_path):
         path = tmp_path / "box_cache.json"
-        cache = BoxCache(elements={"ice": [Card("A", 1)]}, cache_prefix="账号1")
+        cache = BoxCache(elements={"ice": [Card("A")]}, cache_prefix="账号1")
 
         save(path, cache)
         restored = load(path)
@@ -204,16 +214,16 @@ class TestPower:
     """战力是"位置键"（#186）：扫描时读、选人时用来判方向。"""
 
     def test_card_accepts_power(self):
-        assert Card("露西亚·逆冕", 1, power=7254).power == 7254
-        assert Card("露西亚·逆冕", 1).power is None
+        assert Card("露西亚·逆冕", power=7254).power == 7254
+        assert Card("露西亚·逆冕").power is None
 
     def test_rejects_non_positive_power(self):
         with pytest.raises(ValueError):
-            Card("露西亚·逆冕", 1, power=0)
+            Card("露西亚·逆冕", power=0)
 
     def test_round_trip(self, tmp_path):
         path = tmp_path / "box_cache.json"
-        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]}))
 
         assert load(path).find("露西亚·逆冕").power == 7254
 
@@ -232,7 +242,7 @@ class TestPower:
         assert card.cage == 2
 
     def test_set_cage_keeps_power(self):
-        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]})
+        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]})
 
         cache.set_cage("露西亚·逆冕", 0)
 
@@ -241,58 +251,11 @@ class TestPower:
         assert card.power == 7254
 
     def test_set_power(self):
-        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕", 1)]})
+        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕")]})
 
         assert cache.set_power("露西亚·逆冕", 7000) is True
 
         assert cache.find("露西亚·逆冕").power == 7000
-
-
-class TestLegacyMigration:
-    def test_assigns_per_element_ids_in_scan_order(self):
-        focus = {
-            "露西亚·逆冕": {"cage": 0},
-            "里·超刻": {},
-            "比安卡·深痕": {"cage": 2},
-            "布偶熊·骇影[试用]": {},
-        }
-        element_map = {
-            "露西亚·逆冕": "ice",
-            "里·超刻": "fire",
-            "比安卡·深痕": "ice",
-            "布偶熊·骇影": "dark",
-        }
-
-        cache = from_legacy_focus(focus, lambda n: element_map.get(base_name(n), ""))
-
-        assert [(c.name, c.id) for c in cache.cards("ice")] == [
-            ("露西亚·逆冕", 1),
-            ("比安卡·深痕", 2),
-        ]
-        assert [c.id for c in cache.cards("fire")] == [1]
-        assert [c.id for c in cache.cards("dark")] == [1]
-
-    def test_skips_roles_outside_the_table(self):
-        focus = {"未知角色": {}, "露西亚·逆冕": {}}
-
-        cache = from_legacy_focus(
-            focus, lambda n: "ice" if n == "露西亚·逆冕" else ""
-        )
-
-        assert [c.name for c in cache.cards("ice")] == ["露西亚·逆冕"]
-
-    def test_missing_cage_falls_back_to_default(self):
-        cache = from_legacy_focus({"A": {}}, lambda n: "ice")
-
-        assert cache.find("A").cage == DEFAULT_CAGE
-
-    def test_bad_cage_value_falls_back(self):
-        cache = from_legacy_focus({"A": {"cage": "x"}}, lambda n: "ice")
-
-        assert cache.find("A").cage == DEFAULT_CAGE
-
-    def test_empty_focus_gives_empty_cache(self):
-        assert from_legacy_focus({}, lambda n: "ice").is_empty is True
 
 
 class TestTemplatesFor:

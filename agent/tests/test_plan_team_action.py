@@ -115,9 +115,9 @@ class TestRun:
             path,
             _cache_with(
                 [
-                    Card(R_NAME, 1),
-                    Card(Y_NAME, 2, cage=0),
-                    Card(B_NAME, 3),
+                    Card(R_NAME),
+                    Card(Y_NAME, cage=0),
+                    Card(B_NAME),
                 ]
             ),
         )
@@ -135,7 +135,7 @@ class TestRun:
 
     def test_cage_filter_uses_condition(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, _cache_with([Card(R_NAME, 1, cage=0), Card(Y_NAME, 2)]))
+        save(path, _cache_with([Card(R_NAME, cage=0), Card(Y_NAME)]))
         context = FakeContext()
 
         result = PlanTeam().run(context, _argv({"element": "ice", "need_cage": True}))
@@ -146,7 +146,7 @@ class TestRun:
 
     def test_size_limits_chain(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, _cache_with([Card(R_NAME, 1), Card(Y_NAME, 2)]))
+        save(path, _cache_with([Card(R_NAME), Card(Y_NAME)]))
         context = FakeContext()
 
         result = PlanTeam().run(context, _argv({"element": "ice", "size": 1}))
@@ -158,7 +158,7 @@ class TestRun:
     def test_element_comes_from_plan_node_attach(self, tmp_path, monkeypatch):
         """战区/囚笼的区域节点把 element 写在 ``计划队伍.attach`` 上。"""
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, _cache_with([Card(R_NAME, 1), Card("里·超刻", 2)]))
+        save(path, _cache_with([Card(R_NAME), Card("里·超刻")]))
         context = FakeContext(
             node_data={"计划队伍": {"attach": {"element": "fire"}}}
         )
@@ -175,7 +175,7 @@ class TestRun:
         囚笼把 ``cage`` 写在选人节点上（区域节点 PPOverride），计划阶段要跟随它。
         """
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, _cache_with([Card(R_NAME, 1, cage=0), Card(Y_NAME, 2, cage=3)]))
+        save(path, _cache_with([Card(R_NAME, cage=0), Card(Y_NAME, cage=3)]))
         context = FakeContext(node_data={"选人_R": {"attach": {"cage": True}}})
 
         result = PlanTeam().run(context, _argv({"need_cage": False}))
@@ -188,7 +188,7 @@ class TestRun:
         """选项漏写 ``计划队伍`` 时，前缀从选人节点兜底，不能读成默认缓存。"""
         seen: list[str | None] = []
         path = tmp_path / "main_box_cache.json"
-        save(path, _cache_with([Card(R_NAME, 1)]))
+        save(path, _cache_with([Card(R_NAME)]))
         monkeypatch.setattr(
             box_cache,
             "cache_path",
@@ -205,7 +205,7 @@ class TestRun:
 
     def test_no_candidate_fails(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
-        save(path, BoxCache(elements={"fire": [Card("里·超刻", 1)]}))
+        save(path, BoxCache(elements={"fire": [Card("里·超刻")]}))
         context = FakeContext()
 
         # 关卡要冰属性，box 里只有火；元素分 0 仍可参与排序，所以这里应该成功
@@ -214,5 +214,5 @@ class TestRun:
 
         # 但 need_cage 把唯一候选过滤掉后就该失败
         context2 = FakeContext()
-        save(path, BoxCache(elements={"ice": [Card(R_NAME, 1, cage=0)]}))
+        save(path, BoxCache(elements={"ice": [Card(R_NAME, cage=0)]}))
         assert PlanTeam().run(context2, _argv({"need_cage": True})).success is False

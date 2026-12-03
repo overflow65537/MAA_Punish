@@ -104,7 +104,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=3)],
+            [Card(R_NAME, cage=3)],
             roster=_roster(names={"R": R_NAME}, cls={"R": R_CLS, "Y": "", "B": ""}),
             cage=False,
         )
@@ -119,7 +119,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=3), Card(Y_NAME, 2, cage=3), Card(B_NAME, 3, cage=3)],
+            [Card(R_NAME, cage=3), Card(Y_NAME, cage=3), Card(B_NAME, cage=3)],
         )
 
         result = _run(context)
@@ -132,7 +132,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(GENERIC_NAME, 1, cage=3)],
+            [Card(GENERIC_NAME, cage=3)],
             roster=_roster(names={"R": GENERIC_NAME}, cls={"R": GENERIC_CLS, "Y": "", "B": ""}),
         )
 
@@ -144,7 +144,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=0), Card(Y_NAME, 2, cage=1)],
+            [Card(R_NAME, cage=0), Card(Y_NAME, cage=1)],
         )
 
         _run(context)
@@ -155,7 +155,7 @@ class TestConsumeCage:
 
     def test_marks_charged_and_skips_second_time(self, tmp_path, monkeypatch):
         context, path = _context(
-            tmp_path, monkeypatch, [Card(R_NAME, 1, cage=3)]
+            tmp_path, monkeypatch, [Card(R_NAME, cage=3)]
         )
 
         _run(context)
@@ -168,7 +168,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=3)],
+            [Card(R_NAME, cage=3)],
             roster=_roster(names={"R": R_NAME}, cls={"R": R_CLS, "Y": "", "B": ""}),
             node_attach={"charged": False},
         )
@@ -183,7 +183,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(Y_NAME, 1, cage=3)],
+            [Card(Y_NAME, cage=3)],
             roster=_roster(names={"R": R_NAME, "Y": Y_NAME}, cls={"R": R_CLS, "Y": Y_CLS, "B": ""}),
         )
 
@@ -197,7 +197,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=3)],
+            [Card(R_NAME, cage=3)],
             roster={"R": GENERIC_CLS, "Y": GENERIC_CLS, "B": GENERIC_CLS},
         )
 
@@ -226,7 +226,7 @@ class TestConsumeCage:
     def test_uses_cache_prefix(self, tmp_path, monkeypatch):
         seen: list[str | None] = []
         path = tmp_path / "main_box_cache.json"
-        save(path, BoxCache(elements={"ice": [Card(R_NAME, 1, cage=3)]}))
+        save(path, BoxCache(elements={"ice": [Card(R_NAME, cage=3)]}))
         monkeypatch.setattr(
             box_cache, "cache_path", lambda prefix=None: (seen.append(prefix), path)[1]
         )
@@ -249,7 +249,7 @@ class TestConsumeCage:
         context, path = _context(
             tmp_path,
             monkeypatch,
-            [Card(R_NAME, 1, cage=2), Card(R_NAME + "[试用]", 2, cage=2)],
+            [Card(R_NAME, cage=2), Card(R_NAME + "[试用]", cage=2)],
             roster=_roster(names={"R": R_NAME}, cls={"R": R_CLS, "Y": "", "B": ""}),
         )
 

@@ -48,14 +48,13 @@ def templates_for(role_info: dict, matrix: bool = False) -> list[str]:
 
 @dataclass(frozen=True)
 class Card:
-    """缓存里的一张卡。
+    """缓存里的一张卡：身份 + 剩余次数 + 战力。
 
-    刻意不含战力：主界面成员列表已经不显示战力，战力只在选人界面现读。
-    ``id`` 是该角色在**所属元素列表**里的序号（从 1 开始），用于定位。
+    ``power`` 是选人列表里读到的「战斗参数」。列表按战力降序，所以它既能当排序键，
+    也能当导航判据（拿页底卡跟目标比大小，见 issue #186）。读不到就是 ``None``。
     """
 
     name: str
-    id: int
     cage: int = 3
     power: int | None = None
     """扫描时读到的战力；读不到就是 None（选人导航用它判断"目标在上还是在下"）。"""
@@ -63,8 +62,6 @@ class Card:
     def __post_init__(self) -> None:
         if not base_name(self.name):
             raise ValueError("Card.name 不能为空")
-        if self.id < 1:
-            raise ValueError(f"Card.id 必须 >= 1: {self.id}")
         if self.cage < 0:
             raise ValueError(f"Card.cage 不能为负: {self.cage}")
         if self.power is not None and self.power <= 0:

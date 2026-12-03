@@ -69,7 +69,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(ATTACKER_ICE, 1), Card(ATTACKER_FIRE, 2), Card(TANK, 3), Card(SUPPORT, 4)],
+            [Card(ATTACKER_ICE), Card(ATTACKER_FIRE), Card(TANK), Card(SUPPORT)],
             source_attach={"pick": ATTACKER_ICE, "picked": ATTACKER_ICE, "tried": [ATTACKER_ICE]},
         )
 
@@ -86,7 +86,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(ATTACKER_ICE, 1), Card(TANK, 2), Card(SUPPORT, 3)],
+            [Card(ATTACKER_ICE), Card(TANK), Card(SUPPORT)],
             source_attach={"pick": ATTACKER_ICE, "picked": ATTACKER_ICE},
         )
 
@@ -100,7 +100,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(TANK, 1), Card(TANK2, 2), Card(SUPPORT, 3)],
+            [Card(TANK), Card(TANK2), Card(SUPPORT)],
             source="选人_Y",
             source_attach={"pick": TANK, "picked": TANK},
         )
@@ -116,7 +116,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(SUPPORT, 1), Card(SUPPORT2, 2), Card(TANK, 3)],
+            [Card(SUPPORT), Card(SUPPORT2), Card(TANK)],
             source="选人_B",
             source_attach={"pick": SUPPORT, "picked": SUPPORT},
         )
@@ -132,7 +132,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(SUPPORT, 1), Card(SUPPORT2, 2)],
+            [Card(SUPPORT), Card(SUPPORT2)],
             source="选人_B",
             source_attach={"pick": SUPPORT, "picked": SUPPORT},
             others={"选人_R": {"picked": SUPPORT2}},
@@ -149,7 +149,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(TANK, 1), Card(TANK2, 2)],
+            [Card(TANK), Card(TANK2)],
             source="选人_Y",
             source_attach={"pick": TANK, "picked": TANK, "tries": 2},
         )
@@ -167,7 +167,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(TANK, 1, cage=0), Card(TANK2, 2, cage=3)],
+            [Card(TANK, cage=0), Card(TANK2, cage=3)],
             source="选人_Y",
             source_attach={"pick": TANK, "picked": TANK},
         )
@@ -190,7 +190,7 @@ class TestNextCandidate:
 
     @pytest.mark.parametrize("slot", ["G", "", None])
     def test_invalid_slot_fails(self, tmp_path, monkeypatch, slot):
-        context = _context(tmp_path, monkeypatch, [Card(TANK, 1)])
+        context = _context(tmp_path, monkeypatch, [Card(TANK)])
 
         result = NextCandidate().run(
             context, _argv({"slot": slot, "source": "选人_R"})
@@ -203,7 +203,7 @@ class TestNextCandidate:
         context = _context(
             tmp_path,
             monkeypatch,
-            [Card(TANK, 1), Card(TANK2, 2)],
+            [Card(TANK), Card(TANK2)],
             source="选人_Y",
             source_attach={"pick": TANK, "picked": TANK},
             plan={"element": "", "need_cage": True, "size": 3},
@@ -218,7 +218,7 @@ class TestNextCandidate:
         assert context.pipeline_overrides == []
 
     def test_missing_source_fails(self, tmp_path, monkeypatch):
-        context = _context(tmp_path, monkeypatch, [Card(TANK, 1)])
+        context = _context(tmp_path, monkeypatch, [Card(TANK)])
 
         result = NextCandidate().run(context, _argv({"slot": "R"}))
 
@@ -228,7 +228,7 @@ class TestNextCandidate:
         """多账号：前缀从选人节点兜底，别读成默认缓存。"""
         seen: list[str | None] = []
         path = tmp_path / "main_box_cache.json"
-        save(path, BoxCache(elements={"ice": [Card(TANK, 1), Card(TANK2, 2)]}))
+        save(path, BoxCache(elements={"ice": [Card(TANK), Card(TANK2)]}))
         monkeypatch.setattr(
             box_cache, "cache_path", lambda prefix=None: (seen.append(prefix), path)[1]
         )

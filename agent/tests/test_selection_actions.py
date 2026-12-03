@@ -66,7 +66,7 @@ class TestScanRolesRun:
         _stub_scanner(
             monkeypatch,
             result=ScanResult(
-                cache=BoxCache(elements={"ice": [Card("露西亚·逆冕", 1)]}),
+                cache=BoxCache(elements={"ice": [Card("露西亚·逆冕")]}),
                 pages=1,
                 cards=1,
             ),
@@ -105,7 +105,7 @@ class TestScanRolesRun:
 
             def scan(self, request):
                 holder["request"] = request
-                return ScanResult(cache=BoxCache(elements={"ice": [Card("A", 1)]}), pages=1, cards=1)
+                return ScanResult(cache=BoxCache(elements={"ice": [Card("A")]}), pages=1, cards=1)
 
         monkeypatch.setattr("action.basics.ScanRoles.RoleScanner", Stub)
 
@@ -212,7 +212,7 @@ class TestSelectRoleRun:
         path = tmp_path / "box_cache.json"
         from action.basics.selection.cache import save
 
-        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, cage=3)]}))
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", cage=3)]}))
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
         _stub_picker(monkeypatch, result=PickResult(True, "露西亚·逆冕"))
         context = FakeContext(
@@ -229,7 +229,7 @@ class TestSelectRoleRun:
         path = tmp_path / "box_cache.json"
         from action.basics.selection.cache import save
 
-        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, cage=3)]}))
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", cage=3)]}))
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
         _stub_picker(
             monkeypatch,
@@ -250,7 +250,7 @@ class TestTargetPower:
         from action.basics.selection.cache import save
 
         path = tmp_path / "box_cache.json"
-        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]}))
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
         seen: dict = {}
 
@@ -273,7 +273,7 @@ class TestTargetPower:
         from action.basics.selection.cache import save
 
         path = tmp_path / "box_cache.json"
-        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", 1, power=7254)]}))
+        save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]}))
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
         seen: dict = {}
 

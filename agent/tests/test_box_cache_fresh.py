@@ -141,7 +141,7 @@ class TestAnalyze:
         ctx = self._ctx(tmp_path, monkeypatch, {"update_frequency": "never"})
         save(
             tmp_path / "box_cache.json",
-            BoxCache(elements={"ice": [Card("露西亚·逆冕", 1)]}, scanned_at="2020-01-01T00:00:00"),
+            BoxCache(elements={"ice": [Card("露西亚·逆冕")]}, scanned_at="2020-01-01T00:00:00"),
         )
 
         result = BoxCacheFresh().analyze(ctx, _Arg(node_name="检查box缓存", custom_recognition_param=""))
@@ -152,7 +152,7 @@ class TestAnalyze:
         ctx = self._ctx(tmp_path, monkeypatch, {"update_frequency": "weekly"})
         save(
             tmp_path / "box_cache.json",
-            BoxCache(elements={"ice": [Card("露西亚·逆冕", 1)]}, scanned_at="2020-01-01T00:00:00"),
+            BoxCache(elements={"ice": [Card("露西亚·逆冕")]}, scanned_at="2020-01-01T00:00:00"),
         )
 
         result = BoxCacheFresh().analyze(ctx, _Arg(node_name="检查box缓存", custom_recognition_param=""))

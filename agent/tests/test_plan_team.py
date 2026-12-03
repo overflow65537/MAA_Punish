@@ -21,11 +21,11 @@ def role(role_type: str, **metadata: int) -> dict:
 
 
 def make_cache(*rows: tuple[str, str, int, int]) -> BoxCache:
-    """``(元素, 名字, id, cage)`` 行 → BoxCache。"""
+    """``(元素, 名字, 战力, cage)`` 行 → BoxCache。战力是同分时的 tie-break。"""
     elements: dict[str, list[Card]] = {}
-    for element, name, card_id, cage in rows:
+    for element, name, power, cage in rows:
         elements.setdefault(element, []).append(
-            Card(name=name, id=card_id, cage=cage)
+            Card(name=name, power=power, cage=cage)
         )
     return BoxCache(elements=elements)
 
@@ -56,13 +56,13 @@ class TestElementScore:
         assert plan.R == "主冰"
 
     def test_same_element_uses_generation(self):
-        """元素分相同时比代数；代数优先于元素列表序号。"""
+        """元素分相同时比代数；代数优先于战力。"""
         roles = {
             "新": role("Attacker", ice=100, generation=3),
             "旧": role("Attacker", ice=100, generation=2),
         }
-        # 「旧」的 id 更大，但代数低，仍应排在后面
-        cache = make_cache(("ice", "新", 1, 3), ("ice", "旧", 2, 3))
+        # 「旧」的战力更高，但代数低，仍应排在后面
+        cache = make_cache(("ice", "新", 6000, 3), ("ice", "旧", 8000, 3))
 
         plan = plan_team(cache, LevelCondition(element="ice"), roles)
 
@@ -80,7 +80,7 @@ class TestElementScore:
         assert plan.R == "二代"
 
     def test_without_element_everyone_scores_full(self):
-        """关卡没指定元素时元素分一律 100，由代数 / id 决定。"""
+        """关卡没指定元素时元素分一律 100，由代数 / 战力决定。"""
         roles = {
             "火攻": role("Attacker", fire=100, generation=3),
             "冰攻": role("Attacker", ice=100, generation=2),
@@ -125,8 +125,8 @@ class TestSlotAssignment:
             "装甲": role("Tank", ice=100, generation=3),
             "辅助": role("Support", ice=100, generation=3),
         }
-        # 同分时看列表位置：装甲在前（id 1），优先它
-        cache = make_cache(("ice", "装甲", 1, 3), ("ice", "辅助", 2, 3))
+        # 同分时看战力：装甲更高，优先它
+        cache = make_cache(("ice", "装甲", 7000, 3), ("ice", "辅助", 6000, 3))
 
         plan = plan_team(cache, LevelCondition(element="ice"), roles)
 

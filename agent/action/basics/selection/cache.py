@@ -13,14 +13,14 @@ import json
 import logging
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any
 
 from action.basics.role_cache_policy import normalize_cache_prefix
 from action.basics.selection.types import Card, ELEMENTS, base_name
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = 3  # v3：Card 增加 power（战力），旧文件按 None 读
+CACHE_VERSION = 4  # v4：去掉 id（改用 power）；v2/v3 旧文件按缺字段读
 DEFAULT_CAGE = 3
 
 
@@ -96,12 +96,7 @@ class BoxCache:
             "cache_prefix": self.cache_prefix,
             "elements": {
                 element: [
-                    {
-                        "name": card.name,
-                        "id": card.id,
-                        "cage": card.cage,
-                        "power": card.power,
-                    }
+                    {"name": card.name, "cage": card.cage, "power": card.power}
                     for card in cards
                 ]
                 for element, cards in self.elements.items()
@@ -119,16 +114,17 @@ class BoxCache:
             for element, raw_cards in raw_elements.items():
                 if element not in ELEMENTS or not isinstance(raw_cards, list):
                     continue
-                seen_ids: set[int] = set()
+                seen: set[str] = set()
                 cards: list[Card] = []
                 for raw in raw_cards:
                     card = _card_from_dict(raw)
-                    if card is None or card.id in seen_ids:
+                    if card is None or card.name in seen:
                         continue
-                    seen_ids.add(card.id)
+                    seen.add(card.name)
                     cards.append(card)
                 if cards:
-                    cards.sort(key=lambda c: c.id)
+                    # 列表按战力降序，缓存也按这个顺序存，读出来就是"从强到弱"
+                    cards.sort(key=lambda c: (-(c.power or 0), c.name))
                     elements[element] = cards
         return cls(
             elements=elements,
@@ -145,7 +141,6 @@ def _card_from_dict(raw: Any) -> Card | None:
         power = raw.get("power")
         return Card(
             name=str(raw.get("name") or ""),
-            id=int(raw.get("id") or 0),
             cage=int(raw.get("cage", DEFAULT_CAGE)),
             power=int(power) if isinstance(power, (int, float)) and power > 0 else None,
         )
@@ -182,51 +177,3 @@ def save(path: Path, cache: BoxCache) -> None:
         json.dumps(cache.to_dict(), ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-
-
-# -- 旧缓存迁移 -------------------------------------------------------
-
-
-def load_legacy_focus(path: Path) -> dict[str, Any]:
-    """从旧 ``role_cache.json`` 里取出 focus 字典（保持插入顺序）。"""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    focus = data.get("focus") if isinstance(data, dict) else None
-    return focus if isinstance(focus, dict) else {}
-
-
-def from_legacy_focus(
-    focus: Mapping[str, Any],
-    element_of: Callable[[str], str],
-    *,
-    cache_prefix: str = "",
-) -> BoxCache:
-    """把旧缓存的 ``{角色: {...}}`` 转成按元素分组的新结构。
-
-    旧字典的插入顺序就是扫描顺序，所以按元素累加就能得到 ``id``。
-    ``element_of`` 返回空串表示这个角色不在角色表里（跳过）。
-    """
-    counters: dict[str, int] = {}
-    elements: dict[str, list[Card]] = {}
-    skipped = 0
-    for name, info in focus.items():
-        if not isinstance(name, str) or not base_name(name):
-            continue
-        element = (element_of(name) or "").strip()
-        if element not in ELEMENTS:
-            skipped += 1
-            continue
-        counters[element] = counters.get(element, 0) + 1
-        raw_cage = info.get("cage", DEFAULT_CAGE) if isinstance(info, dict) else DEFAULT_CAGE
-        try:
-            cage = int(raw_cage)
-        except (TypeError, ValueError):
-            cage = DEFAULT_CAGE
-        elements.setdefault(element, []).append(
-            Card(name=name, id=counters[element], cage=max(0, cage))
-        )
-    if skipped:
-        logger.info("旧缓存中有 %d 个角色不在角色表，已跳过", skipped)
-    return BoxCache(elements=elements, cache_prefix=cache_prefix)

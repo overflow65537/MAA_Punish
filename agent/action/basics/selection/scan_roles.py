@@ -88,7 +88,6 @@ class RoleScanner:
     def scan(self, request: ScanRequest) -> ScanResult:
         cache = BoxCache(cache_prefix=request.cache_prefix)
         seen: set[tuple[str, bool]] = set()
-        counters: dict[str, int] = {}
         pending: dict[str, Mapping[str, Any]] = dict(self.roles)
         pages = 0
         swipes = 0
@@ -114,14 +113,13 @@ class RoleScanner:
                 if not element:
                     self.logger.debug("ScanRoles: %s 没有元素信息，跳过", role_name)
                     continue
-                counters[element] = counters.get(element, 0) + 1
                 display = f"{role_name}[试用]" if trial else role_name
                 cage = (
                     self._read_cage(image, box) if request.read_cage else DEFAULT_CAGE
                 )
                 power = read_power(self.context, image, box) if request.read_power else None
                 cache.elements.setdefault(element, []).append(
-                    Card(name=display, id=counters[element], cage=cage, power=power)
+                    Card(name=display, cage=cage, power=power)
                 )
             self.logger.info(
                 "ScanRoles: 第 %d 页，认出 %d 张，新增 %d 张，待匹配模板 %d 个，耗时 %.1fs",

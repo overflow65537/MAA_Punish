@@ -124,12 +124,12 @@ class TestScanOrder:
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=3))
 
-        assert [(c.name, c.id) for c in result.cache.cards("fire")] == [("里·超刻", 1)]
-        assert [(c.name, c.id) for c in result.cache.cards("ice")] == [
-            ("露西亚·逆冕", 1),
-            ("露西亚·逆冕[试用]", 2),
+        assert [c.name for c in result.cache.cards("fire")] == ["里·超刻"]
+        assert [c.name for c in result.cache.cards("ice")] == [
+            "露西亚·逆冕",
+            "露西亚·逆冕[试用]",
         ]
-        assert [c.id for c in result.cache.cards("dark")] == [1]
+        assert [c.name for c in result.cache.cards("dark")] == ["布偶熊·骇影"]
         assert result.pages == 1
 
     def test_sorted_by_y_not_by_template_order(self):
@@ -147,8 +147,8 @@ class TestScanOrder:
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
 
-        assert [c.id for c in result.cache.cards("fire")] == [1]
-        assert [c.id for c in result.cache.cards("ice")] == [1]
+        assert [c.name for c in result.cache.cards("fire")] == ["里·超刻"]
+        assert [c.name for c in result.cache.cards("ice")] == ["露西亚·逆冕"]
 
     def test_unknown_role_not_counted(self):
         context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
@@ -169,8 +169,8 @@ class TestDedupe:
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=5))
 
-        assert [(c.name, c.id) for c in result.cache.cards("ice")] == [("露西亚·逆冕", 1)]
-        assert [c.id for c in result.cache.cards("dark")] == [1]
+        assert [c.name for c in result.cache.cards("ice")] == ["露西亚·逆冕"]
+        assert [c.name for c in result.cache.cards("dark")] == ["布偶熊·骇影"]
 
     def test_owned_and_trial_are_different_cards(self):
         context = _ScanContext(

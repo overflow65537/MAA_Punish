@@ -114,7 +114,7 @@ class TestWritebackCage:
         assert touched == []
 
     def test_writes_measured_count(self, tmp_path, monkeypatch):
-        path = _cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
+        path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
 
         SelectRole._writeback_cage(
@@ -125,7 +125,7 @@ class TestWritebackCage:
 
     def test_does_not_zero_the_picked_role(self, tmp_path, monkeypatch):
         """选中的角色不再被清零——那一步现在归「战斗结束」。"""
-        path = _cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
+        path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
 
         SelectRole._writeback_cage({"cage": True}, PickResult(True, R_NAME))
@@ -134,7 +134,7 @@ class TestWritebackCage:
 
     def test_uses_cache_prefix_of_the_account(self, tmp_path, monkeypatch):
         seen: list[str | None] = []
-        path = _cache(tmp_path, {"ice": [Card(R_NAME, 1, cage=3)]})
+        path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
         monkeypatch.setattr(
             box_cache,
             "cache_path",
@@ -150,7 +150,7 @@ class TestWritebackCage:
         assert box_cache.load(path).find(R_NAME).cage == 2
 
     def test_role_missing_from_cache_is_ignored(self, tmp_path, monkeypatch):
-        path = _cache(tmp_path, {"fire": [Card("里·超刻", 1, cage=3)]})
+        path = _cache(tmp_path, {"fire": [Card("里·超刻", cage=3)]})
         monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
 
         SelectRole._writeback_cage(
