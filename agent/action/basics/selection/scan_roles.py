@@ -18,6 +18,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.cache import DEFAULT_CAGE, BoxCache
 from action.basics.selection.types import (
     Card,
@@ -30,7 +31,6 @@ ROLE_NODE = "识别角色"
 TRIAL_NODE = "识别试用角色"
 END_UNLOCKED_NODE = "检查到未解锁角色"
 END_NOT_OWNED_NODE = "检查人物是否拥有"
-CAGE_NODES = (("识别囚笼次数3", 3), ("识别囚笼次数2", 2), ("识别囚笼次数1", 1))
 
 ELEMENT_KEYS = ("physical", "fire", "ice", "lightning", "dark", "nihil")
 
@@ -200,16 +200,17 @@ class RoleScanner:
         return [(name, trial, box) for (name, trial), (_, _, box) in ordered]
 
     def _read_cage(self, image: Any, box: Any) -> int:
-        roi = _xywh(box)
-        for node, value in CAGE_NODES:
-            reco = self.context.run_recognition(
-                entry=node,
-                image=image,
-                pipeline_override={node: {"recognition": {"param": {"roi": roi}}}},
+        """量卡片下方的次数条；读不到/不可用都回落到默认满次数。"""
+        reading = measure_cage(image, _xywh(box))
+        if not reading.known or reading.unavailable:
+            self.logger.debug(
+                "ScanRoles: 次数条读不到或不可用（known=%s unavailable=%s），按默认 %d 处理",
+                reading.known,
+                reading.unavailable,
+                DEFAULT_CAGE,
             )
-            if reco and reco.hit:
-                return value
-        return 0
+            return DEFAULT_CAGE
+        return int(reading.count or 0)
 
     def _has_trial_badge(self, image: Any, box: Any) -> bool:
         reco = self.context.run_recognition(

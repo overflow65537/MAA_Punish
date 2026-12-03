@@ -184,8 +184,27 @@ class TestDedupe:
 
 
 class TestCage:
-    def test_reads_cage_only_when_asked(self):
-        context = _ScanContext([[_card("里·超刻", FIRE, cage=2)]], end_hit=True)
+    """次数读数本身在 test_cage_bar.py 里验；这里只验"什么时候读、读到的值怎么落"。
+
+    ``measure_cage`` 被替换成"按卡框查表"，避免为了造条去拼截图。
+    """
+
+    @staticmethod
+    def _patch_measure(monkeypatch, mapping: dict[tuple, int | None]):
+        import action.basics.selection.scan_roles as module
+        from action.basics.selection.cage_bar import CageReading
+
+        def _fake(image, box):
+            value = mapping.get(tuple(box))
+            if value is None:
+                return CageReading(count=None)
+            return CageReading(count=value, blue=value * 10, track=30)
+
+        monkeypatch.setattr(module, "measure_cage", _fake)
+
+    def test_reads_cage_only_when_asked(self, monkeypatch):
+        self._patch_measure(monkeypatch, {FIRE: 2})
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
 
         plain = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
         assert plain.cache.cards("fire")[0].cage == 3  # 默认满次数
@@ -195,14 +214,26 @@ class TestCage:
         )
         assert with_cage.cache.cards("fire")[0].cage == 2
 
-    def test_zero_cage_when_no_dot(self):
-        context = _ScanContext([[_card("里·超刻", FIRE, cage=0)]], end_hit=True)
+    def test_zero_cage_when_bar_empty(self, monkeypatch):
+        self._patch_measure(monkeypatch, {FIRE: 0})
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
 
         result = RoleScanner(context, ROLES).scan(
             ScanRequest(max_pages=1, read_cage=True)
         )
 
         assert result.cache.cards("fire")[0].cage == 0
+
+    def test_unreadable_bar_falls_back_to_full(self, monkeypatch):
+        """读不到条（界面不对/被挡）不能写成 0，否则整页都会被过滤掉。"""
+        self._patch_measure(monkeypatch, {FIRE: None})
+        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+
+        result = RoleScanner(context, ROLES).scan(
+            ScanRequest(max_pages=1, read_cage=True)
+        )
+
+        assert result.cache.cards("fire")[0].cage == 3
 
 
 class TestStopConditions:

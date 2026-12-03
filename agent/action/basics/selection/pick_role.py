@@ -14,9 +14,10 @@ from __future__ import annotations
 import logging
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
+from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.types import base_name, element_of, templates_for
 
 ROLE_NODE = "识别角色"
@@ -65,14 +66,21 @@ class PickRequest:
     """肉鸽 3（矩阵循生）的卡面不同，要用 ``矩阵_`` 前缀的模板。"""
     matrix_fallback: bool = False
     """翻完 max_pages 还没找到时，从"有矩阵模板的角色"里随机挑一个按名字找。"""
+    cage: bool = False
+    """囚笼模式：点卡前先读卡下方的次数条，次数为 0 / 不可用就不点。"""
 
 
 @dataclass(frozen=True)
 class PickResult:
-    """一次选人的结果；``name`` 是实际点中的名字（可能带 [试用]）。"""
+    """一次选人的结果；``name`` 是实际点中的名字（可能带 [试用]）。
+
+    ``observed`` 是本次顺带读到的次数（角色名 → 剩余次数），用于回写缓存：
+    预检跳过的卡通常读到 0，正好把"缓存说过还有、实际已经用完"的漂移纠正回来。
+    """
 
     ok: bool
     name: str = ""
+    observed: dict[str, int] | None = None
 
 
 def xywh(box: Any) -> tuple[int, int, int, int]:
@@ -97,6 +105,8 @@ class RolePicker:
         self.context = context
         self.roles = role_actions
         self.logger = logger or logging.getLogger(__name__)
+        # 本次调用里顺带读到的次数（角色名 → 剩余次数），由 pick() 带回给 SelectRole
+        self._observed: dict[str, int] = {}
         # 详情面板只显示短名（如「深谣」），用它反查角色表的全名
         self._short_index = {
             str(role.get("name") or "").strip(): key
@@ -107,6 +117,16 @@ class RolePicker:
     # -- 对外入口 -----------------------------------------------------
 
     def pick(self, request: PickRequest) -> PickResult:
+        """一次选人；把本次读到的次数一并挂到结果上。"""
+        self._observed = {}
+        try:
+            result = self._pick(request)
+            observed = dict(self._observed)
+        finally:
+            self._observed = {}
+        return replace(result, observed=observed) if observed else result
+
+    def _pick(self, request: PickRequest) -> PickResult:
         if not request.target:
             self.logger.error("PickRole: target 为空")
             return PickResult(False)
@@ -199,9 +219,37 @@ class RolePicker:
                 continue
             if trial and not request.allow_trial:
                 continue
+            if request.cage and not self._cage_available(image, box, request.target):
+                continue
             if self._try_click(box, request.target, require_name=require_name):
                 return PickResult(True, request.target)
         return PickResult(False)
+
+    def _cage_available(self, image: Any, box: Any, name: str) -> bool:
+        """囚笼预检：点之前先读卡下方的次数条。
+
+        - 读到 0 次 → 不点（游戏侧会弹「耐力不足」，白跑一趟），并记下来回写缓存；
+        - 条是灰蓝色（不可用态）→ 不点，但不改缓存（不确定它是不是"已在队伍里"）；
+        - 读不到条（界面不对/加载中/被遮挡）→ 当未知，照旧点击。
+        """
+        reading = measure_cage(image, xywh(box))
+        key = base_name(name)
+        if not reading.known:
+            self.logger.debug("PickRole: %s 读不到次数条，按未知处理继续点", name)
+            return True
+        if reading.unavailable:
+            self.logger.info("PickRole: %s 次数条显示不可用（灰蓝），跳过", name)
+            return False
+        self._observed[key] = int(reading.count or 0)
+        if not reading.count:
+            self.logger.info(
+                "PickRole: %s 次数已用尽（蓝 %d / 槽 %d），跳过不点",
+                name,
+                reading.blue,
+                reading.track,
+            )
+            return False
+        return True
 
     def _pick_by_power(self, image: Any, request: PickRequest) -> PickResult:
         scored: list[tuple[int, Any]] = []

@@ -89,6 +89,7 @@ class SelectRole(CustomAction):
             max_pages=int(params.get("max_pages", 16) or 16),
             matrix=bool(params.get("matrix", False)),
             matrix_fallback=bool(params.get("matrix_fallback", False)),
+            cage=bool(params.get("cage", False)),
         )
         _log().info(
             "SelectRole: 开始选人 node=%s target=%r element=%r allow_trial=%s max_pages=%d",
@@ -113,19 +114,37 @@ class SelectRole(CustomAction):
     def _consume_cage(params: dict[str, Any], result: PickResult) -> None:
         """囚笼：点中即把该角色的剩余次数写 0（R9，本体/试用视为同一张卡）。
 
+        同时把预检**顺带读到的**次数回写缓存（``PickResult.observed``）：预检跳过的
+        卡读到的通常是 0，这一步正好把"缓存说还有、游戏里已经用完"的漂移纠正回来。
         缓存里没有这个角色（还没扫过 / 前缀不对）只警告，不影响选人结果。
         """
         if not bool(params.get("cage")):
             return
-        name = base_name(result.name)
-        if not name:
+        observed = dict(result.observed or {})
+        picked = base_name(result.name)
+        if not observed and not picked:
             _log().warning("SelectRole: cage 模式但没读到角色名，跳过扣次数")
             return
+
         prefix = str(params.get("cache_prefix") or "").strip()
         path = box_cache.cache_path(prefix or None)
         cached = box_cache.load(path)
-        if not cached.set_cage(name, 0):
-            _log().warning("角色 %s 不在 box 缓存 %s 中，跳过扣次数", name, path.name)
+        changed = False
+
+        for name, count in observed.items():
+            if cached.set_cage(name, int(count)):
+                _log().info("角色 %s 次数读数为 %d，回写缓存（%s）", name, count, path.name)
+                changed = True
+
+        if not picked:
+            if changed:
+                box_cache.save(path, cached)
             return
-        box_cache.save(path, cached)
-        _log().info("角色 %s 囚笼次数已清零（%s）", name, path.name)
+        if cached.set_cage(picked, 0):
+            _log().info("角色 %s 囚笼次数已清零（%s）", picked, path.name)
+            changed = True
+        else:
+            _log().warning("角色 %s 不在 box 缓存 %s 中，跳过扣次数", picked, path.name)
+
+        if changed:
+            box_cache.save(path, cached)
