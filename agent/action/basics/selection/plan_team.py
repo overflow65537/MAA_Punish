@@ -25,12 +25,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from action.basics.selection.cache import BoxCache
-from action.basics.selection.types import Card, LevelCondition, TeamPlan
+from action.basics.selection.types import Card, LevelCondition, TeamPlan, base_name
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 
 logger = logging.getLogger(__name__)
@@ -103,6 +103,52 @@ def plan_team(
     else:
         logger.warning("PlanTeam: 没有可用的 R 位，计划无效")
     return plan
+
+
+def ranked_cards(
+    cache: BoxCache,
+    condition: LevelCondition,
+    role_info: Mapping[str, Mapping] | None = None,
+) -> list[_Candidate]:
+    """对外暴露的候选池（已过滤 / 排序 / 同角色去重）。
+
+    ``PlanTeam`` 和「耐力不足换人」（``NextCandidate``）共用同一套排序，避免两处
+    对"下一个该选谁"给出不同答案。
+    """
+    info = ROLE_ACTIONS if role_info is None else role_info
+    return _ranked_candidates(cache, condition, info)
+
+
+def next_for_slot(
+    cache: BoxCache,
+    condition: LevelCondition,
+    slot: str,
+    excluded: Iterable[str],
+    role_info: Mapping[str, Mapping] | None = None,
+) -> str:
+    """某色位的"下一个候选"（跳过 ``excluded`` 里的角色名）。
+
+    类型规则跟 ``plan_team`` 保持一致：R 先进攻、没有就装甲/辅助里最优；Y 只要装甲；
+    B 只要辅助。找不到返回空串。
+    """
+    ranked = ranked_cards(cache, condition, role_info)
+    excluded_bases = {base_name(name) for name in excluded if base_name(name)}
+    pool = [cand for cand in ranked if cand.card.base_name not in excluded_bases]
+
+    if slot == "R":
+        for cand in pool:
+            if cand.role_type == ATTACKER:
+                return cand.card.name
+        for cand in pool:
+            if cand.role_type in (TANK, SUPPORT):
+                return cand.card.name
+        return ""
+
+    wanted = TANK if slot == "Y" else SUPPORT
+    for cand in pool:
+        if cand.role_type == wanted:
+            return cand.card.name
+    return ""
 
 
 def _ranked_candidates(

@@ -188,6 +188,43 @@ class TestCageChannel:
         assert "need_element" not in attach
 
 
+class TestStaminaFallback:
+    """耐力不足不再整体失败，而是换下一个候选（上限 2 次）。"""
+
+    @pytest.mark.parametrize("slot", ["R", "Y", "B"])
+    def test_join_failure_first_tries_stamina_node(self, nodes, slot):
+        assert nodes[f"编入_{slot}"]["next"][0] == f"耐力不足_{slot}"
+
+    @pytest.mark.parametrize("slot", ["R", "Y", "B"])
+    def test_stamina_node_closes_popup_and_swaps(self, nodes, slot):
+        node = nodes[f"耐力不足_{slot}"]
+        swap = nodes[f"换人_{slot}"]
+
+        assert node["recognition"]["param"]["expected"] == "挑战角色耐力不足"
+        assert node["action"]["type"] == "Click"
+        assert node["next"] == [f"换人_{slot}"]
+        assert swap["action"]["param"]["custom_action"] == "NextCandidate"
+        assert swap["action"]["param"]["custom_action_param"]["slot"] == slot
+        assert swap["action"]["param"]["custom_action_param"]["source"] == f"选人_{slot}"
+        assert swap["action"]["param"]["custom_action_param"]["max_tries"] == 2
+
+    @pytest.mark.parametrize(("slot", "expected"), [("Y", "返回_为下一位"), ("B", "返回_收尾")])
+    def test_swap_exhausted_exits(self, nodes, slot, expected):
+        assert nodes[f"换人_{slot}"]["on_error"] == [expected]
+
+    def test_swap_returns_to_selection_page(self, nodes):
+        """弹窗关掉后可能停在编队页：先尝试重开列表，已经在选人页就直接重选。"""
+        assert nodes["换人_R"]["next"] == ["重开_R", "选人_R"]
+        assert nodes["重开_R"]["next"] == ["选人_R", "重开_R"]
+        assert nodes["换人_Y"]["next"] == ["打开黄位_选人", "选人_Y"]
+        assert nodes["换人_B"]["next"] == ["打开蓝位_选人", "选人_B"]
+
+    def test_next_candidate_is_registered(self):
+        source = (REPO_ROOT / "agent" / "agent_file.py").read_text(encoding="utf-8")
+
+        assert 'custom_action("NextCandidate")' in source
+
+
 class TestScanAndPlan:
 
     def test_scan_node_defaults(self, nodes):

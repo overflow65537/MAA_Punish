@@ -144,7 +144,7 @@
             "timeout": 2000
         },
         "next": [
-            "耐力不足_终止",
+            "耐力不足_R",
             "[JumpBack]关闭未拥有人物提示",
             "写色位_R"
         ]
@@ -272,7 +272,7 @@
             "timeout": 2000
         },
         "next": [
-            "耐力不足_终止",
+            "耐力不足_Y",
             "[JumpBack]关闭未拥有人物提示",
             "写色位_Y"
         ],
@@ -401,7 +401,7 @@
             "timeout": 2000
         },
         "next": [
-            "耐力不足_终止",
+            "耐力不足_B",
             "[JumpBack]关闭未拥有人物提示",
             "写色位_B"
         ],
@@ -480,7 +480,11 @@
             "作战开始"
         ]
     },
-    "耐力不足_终止": {
+    // ── 耐力不足：换下一个候选 ───────────────────────────────────
+    // 囚笼的「挑战角色耐力不足」= 这张卡本次已经用不了（游戏侧次数=0）。关掉弹窗后
+    // 让 NextCandidate 把候选池里的下一个写成 pick，回选人页重选；max_tries 兜底，
+    // 避免 #185 那种无界重选（默认 2 次 = 每位最多试 3 个角色）。
+    "耐力不足_R": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -502,8 +506,156 @@
                 ]
             }
         },
+        "post_delay": 1000,
         "next": [
-            "停止任务"
+            "换人_R"
+        ]
+    },
+    "换人_R": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "选人_R",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "重开_R",
+            "选人_R"
+        ]
+    },
+    // 弹窗关掉后可能回到编队页：点「首发」重新打开列表再选。已经在选人页时它不会命中，
+    // 直接走「选人_R」。
+    "重开_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    140,
+                    301,
+                    979,
+                    182
+                ],
+                "expected": "首发"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "选人_R",
+            "重开_R"
+        ]
+    },
+    "耐力不足_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "换人_Y"
+        ]
+    },
+    "换人_Y": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "Y",
+                    "source": "选人_Y",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "打开黄位_选人",
+            "选人_Y"
+        ],
+        "on_error": [
+            "返回_为下一位"
+        ]
+    },
+    "耐力不足_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "换人_B"
+        ]
+    },
+    "换人_B": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "B",
+                    "source": "选人_B",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "打开蓝位_选人",
+            "选人_B"
+        ],
+        "on_error": [
+            "返回_收尾"
         ]
     },
 
