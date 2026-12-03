@@ -1,10 +1,44 @@
 {
+    // PC 端「跳过」：点按钮 → G → 左 Ctrl，各释放一次。
+    // 依据：游戏内按钮上的键位提示是 G；旧版按 Ctrl 时该节点连续命中数万次、画面 5 小时无变化
+    //（2026-12-03 日志）。三种输入都放一次，覆盖不同演出/不同键位配置。
+    // 安卓走 base（resource/base/pipeline/Roguelike_4），那里只有 Click，不经过本文件。
     "跳过战斗对话": {
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 300,
+        "next": [
+            "跳过战斗对话_按键G"
+        ]
+    },
+    "跳过战斗对话_按键G": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 71
+            }
+        },
+        "pre_delay": 200,
+        "post_delay": 300,
+        "next": [
+            "跳过战斗对话_按键Ctrl"
+        ]
+    },
+    "跳过战斗对话_按键Ctrl": {
+        "recognition": {
+            "type": "DirectHit"
+        },
         "action": {
             "type": "ClickKey",
             "param": {
                 "key": 162
             }
-        }
+        },
+        "pre_delay": 200,
+        "post_delay": 300
     }
 }
