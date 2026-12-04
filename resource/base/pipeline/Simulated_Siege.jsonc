@@ -782,7 +782,29 @@
             "返回主菜单"
         ]
     },
-    "识别本周贡献3000": {
+    "本周贡献_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    649,
+                    421,
+                    71
+                ],
+                "method": 6,
+                "lower": [
+                    199
+                ],
+                "upper": [
+                    255
+                ],
+                "connected": false,
+                "count": 200
+            }
+        }
+    },
+    "识别本周贡献3000_文字": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -793,7 +815,19 @@
                     48
                 ],
                 "expected": "^(3(?!000$)\\d{3}|[4-9]\\d{3}|[1-9]\\d{4})$",
-                "only_rec": true
+                "only_rec": true,
+                "color_filter": "本周贡献_颜色"
+            }
+        }
+    },
+    "识别本周贡献3000": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "本周贡献_颜色",
+                    "识别本周贡献3000_文字"
+                ]
             }
         },
         "action": {
@@ -811,7 +845,7 @@
             "[JumpBack]关闭奖励"
         ]
     },
-    "识别本周贡献6000": {
+    "识别本周贡献6000_文字": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -822,7 +856,19 @@
                     48
                 ],
                 "expected": "^(6(?!000$)\\d{3}|[4-9]\\d{3}|[1-9]\\d{4})$",
-                "only_rec": true
+                "only_rec": true,
+                "color_filter": "本周贡献_颜色"
+            }
+        }
+    },
+    "识别本周贡献6000": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "本周贡献_颜色",
+                    "识别本周贡献6000_文字"
+                ]
             }
         },
         "action": {
@@ -840,7 +886,7 @@
             "[JumpBack]关闭奖励"
         ]
     },
-    "识别本周贡献9000": {
+    "识别本周贡献9000_文字": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -851,7 +897,19 @@
                     48
                 ],
                 "expected": "^(9(?!000$)\\d{3}|[4-9]\\d{3}|[1-9]\\d{4})$",
-                "only_rec": true
+                "only_rec": true,
+                "color_filter": "本周贡献_颜色"
+            }
+        }
+    },
+    "识别本周贡献9000": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "本周贡献_颜色",
+                    "识别本周贡献9000_文字"
+                ]
             }
         },
         "action": {
@@ -869,7 +927,7 @@
             "[JumpBack]关闭奖励"
         ]
     },
-    "识别本周贡献12000": {
+    "识别本周贡献12000_文字": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -880,7 +938,19 @@
                     48
                 ],
                 "expected": "^(12(?!000$)\\d{3}|[4-9]\\d{3}|[1-9]\\d{4})$",
-                "only_rec": true
+                "only_rec": true,
+                "color_filter": "本周贡献_颜色"
+            }
+        }
+    },
+    "识别本周贡献12000": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "本周贡献_颜色",
+                    "识别本周贡献12000_文字"
+                ]
             }
         },
         "action": {
@@ -898,7 +968,7 @@
             "[JumpBack]关闭奖励"
         ]
     },
-    "识别本周贡献15000": {
+    "识别本周贡献15000_文字": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -909,7 +979,19 @@
                     48
                 ],
                 "expected": "^(15(?!000$)\\d{3}|[4-9]\\d{3}|[1-9]\\d{4})$",
-                "only_rec": true
+                "only_rec": true,
+                "color_filter": "本周贡献_颜色"
+            }
+        }
+    },
+    "识别本周贡献15000": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "本周贡献_颜色",
+                    "识别本周贡献15000_文字"
+                ]
             }
         },
         "action": {
