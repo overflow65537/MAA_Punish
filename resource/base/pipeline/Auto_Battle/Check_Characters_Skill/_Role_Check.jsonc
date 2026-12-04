@@ -1,0 +1,470 @@
+// 每个「有专属战斗逻辑」的角色一个静态识别节点（检查角色_<Cls>）。
+// 战斗内识别按节点名直调、不带 pipeline_override —— 带 override 的 run_recognition
+// 每次都要重新解析节点（实测 ~28ms，而模板匹配本身只有 3~7ms）。
+//
+// 本文件手工维护。改了 agent/action/combat/config/LoadSetting.py 的 attack_template 后
+// 必须同步这里，否则 agent/tests/test_role_check_nodes_json.py 会失败
+// （失败信息里会直接给出应改成的 JSON 片段）。
+// 泛用角色（cls_name == GeneralFight）不参与战斗内扫描，所以不在这里建节点。
+{
+    "检查角色_Aegis": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/维罗妮卡/铮骨/铮骨.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Aeternion": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/神威/不落日/不落日.png",
+                    "自定义战斗/神威/不落日/不落日_释能.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Arete": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/罗塞塔/极锋/极锋.png",
+                    "自定义战斗/罗塞塔/极锋/极锋_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Crepuscule": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/比安卡/晖暮/晖暮.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_CrimsonWeave": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/露西亚/深红囚影/深红囚影.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Daemonissa": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/莉莉丝/谬影/谬影.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Dirge": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/涅缇娅/亡歌/亡歌.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Effulgence": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/卡列尼娜/烬航/烬航.png",
+                    "自定义战斗/卡列尼娜/烬航/烬航_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Geiravor": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/薇拉/灼惘/灼惘.png",
+                    "自定义战斗/薇拉/灼惘/灼惘_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Hyperreal": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/里/超刻/超刻.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_InverseCrown": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/露西亚/逆冕/逆冕_大太刀.png",
+                    "自定义战斗/露西亚/逆冕/逆冕_小太刀.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Lacrimosa": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/海伦汀/安魂/安魂.png",
+                    "自定义战斗/海伦汀/安魂/安魂_核心.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Limpidity": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/丽芙/霁梦/霁梦_普攻1.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_LostLullaby": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/拉弥亚/深谣/深谣_p1.png",
+                    "自定义战斗/拉弥亚/深谣/深谣_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Oblivion": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/露娜/终焉/终焉.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Parhelion": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/伊什梅尔/幻日/幻日.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Pianissimo": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/赛琳娜/希声/希声.png",
+                    "自定义战斗/赛琳娜/希声/希声_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Pyroath": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/露西亚/誓焰/誓焰.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Shukra": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/曲/启明/启明.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Spectre": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/布偶熊/骇影/骇影.png"
+                ],
+                "threshold": [
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Startrail": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/七实/芒星之迹/芒星之迹.png",
+                    "自定义战斗/七实/芒星之迹/芒星之迹_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    },
+    "检查角色_Stigmata": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1113,
+                    556,
+                    138,
+                    142
+                ],
+                "template": [
+                    "自定义战斗/比安卡/深痕/深痕.png",
+                    "自定义战斗/比安卡/深痕/深痕_p2.png"
+                ],
+                "threshold": [
+                    0.8,
+                    0.8
+                ],
+                "green_mask": true
+            }
+        }
+    }
+}

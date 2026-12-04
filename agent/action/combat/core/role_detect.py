@@ -26,12 +26,57 @@ MAA_Punish 战斗中识别当前角色（复用 Pipeline「检查角色」）
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from maa.context import Context
 
 from action.combat.config.LoadSetting import ROLE_ACTIONS
+
+logger = logging.getLogger(__name__)
+
+# 「检查角色」节点：TemplateMatch + 攻击键 ROI，定义在 Auto_Battle.jsonc。
+# 每个「有专属逻辑」的 cls 另有一个静态节点 ``检查角色_<Cls>``，手工维护在
+# resource/base/pipeline/Auto_Battle/Check_Characters_Skill/_Role_Check.jsonc
+# （agent/tests/test_role_check_nodes_json.py 校验它与 LoadSetting 一致）。
+# 走静态节点是为了绕开「每次 run_recognition 带 override 都要重解析节点」（实测 ~28ms，
+# 而模板匹配本身只有 3~7ms）。Maa 不接受用 override 动态新建节点，所以必须落成文件。
+ROLE_CHECK_NODE = "检查角色"
+_ROLE_CHECK_NODE_PREFIX = "检查角色_"
+_ROLE_CHECK_THRESHOLD = 0.8
+# 探测静态节点是否可用时随意取一个稳定存在的 cls
+_PROBE_CLS = "InverseCrown"
+
+_role_nodes_available: bool | None = None
+
+
+def role_check_node_name(cls_name: str) -> str:
+    return f"{_ROLE_CHECK_NODE_PREFIX}{cls_name}"
+
+
+def _probe_role_nodes(context: Context) -> bool:
+    """静态节点是否真的存在（每个进程只探一次，之后走缓存）。"""
+    global _role_nodes_available
+    if _role_nodes_available is not None:
+        return _role_nodes_available
+    node = context.get_node_data(role_check_node_name(_PROBE_CLS)) or {}
+    param = (
+        (node.get("recognition") or {}).get("param") if isinstance(node, dict) else None
+    )
+    _role_nodes_available = isinstance(param, dict) and bool(param.get("template"))
+    if not _role_nodes_available:
+        logger.warning(
+            "静态识别节点 %s 不存在，退回逐次 pipeline_override 路径（每条多 ~28ms）",
+            role_check_node_name(_PROBE_CLS),
+        )
+    return _role_nodes_available
+
+
+def reset_role_nodes_probe() -> None:
+    """测试用：清掉「静态节点可用性」缓存。"""
+    global _role_nodes_available
+    _role_nodes_available = None
 
 
 def _normalize_attack_templates(raw: Any) -> list[Any]:
@@ -54,20 +99,27 @@ def attack_templates_for_cls(cls_name: str) -> list[Any]:
 
 
 def match_attack_template(
-    context: Context, image: Any, templates: list[Any]
+    context: Context, image: Any, templates: list[Any], *, cls_name: str | None = None
 ) -> bool:
-    """用给定 attack_template 列表匹配当前画面。"""
+    """用给定 attack_template 列表匹配当前画面。
+
+    给了 ``cls_name`` 且静态节点可用时走 ``检查角色_<Cls>``（不带 override，快）；
+    否则退回逐次 ``pipeline_override``。
+    """
     if not templates:
         return False
+    if cls_name and _probe_role_nodes(context):
+        result = context.run_recognition(role_check_node_name(cls_name), image)
+        return bool(result and result.hit)
     result = context.run_recognition(
-        entry="检查角色",
+        entry=ROLE_CHECK_NODE,
         image=image,
         pipeline_override={
-            "检查角色": {
+            ROLE_CHECK_NODE: {
                 "recognition": {
                     "param": {
                         "template": templates,
-                        "threshold": [0.8] * len(templates),
+                        "threshold": [_ROLE_CHECK_THRESHOLD] * len(templates),
                     },
                 }
             },
@@ -78,7 +130,9 @@ def match_attack_template(
 
 def is_cls_on_field(context: Context, image: Any, cls_name: str) -> bool:
     """仅匹配指定 cls 的 attack_template，判断该角色是否在场。"""
-    return match_attack_template(context, image, attack_templates_for_cls(cls_name))
+    return match_attack_template(
+        context, image, attack_templates_for_cls(cls_name), cls_name=cls_name
+    )
 
 
 _DODGE_NODE = "检查闪避"
@@ -124,14 +178,17 @@ def ordered_role_entries(
     *,
     prefer_cls: Sequence[str] | None = None,
     skip_cls: Sequence[str] | None = None,
+    dedicated_only: bool = False,
 ) -> list[tuple[str, dict]]:
     """
     角色模板扫描顺序：prefer_cls 先于其余专属，再通用。
 
     skip_cls 整段跳过（例如本 tick 已对当前角色做过 is_cls_on_field）。
+    dedicated_only 只保留专属 cls（有独立战斗逻辑的角色）—— 泛用角色打法与通用作战
+    完全一致，扫它们只会让扫描条数翻倍，没有任何收益。
     """
     dedicated, generic = _partition_role_entries()
-    catalog = dedicated + generic
+    catalog = dedicated if dedicated_only else dedicated + generic
     skip = set(_unique_cls(skip_cls))
     prefer = [cls_name for cls_name in _unique_cls(prefer_cls) if cls_name not in skip]
 
@@ -167,25 +224,28 @@ def detect_current_role(
     on_tick: Callable[[], Any] | None = None,
     prefer_cls: Sequence[str] | None = None,
     skip_cls: Sequence[str] | None = None,
+    dedicated_only: bool = True,
 ) -> tuple[str, str]:
     """
     按 attack_template 模板匹配当前上场角色。
 
-    默认专属 cls 优先于 GeneralFight，避免通用占位误匹配谬影。
+    默认只扫专属 cls（有独立战斗逻辑的角色）：泛用角色打法与通用作战完全一样，扫它们
+    没有任何收益，只会让扫描条数从 22 条涨到 39 条、把每个 tick 拖长一倍。
     prefer_cls 会插到扫描队列最前（上次识别 / 队友），skip_cls 跳过已查过的 cls。
     on_tick 会在每次模板匹配前调用（如盲发普攻，避免识别空转）。
 
     :return: (展示名, cls_name)
     """
     for role_name, role_info in ordered_role_entries(
-        prefer_cls=prefer_cls, skip_cls=skip_cls
+        prefer_cls=prefer_cls, skip_cls=skip_cls, dedicated_only=dedicated_only
     ):
         if on_tick is not None:
             on_tick()
         templates = _normalize_attack_templates(role_info.get("attack_template"))
-        if match_attack_template(context, image, templates):
+        cls_name = str(role_info.get("cls_name", _GENERIC_CLS))
+        if match_attack_template(context, image, templates, cls_name=cls_name):
             display = str(role_info.get("name") or role_name)
-            return display, str(role_info.get("cls_name", _GENERIC_CLS))
+            return display, cls_name
     return "未知", _GENERIC_CLS
 
 

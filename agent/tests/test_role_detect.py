@@ -72,10 +72,19 @@ class TestDetectCurrentRole:
         assert display == "专属"
         assert cls_name == "Spectre"
 
-    def test_general_fight_when_only_generic_matches(self, monkeypatch):
+    def test_generic_entries_are_not_scanned(self, monkeypatch):
+        """泛用角色打法与通用作战相同，扫描它们没有收益 —— 默认只扫专属。"""
         monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
         context = FakeContext(check_role_results=[make_miss(), make_hit()])
         display, cls_name = detect_current_role(context, b"img")
+        assert display == "未知"
+        assert cls_name == "GeneralFight"
+        assert len(context.check_role_calls) == 1  # 只问了专属那条
+
+    def test_generic_entries_scanned_when_opted_in(self, monkeypatch):
+        monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
+        context = FakeContext(check_role_results=[make_miss(), make_hit()])
+        display, cls_name = detect_current_role(context, b"img", dedicated_only=False)
         assert display == "通用"
         assert cls_name == "GeneralFight"
 
@@ -92,21 +101,25 @@ class TestDetectCurrentRole:
         ticks: list[int] = []
 
         detect_current_role(context, b"img", on_tick=lambda: ticks.append(1))
-        assert len(ticks) == 2
+        assert len(ticks) == 1  # 只扫专属那条
 
     def test_prefer_cls_is_scanned_before_catalog(self, monkeypatch):
-        monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
+        two_dedicated = {
+            **MINI_ROLE_ACTIONS,
+            "专属·丁": {"name": "丁", "cls_name": "Oblivion", "attack_template": ["d.png"]},
+        }
+        monkeypatch.setattr(role_detect, "ROLE_ACTIONS", two_dedicated)
         context = FakeContext(check_role_results=[make_hit()])
         display, cls_name = detect_current_role(
-            context, b"img", prefer_cls=["GeneralFight"]
+            context, b"img", prefer_cls=["Oblivion"]
         )
-        assert display == "通用"
-        assert cls_name == "GeneralFight"
+        assert display == "丁"
+        assert cls_name == "Oblivion"
         assert len(context.check_role_calls) == 1
         templates = context.check_role_calls[0]["pipeline_override"]["检查角色"][
             "recognition"
         ]["param"]["template"]
-        assert templates == ["自定义战斗/通用.png"]
+        assert templates == ["d.png"]
 
     def test_skip_cls_omits_already_checked_role(self, monkeypatch):
         monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
@@ -114,9 +127,9 @@ class TestDetectCurrentRole:
         display, cls_name = detect_current_role(
             context, b"img", skip_cls=["Spectre"]
         )
-        assert display == "通用"
+        assert display == "未知"
         assert cls_name == "GeneralFight"
-        assert len(context.check_role_calls) == 1
+        assert context.check_role_calls == []  # 唯一那条专属被 skip 掉了
 
     def test_ordered_entries_prefer_then_rest(self, monkeypatch):
         monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
@@ -139,9 +152,7 @@ class TestIsSwitchArrived:
 
     def test_general_fight_arrives_when_dedicated_on_field(self, monkeypatch):
         monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
-        context = FakeContext(
-            check_role_results=[make_miss(), make_hit(), make_miss()]
-        )
+        context = FakeContext(check_role_results=[make_hit()])
         assert is_switch_arrived(context, b"img", "GeneralFight") is True
 
     def test_general_fight_not_arrived_when_unknown(self, monkeypatch):
