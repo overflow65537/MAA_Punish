@@ -68,8 +68,10 @@ class MainStoryLatestLevel(CustomRecognition):
             )
             return None
 
-        label_pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)$")
-        expected = rf"^{re.escape(prefix)}-\d+$"
+        # 关卡标签可能是「30-10破局」这种编号+标题的形式（30 章起），
+        # 因此只锚定编号前缀，用 (?!\d) 防止 30-1 误配 30-10 ~ 30-17。
+        label_pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)(?!\d)")
+        expected = rf"^{re.escape(prefix)}-\d+"
         ocr_node = "MainStoryLatestLevel_OCR"
         reco = context.run_recognition(
             ocr_node,
