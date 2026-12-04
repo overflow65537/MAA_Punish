@@ -115,6 +115,41 @@ class TestSelectChain:
 
         assert on_error == ([expected] if expected else None)
 
+    @pytest.mark.parametrize("slot", ["R", "Y", "B"])
+    def test_join_closes_both_popups(self, nodes, slot):
+        """编入会弹两个确认框（未拥有该成员 / 战斗力），都得能点掉再复核。
+
+        「未拥有」排在前面：它是带正文 OCR 的精确判断；「战斗力」只认左下角
+        的「取消」，属于兜底，放最后，避免抢在精确判断前面误点。
+        """
+        nexts = nodes[f"编入_{slot}"]["next"]
+
+        assert "[JumpBack]关闭未拥有人物提示" in nexts
+        assert "[JumpBack]关闭战斗力提示" in nexts
+        assert nexts.index("[JumpBack]关闭未拥有人物提示") < nexts.index(
+            "[JumpBack]关闭战斗力提示"
+        )
+
+    def test_roguelike_join_closes_popups(self, nodes):
+        """肉鸽 1/2/4 的编入以前只有「肉鸽_写色位」，弹窗一挡就只能超时（2026-12-04 真机）。"""
+        assert nodes["肉鸽_编入"]["next"] == [
+            "肉鸽_写色位",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+        ]
+
+    def test_matrix_join_closes_popups(self, nodes):
+        """矩阵循生两个编入节点同样会被「标记提示」挡住（它们只有自身重试，没别的出口）。
+
+        弹窗必须排在自身重试前面：蒙版挡着的时候，重试也只是对着白屏再点一次。
+        """
+        for name in ("矩阵_编入_事件", "编入_矩阵循生"):
+            nexts = nodes[name]["next"]
+
+            assert "[JumpBack]关闭未拥有人物提示" in nexts, name
+            assert "[JumpBack]关闭战斗力提示" in nexts, name
+            assert nexts.index("[JumpBack]关闭未拥有人物提示") < nexts.index(name), name
+
     def test_roguelike_write_slot_requires_battle_prep_page(self, nodes):
         node = nodes["肉鸽_写色位"]
 
