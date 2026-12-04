@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from action.combat.core.provider import BaseCombatCheck
@@ -143,7 +144,7 @@ class TestRefreshFieldRole:
         assert captured.get("skip_cls") == ("Geiravor",)
         on_tick = captured.get("on_tick")
         assert callable(on_tick)
-        assert on_tick.__func__ is CombatTask._blind_attack_tick
+        assert on_tick.__func__ is CombatTask._scan_action_tick
         assert on_tick.__self__ is combat
         assert combat._last_field_cls == "Aeternion"
 
@@ -201,3 +202,76 @@ class TestRefreshFieldRole:
         assert detect_calls["n"] == 0
         assert combat.team is not None
         assert combat.team.current == "R"
+
+
+class TestSwitchAfterFullScan:
+    """全表扫完未识别（泛用角色）→ 扫完一轮就换人。"""
+
+    def _patch_scan_unknown(self, monkeypatch):
+        monkeypatch.setattr(
+            "action.combat.core.session.is_cls_on_field",
+            lambda *_args, **_kwargs: False,
+        )
+        monkeypatch.setattr(
+            "action.combat.core.session.detect_current_role",
+            lambda *_args, **_kwargs: ("未知", "GeneralFight"),
+        )
+
+    def _record_switch(self, monkeypatch, combat):
+        switched: list[str] = []
+        monkeypatch.setattr(
+            combat,
+            "request_role_switch",
+            lambda role: switched.append(role.color) or True,
+        )
+        return switched
+
+    def test_generic_role_requests_switch_after_unknown_scan(self, monkeypatch):
+        combat = _combat_with_team(
+            TeamSnapshot(R="GeneralFight", B="Aeternion", Y="", current="R")
+        )
+        switched = self._record_switch(monkeypatch, combat)
+        self._patch_scan_unknown(monkeypatch)
+
+        assert combat.refresh_field_role(combat.roles["R"]) is True
+        assert switched == ["R"]
+
+    def test_dedicated_role_keeps_fighting_after_unknown_scan(self, monkeypatch):
+        combat = _combat_with_team(
+            TeamSnapshot(R="Geiravor", B="Aeternion", Y="", current="R")
+        )
+        switched = self._record_switch(monkeypatch, combat)
+        self._patch_scan_unknown(monkeypatch)
+
+        assert combat.refresh_field_role(combat.roles["R"]) is False
+        assert switched == []
+
+    def test_solo_team_never_switches(self, monkeypatch):
+        combat = _combat_with_team(TeamSnapshot.solo("GeneralFight"))
+        switched = self._record_switch(monkeypatch, combat)
+        self._patch_scan_unknown(monkeypatch)
+
+        assert combat.refresh_field_role(combat.roles["R"]) is False
+        assert switched == []
+
+    def test_switch_disabled_option_blocks_switch(self, monkeypatch):
+        combat = _combat_with_team(
+            TeamSnapshot(R="GeneralFight", B="Aeternion", Y="", current="R")
+        )
+        switched = self._record_switch(monkeypatch, combat)
+        self._patch_scan_unknown(monkeypatch)
+        monkeypatch.setattr(combat, "is_switch_disabled", lambda: True)
+
+        assert combat.refresh_field_role(combat.roles["R"]) is False
+        assert switched == []
+
+    def test_field_stay_cooldown_blocks_switch(self, monkeypatch):
+        combat = _combat_with_team(
+            TeamSnapshot(R="GeneralFight", B="Aeternion", Y="", current="R")
+        )
+        switched = self._record_switch(monkeypatch, combat)
+        self._patch_scan_unknown(monkeypatch)
+        combat.current_field_since = time.monotonic()
+
+        assert combat.refresh_field_role(combat.roles["R"]) is False
+        assert switched == []

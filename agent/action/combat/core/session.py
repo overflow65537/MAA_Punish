@@ -38,7 +38,12 @@ from action.combat.core.role_detect import (
     is_dodge_button_visible,
 )
 from action.combat.core.role_factory import ROLE_CLASS_MAP, create_role
-from action.combat.core.switch import attempt_switch_to_color, blind_attack_click, CHAR_CHECK_ATTACK_COUNT
+from action.combat.core.switch import (
+    CHAR_CHECK_ATTACK_COUNT,
+    attempt_switch_to_color,
+    blind_attack_click,
+    scan_action_tick,
+)
 from action.combat.core.team import GENERIC_CLS_NAME, TEAM_COLORS, TeamSnapshot
 from action.combat.timing import active_delay
 from action.combat.config.LoadSetting import ROLE_ACTIONS
@@ -264,6 +269,12 @@ class CombatTask:
             return
         blind_attack_click(self.context, attack_count=CHAR_CHECK_ATTACK_COUNT)
 
+    def _scan_action_tick(self) -> None:
+        """全表扫描里每条模板识别前的盲发：消球 + 普攻 + 大招（不再只点普攻）。"""
+        if self._should_stop():
+            return
+        scan_action_tick(self.context)
+
     def _correct_role_from_field(
         self, color: str, roster_cls: str, image: Any, *, solo: bool = False
     ) -> tuple[str, str]:
@@ -274,7 +285,7 @@ class CombatTask:
             self.context,
             image,
             prefer_cls=prefer,
-            on_tick=self._blind_attack_tick,
+            on_tick=self._scan_action_tick,
         )
         key = color.upper()
 
@@ -335,6 +346,24 @@ class CombatTask:
                     prefer.append(cls_name)
         return prefer
 
+    def _switch_after_full_scan(self, role: BaseRole) -> bool:
+        """
+        全表扫完 22 条仍未识别（泛用角色 / 预设编队占位）→ 扫完一轮就换人。
+
+        泛用角色没有专属战斗逻辑，留在场上只会每 tick 重扫一遍模板；换到有专属逻辑的
+        队友才可能跑出正常循环。单人队、换人开关关闭、站场 / 重试 CD 中都不切。
+        """
+        if attack_templates_for_cls(role.cls_name):
+            return False
+        if self.team is None or self.team.is_solo():
+            return False
+        if self.is_switch_disabled() or not self.can_switch():
+            return False
+        self.logger.debug(
+            "全表扫描未识别（cls=%s），扫完一轮请求换人", role.cls_name
+        )
+        return self.request_role_switch(role)
+
     def refresh_field_role(self, role: BaseRole) -> bool:
         """
         每 tick 校验当前角色 attack_template；失配则重识别并更新 team.current。
@@ -370,9 +399,14 @@ class CombatTask:
             image,
             prefer_cls=self._prefer_cls_for_field_refresh(role.cls_name),
             skip_cls=(role.cls_name,),
-            on_tick=self._blind_attack_tick,
+            on_tick=self._scan_action_tick,
         )
-        if detected_cls == role.cls_name or display_name == "未知":
+        if display_name == "未知":
+            # 全表扫完仍未识别：场上没有专属逻辑角色，扫完一轮就换人
+            if self._switch_after_full_scan(role):
+                return True
+            return False
+        if detected_cls == role.cls_name:
             return False
 
         self._last_field_cls = detected_cls
