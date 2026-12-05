@@ -246,10 +246,11 @@ class Pianissimo(BaseRole):
             return
 
         self._continuous_tap_attack()
-        target = self.action.Arrange_Signal_Balls()
+        plan = self.action.plan_signal_ball_elimination()
+        target = plan.target
         if target == -1:
             target = -2
-        self.action.ball_elimination_target(target)
+        self.action.ball_elimination_target(target, center=plan.center_for(target))
         self.action.logger.debug("希声1阶段消球 target=%s", target)
 
     def _phase_p1_core(self) -> None:
