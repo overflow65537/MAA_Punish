@@ -228,17 +228,6 @@ class CombatActions:
             )
         return self.context.run_action("长按攻击")
 
-    def long_press_xy(self, x: int, y: int, duration: int = 1000) -> None:
-        """在指定坐标长按（形态专属键位用，不走 pipeline 节点）。
-
-        角色形态切换后按键位置可能变化（如霁梦潜梦态的羽刃键），
-        此时用坐标长按而不是 pipeline 的「长按攻击」。
-        """
-        controller = self.context.tasker.controller
-        controller.post_touch_down(x, y, 0).wait()
-        time.sleep(max(0, duration) / 1000)
-        controller.post_touch_up(0).wait()
-
     def dodge(self):
         """
         闪避
@@ -378,22 +367,6 @@ class CombatActions:
         combat = self._combat_task()
         if combat is not None:
             combat.telemetry.ball_eliminations += count
-
-    def tap_xy(
-        self, x: int, y: int, *, times: int = 1, interval_ms: int = 250
-    ) -> None:
-        """裸点击屏幕坐标（不走 pipeline 节点）。
-
-        供无低代码节点的 UI 元素使用，如霁梦镜刃球（信号球栏最右侧、
-        槽 1 上方，真机标定 (1207, 451)）。需连段的元素调用方保证间隔。
-        """
-        controller = self.context.tasker.controller
-        for i in range(times):
-            controller.post_click(x, y).wait()
-            if i < times - 1 and interval_ms > 0:
-                time.sleep(interval_ms / 1000)
-        if times > 1:
-            self.logger.debug("tap_xy (%s, %s) x%d", x, y, times)
 
     def ball_elimination_target(
         self,
