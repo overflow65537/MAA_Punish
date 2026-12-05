@@ -58,19 +58,6 @@ from action.combat.core.role import BaseRole
 
 _CORE_BAR_NODE = "检查核心条_霁梦"
 
-# 镜刃球：球栏右缘圆盘（2026-12-05 自动标定命中：点击后白球 3→2）
-_MIRROR_XY = LIMPIDITY_KEYS["mirror"]
-# 备用坐标（同样标定命中）：白双飞刃键 (1170, 511)
-# 候选坐标表：UI 位置会随状态漂移，运行时按顺序试探，命中即缓存
-_MIRROR_CANDIDATES = [
-    LIMPIDITY_KEYS["mirror"],       # 球栏右缘圆盘 (1203, 449)
-    LIMPIDITY_KEYS["mirror_alt"],   # 白双飞刃键 (1170, 511)
-    (1207, 451),
-    (1190, 500),
-]
-# 网格扫描兜底范围（x0, x1, y0, y1, 步长）与上限
-_MIRROR_SCAN = (1000, 1283, 430, 560, 20)
-_MIRROR_SCAN_MAX = 24
 # 4 颗白球 = 流影值 100%（每颗 +25%）；长按普攻需满流影值才出两段
 _WHITE_FOR_FLOW = 4
 # 白球指示灯读数稳定时间（读数滞后一拍）
@@ -100,7 +87,6 @@ _FEATHER_MAX = 4
 _MIRROR_TAP_INTERVAL_MS = 350
 _MIRROR_TAP_COUNT = 8  # 连续快速点击次数（覆盖漏掉的最后一颗）
 # P2 潜梦态羽刃键（长按=晓梦寻光）
-_ATTACK_P2_XY = LIMPIDITY_KEYS["attack_p2"]
 # 长按普攻时长：需按住不放才能打出晓梦寻光两段
 _LONG_ATTACK_MS = 3000
 # P2 消 2 组蓝三消 = 4 颗白球（上限 4）
@@ -138,7 +124,6 @@ class Limpidity(BaseRole):
         self._mirror_taps = 0  # 镜刃球**有效段数**（每段 +25% 流影值）
         self._energy_est = 0  # 必杀能量累加估算（辅助；门槛以能量条读数为准）
         self._linglong = 0  # 玲珑心层数（满 12 = 二段大满威力）
-        self._mirror_xy: tuple[int, int] | None = None  # 运行时标定的镜刃球键位
         self._longatk_done = False  # 本轮是否已成功长按普攻（玲珑心已叠层）
         self._empty_ball_ticks = 0  # 连续无球可消的 tick 数
         self._p1_triples = 0  # P1 真三消次数（每次 +2 飞刃）
@@ -156,7 +141,6 @@ class Limpidity(BaseRole):
         self._probe_ticks = 0
         self._form = FORM_P1
         self._mirror_consumed = 0
-        self._mirror_xy = None
         self._longatk_done = False
         self._linglong = 0
         self._empty_ball_ticks = 0
@@ -361,60 +345,20 @@ class Limpidity(BaseRole):
                 interval=_CONTINUOUS_ATTACK_INTERVAL_MS,
             )
 
-    def _calibrate_mirror(self) -> tuple[int, int] | None:
-        """运行时标定镜刃球键位：点击候选直到白球减少，返回命中坐标。
-
-        UI 位置会漂移（球栏圆盘 / 键位双飞刃 / 备用点），不能只信硬编码坐标。
-        """
-        for xy in _MIRROR_CANDIDATES:
-            before = self._white_balls()
-            if before <= 0:
-                continue
-            self.action.tap_xy(*xy, times=1, interval_ms=_MIRROR_TAP_INTERVAL_MS)
-            time.sleep(_WHITE_SETTLE_SEC)
-            after = self._white_balls()
-            if after < before:
-                self.action.logger.info("霁梦: 镜刃球键位标定 %s", xy)
-                self._calibrate_count += 1
-                return xy
-        # 候选全不命中 → 网格扫描兜底
-        x0, x1, y0, y1, step = _MIRROR_SCAN
-        tried = 0
-        for y in range(y0, y1, step):
-            for x in range(x0, x1, step):
-                if tried >= _MIRROR_SCAN_MAX:
-                    return None
-                tried += 1
-                before = self._white_balls()
-                if before <= 0:
-                    return None
-                self.action.tap_xy(x, y, times=1, interval_ms=_MIRROR_TAP_INTERVAL_MS)
-                time.sleep(0.25)
-                after = self._white_balls()
-                if after < before:
-                    self.action.logger.info("霁梦: 镜刃球键位扫描命中 (%d,%d)", x, y)
-                    return (x, y)
-        return None
-
     def _phase_p2_mirror(self) -> None:
         """镜刃球连点：每段耗 1 白球（+25 流影值）。
 
         白球指示灯读数有滞后，故用**累计消耗计数**判定流影值是否满
         （滞后只会低估，不会误判为满）；每次点击后留一拍稳定时间。
         """
-        if self._mirror_xy is None:
-            self._mirror_xy = self._calibrate_mirror()
-            if self._mirror_xy is None:
-                self.action.logger.warning("霁梦: 未标定到镜刃球键位，回白球阶段")
-                self.phase = "p2_white"
-                return
-        # 连续快速多点几次（不留间隔）——用户反馈「最后一个有时点不到」，
-        # 且白球有时 5 个。多点的空击无害（没白球就不消耗），
-        # 但能保证每颗白球都被点到。流影值按「满 4 段」计（上限 100%）
-        self.action.tap_xy(
-            *self._mirror_xy, times=_MIRROR_TAP_COUNT, interval_ms=_MIRROR_TAP_INTERVAL_MS
+        # 镜刃球 = 球栏最右侧第一个球位 = pipeline「消球1」（键盘1）。
+        # 固定位置，无需运行时标定（实测圆心 (1222,498) 与节点 [1220,500] 一致）。
+        # 连续快速多点几次覆盖「最后一颗漏点」；多点空击无害（没白球就不消耗）。
+        # 流影值按「满 4 段」计（上限 100%）
+        self.action.ball_elimination_burst(
+            target=1, count=_MIRROR_TAP_COUNT, interval=_MIRROR_TAP_INTERVAL_MS
         )
-        self._mirror_taps = _WHITE_FOR_FLOW  # 连点覆盖后按满段计（流影值 100%）
+        self._mirror_taps = _WHITE_FOR_FLOW
         self._energy_est += _ENERGY_MIRROR_SEGMENT * _WHITE_FOR_FLOW
         self._linglong += _LINGLONG_FROM_WHITE  # 白球满 4 颗 → 玲珑心 +6
         self.action.logger.info(
@@ -433,7 +377,7 @@ class Limpidity(BaseRole):
         # 镜刃球点完 → 长按之间的结算等待：流影值/玲珑心需要时间结算，
         # 立即长按会打在「流影值未满」上，只出一段
         time.sleep(_WHITE_TO_LONGATK_SEC)
-        self.action.long_press_xy(*_ATTACK_P2_XY, duration=_LONG_ATTACK_MS)
+        self.action.long_press_attack(_LONG_ATTACK_MS)
         self._longatk_done = True
         if self._mirror_taps >= _WHITE_FOR_FLOW:
             self._linglong += _LINGLONG_FROM_LONGATK  # 满流影值长按 → 玲珑心 +6
