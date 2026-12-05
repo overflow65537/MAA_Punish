@@ -583,6 +583,7 @@
             "编入队伍",
             "[JumpBack]添加人物",
             "[JumpBack]选择其他人物",
+            "[JumpBack]拟真围剿_滑动选人",
             "[JumpBack]作战开始",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层"
@@ -632,24 +633,62 @@
     },
     "选择其他人物": {
         "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SiegePickRole"
+            }
+        },
+        "post_delay": 800
+    },
+    "拟真围剿_滑动选人": {
+        "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    209,
-                    64,
-                    57,
-                    576
+                    20,
+                    10,
+                    120,
+                    50
                 ],
-                "expected": "战斗参数",
-                "order_by": "Random"
+                "expected": "返回"
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    150,
+                    560
+                ],
+                "end": [
+                    150,
+                    180
+                ],
+                "duration": 500
+            }
         },
-        "post_delay": 1000,
-        "repeat": 3,
-        "repeat_delay": 25
+        "post_delay": 800,
+        "max_hit": 2
+    },
+    "拟真围剿_选人OCR": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    90,
+                    55,
+                    245,
+                    580
+                ],
+                "expected": [
+                    "战斗参数",
+                    "编队中"
+                ]
+            }
+        }
     },
     "开始作战_拟真围剿": {
         "recognition": {

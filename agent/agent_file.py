@@ -16,6 +16,7 @@ from action.basics.RedmeeCode import CheckRedeemCode
 from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
 from action.basics.ResetCount import ResetCount
 from action.basics.ClickAnchor import ClickAnchor
+from action.basics.SiegePickRole import SiegePickRole
 
 from action.combat.entry.runner import CombatRunner
 
@@ -71,6 +72,11 @@ class Agent_Notice(Notice):
 
 @AgentServer.custom_action("PostStop")
 class Agent_PostStop(PostStop):
+    pass
+
+
+@AgentServer.custom_action("SiegePickRole")
+class Agent_SiegePickRole(SiegePickRole):
     pass
 
 
