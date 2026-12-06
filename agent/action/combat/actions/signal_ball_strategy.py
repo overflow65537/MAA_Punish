@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal, Mapping
 
 BallColor = Literal["red", "blue", "yellow"] | None
@@ -11,19 +11,14 @@ BallColor = Literal["red", "blue", "yellow"] | None
 
 @dataclass(frozen=True)
 class EliminationPlan:
-    """一次消球决策的显式产物：目标槽 + 本帧可用圆心。
+    """一次消球决策的显式产物：目标槽。
 
     归一化 Step 1：识别结果不再靠 CombatActions 实例状态隐式传递。
     正数 target=直接三消，负数=凑连/移球，0=无效。
+    执行统一走 pipeline 固定槽位节点（消球N），MAA 自动缩放。
     """
 
     target: int
-    centers: dict[int, tuple[int, int]] = field(default_factory=dict)
-
-    def center_for(self, target: int | None = None) -> tuple[int, int] | None:
-        """取目标槽（1~8）对应的圆心；无识别结果时返回 None（回退固定槽位）。"""
-        slot = abs(self.target if target is None else target) - 1
-        return self.centers.get(slot)
 
 
 def resolve_ball_colors(
