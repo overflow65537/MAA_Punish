@@ -41,6 +41,38 @@ TEAM_COLORS = ("R", "B", "Y")
 TEAM_ROSTER_NODE = "战斗队伍色位"
 GENERIC_CLS_NAME = "GeneralFight"
 
+# attach 里除 R/B/Y 三个色位外的契约字段：
+#   names    —— 每个色位的角色全名（cls 不唯一时靠它认人/扣次数）
+#   source   —— 谁写的这份名单（select/read/preset/generic，排查用）
+#   consumed —— 本场战斗是否已经消费过；消费后没被重新写就视为「没读到」，
+#               防止上一场（甚至上一个模式）的名单被下一场当成本场数据
+ROSTER_NAMES_FIELD = "names"
+ROSTER_SOURCE_FIELD = "source"
+ROSTER_CONSUMED_FIELD = "consumed"
+
+# 节点缺省值：战前没有任何流程写名单时，只认 R 位是通用作战（其余空位）。
+DEFAULT_ROSTER: dict[str, str] = {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
+
+
+def empty_names() -> dict[str, str]:
+    """三色位空名字表；attach 是 dict merge，写 names 时要把三键写满。"""
+    return {color: "" for color in TEAM_COLORS}
+
+
+def is_placeholder_cls(cls_name: str | None) -> bool:
+    """空串或通用占位：都没有「专属战斗逻辑」，也都没有可识别的攻击模板。"""
+    return str(cls_name or "").strip() in ("", GENERIC_CLS_NAME)
+
+
+def default_team_snapshot() -> TeamSnapshot:
+    """节点没写名单时的缺省队伍：只有 R 位是通用作战，其余空位。"""
+    return TeamSnapshot(
+        R=DEFAULT_ROSTER["R"],
+        B=DEFAULT_ROSTER["B"],
+        Y=DEFAULT_ROSTER["Y"],
+        current="R",
+    )
+
 
 ENTRY_QTE_BENCH_COLORS = ("B", "Y")
 
@@ -120,11 +152,59 @@ def role_display_name_to_cls(role_name: str | None) -> str:
     return str(role_info.get("cls_name", "")).strip()
 
 
-def publish_team_roster(context: Context, roster: dict[str, str]) -> None:
-    """RoleSelection 完成后写入 Pipeline attach，供战斗内读取。"""
-    attach = {color: str(roster.get(color, "")).strip() for color in TEAM_COLORS}
+def load_team_attach(context: Context) -> dict[str, Any]:
+    """读 ``战斗队伍色位`` 节点的 attach；缺失/非 dict 返回空字典。"""
+    node = context.get_node_data(TEAM_ROSTER_NODE) or {}
+    attach = node.get("attach") if isinstance(node, dict) else None
+    return attach if isinstance(attach, dict) else {}
+
+
+def load_team_names_from_context(context: Context) -> dict[str, str]:
+    """读战前写入的角色全名（attach.names）；没写就返回三键空串。"""
+    attached = load_team_attach(context).get(ROSTER_NAMES_FIELD)
+    if not isinstance(attached, dict):
+        return empty_names()
+    return {color: str(attached.get(color, "")).strip() for color in TEAM_COLORS}
+
+
+def is_team_roster_consumed(context: Context) -> bool:
+    """本场是否已经消费过这份名单（消费后没重写 → 视为「没读到」）。"""
+    return bool(load_team_attach(context).get(ROSTER_CONSUMED_FIELD, False))
+
+
+def mark_team_roster_consumed(context: Context) -> None:
+    """战斗入口读走名单后置失效，下一位消费者必须重新写。"""
+    context.override_pipeline(
+        {TEAM_ROSTER_NODE: {"attach": {ROSTER_CONSUMED_FIELD: True}}}
+    )
+
+
+def publish_team_roster(
+    context: Context,
+    roster: dict[str, str],
+    *,
+    names: dict[str, str] | None = None,
+    source: str = "",
+    consumed: bool = False,
+) -> None:
+    """
+    战前写入 Pipeline attach，供战斗内读取（选人链 / 编队读取链的唯一写入口）。
+
+    - ``roster`` 只记 cls_name；``names`` 记角色全名（cls 不唯一时靠名字），给了就一起写；
+    - ``source`` 标记来源，排查「这场为什么是通用作战」时用；
+    - ``consumed`` 默认 False（刚写好、还没人读过）。
+    attach 是 dict merge，缺键会保留上一轮的旧值，所以 R/B/Y 三个键每次写满。
+    """
+    attach: dict[str, Any] = {
+        color: str(roster.get(color, "")).strip() for color in TEAM_COLORS
+    }
+    if names is not None:
+        attach[ROSTER_NAMES_FIELD] = {
+            color: str(names.get(color, "")).strip() for color in TEAM_COLORS
+        }
+    attach[ROSTER_SOURCE_FIELD] = str(source or "").strip()
+    attach[ROSTER_CONSUMED_FIELD] = bool(consumed)
     context.override_pipeline({TEAM_ROSTER_NODE: {"attach": attach}})
-    #logger.info("写入 %s: %s", TEAM_ROSTER_NODE, attach)
 
 
 def load_team_roster_from_context(context: Context) -> dict[str, str] | None:
@@ -132,11 +212,9 @@ def load_team_roster_from_context(context: Context) -> dict[str, str] | None:
     从 Pipeline 节点读取战前色位。
 
     attach 缺失或 R/B/Y 全空 → None（视为单人队、无轮切）。
+    是否已被消费过由 ``is_team_roster_consumed`` 判断，不在这里吞掉。
     """
-    node = context.get_node_data(TEAM_ROSTER_NODE) or {}
-    attach = node.get("attach")
-    if not isinstance(attach, dict):
-        return None
+    attach = load_team_attach(context)
 
     roster = {
         color: str(attach.get(color, "")).strip() for color in TEAM_COLORS

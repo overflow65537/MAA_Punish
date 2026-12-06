@@ -66,9 +66,15 @@ class FakeContext:
     recognition_map: dict[str, FakeRecognitionResult] = field(default_factory=dict)
     check_role_results: list[FakeRecognitionResult | None] = field(default_factory=list)
     check_role_calls: list[dict[str, Any]] = field(default_factory=list)
+    # 同一个节点接连被调多次时，用队列按次给结果（例如三张卡各读一次名字）
+    result_seq: dict[str, list[FakeRecognitionResult | None]] = field(
+        default_factory=dict
+    )
+    recognition_calls: list[dict[str, Any]] = field(default_factory=list)
     node_data: dict[str, dict[str, Any]] = field(default_factory=dict)
     pipeline_overrides: list[dict[str, Any]] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)
+    tasks: list[str] = field(default_factory=list)
     tasker: FakeTasker = field(default_factory=FakeTasker)
 
     def run_recognition(
@@ -77,6 +83,9 @@ class FakeContext:
         image: Any = None,
         pipeline_override: dict[str, Any] | None = None,
     ) -> FakeRecognitionResult | None:
+        self.recognition_calls.append(
+            {"entry": entry, "pipeline_override": pipeline_override}
+        )
         if entry == "检查角色":
             self.check_role_calls.append(
                 {
@@ -88,6 +97,10 @@ class FakeContext:
             if self.check_role_results:
                 return self.check_role_results.pop(0)
             return FakeRecognitionResult(hit=False)
+
+        queued = self.result_seq.get(entry)
+        if queued:
+            return queued.pop(0)
 
         if entry in self.recognition_map:
             return self.recognition_map[entry]
@@ -101,8 +114,19 @@ class FakeContext:
         self.pipeline_overrides.append(patch)
         for node_name, node_patch in patch.items():
             current = self.node_data.setdefault(node_name, {})
-            if isinstance(node_patch, dict):
-                current.update(node_patch)
+            if not isinstance(node_patch, dict):
+                continue
+            # 真框架对 attach 是「按 key merge」，缺键不会清空旧值（见
+            # action/basics/selection/roster.py 的说明）；这里要一模一样，
+            # 否则「只写 consumed 标记」的用例会被假象坑掉。
+            attach = node_patch.get("attach")
+            old_attach = current.get("attach")
+            if isinstance(attach, dict) and isinstance(old_attach, dict):
+                merged = dict(node_patch)
+                merged["attach"] = {**old_attach, **attach}
+                current.update(merged)
+                continue
+            current.update(node_patch)
 
     def run_action(
         self,
@@ -111,6 +135,13 @@ class FakeContext:
     ) -> bool:
         self.actions.append(entry)
         return True
+
+    def run_task(
+        self,
+        entry: str,
+        pipeline_override: dict[str, Any] | None = None,
+    ) -> None:
+        self.tasks.append(entry)
 
 
 def make_hit(box: tuple[int, int, int, int] = (100, 200, 40, 40)) -> FakeRecognitionResult:

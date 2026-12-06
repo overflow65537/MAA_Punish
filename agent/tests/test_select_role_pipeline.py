@@ -166,6 +166,8 @@ class TestSelectChain:
             "Y": "",
             "B": "",
             "names": {"R": "", "Y": "", "B": ""},
+            "source": "",
+            "consumed": True,
         }
         assert params["计划队伍"]["attach"] == {"planned": False}
         assert nodes["清除队伍"]["next"] == ["清零队伍色位"]

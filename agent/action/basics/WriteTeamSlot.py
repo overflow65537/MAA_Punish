@@ -30,7 +30,11 @@ from maa.custom_action import CustomAction
 
 from action.basics.selection.roster import merge_slot
 from action.basics.selection.types import TEAM_COLORS
-from action.combat.core.team import TEAM_ROSTER_NODE, role_display_name_to_cls
+from action.combat.core.team import (
+    TEAM_ROSTER_NODE,
+    publish_team_roster,
+    role_display_name_to_cls,
+)
 
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
@@ -143,9 +147,15 @@ class WriteTeamSlot(CustomAction):
         names = old_attach.get("names")
         names = dict(names) if isinstance(names, dict) else {}
         names[slot] = name
-        roster["names"] = {color: str(names.get(color) or "") for color in TEAM_COLORS}
+        merged_names = {
+            color: str(names.get(color) or "") for color in TEAM_COLORS
+        }
 
-        context.override_pipeline({TEAM_ROSTER_NODE: {"attach": roster}})
+        # 选人链是编队名单的第一来源：写进去的同时标 source=select、consumed=False，
+        # 战斗入口读到后才会置失效（防止跨场复用）。
+        publish_team_roster(
+            context, roster, names=merged_names, source="select", consumed=False
+        )
 
         _log().info("色位 %s 记为 %s（%s）", slot, cls_name, name)
         return CustomAction.RunResult(success=True)

@@ -6,10 +6,15 @@ from action.combat.core.team import (
     GENERIC_CLS_NAME,
     TEAM_ROSTER_NODE,
     TeamSnapshot,
+    default_team_snapshot,
     entry_qte_bench_colors,
     generic_team_roster,
     is_generic_team_roster,
+    is_placeholder_cls,
+    is_team_roster_consumed,
+    load_team_names_from_context,
     load_team_roster_from_context,
+    mark_team_roster_consumed,
     publish_team_roster,
     role_display_name_to_cls,
     roster_from_entry_qte,
@@ -162,10 +167,49 @@ class TestTeamRosterContext:
     def test_publish_and_load_roundtrip(self):
         context = FakeContext()
         roster = {"R": "InverseCrown", "B": "Spectre", "Y": "Aeternion"}
-        publish_team_roster(context, roster)
+        publish_team_roster(context, roster, source="select")
 
-        assert context.pipeline_overrides == [{TEAM_ROSTER_NODE: {"attach": roster}}]
+        attach = context.pipeline_overrides[-1][TEAM_ROSTER_NODE]["attach"]
+        assert {color: attach[color] for color in ("R", "B", "Y")} == roster
+        assert attach["source"] == "select"
+        assert attach["consumed"] is False
         assert load_team_roster_from_context(context) == roster
+
+    def test_publish_writes_names_when_given(self):
+        context = FakeContext()
+        publish_team_roster(
+            context,
+            {"R": "InverseCrown", "B": "", "Y": ""},
+            names={"R": "露西亚·逆冕", "B": "", "Y": ""},
+        )
+        attach = context.pipeline_overrides[-1][TEAM_ROSTER_NODE]["attach"]
+        assert attach["names"] == {"R": "露西亚·逆冕", "B": "", "Y": ""}
+        assert load_team_names_from_context(context) == {
+            "R": "露西亚·逆冕",
+            "B": "",
+            "Y": "",
+        }
+
+    def test_publish_without_names_keeps_names_out_of_patch(self):
+        context = FakeContext()
+        publish_team_roster(context, {"R": "InverseCrown", "B": "", "Y": ""})
+        attach = context.pipeline_overrides[-1][TEAM_ROSTER_NODE]["attach"]
+        assert "names" not in attach
+
+    def test_consumed_marker_roundtrip(self):
+        context = FakeContext()
+        publish_team_roster(context, {"R": "InverseCrown", "B": "", "Y": ""})
+        assert is_team_roster_consumed(context) is False
+
+        mark_team_roster_consumed(context)
+
+        assert is_team_roster_consumed(context) is True
+        # 只加标记，不动名单本身
+        assert load_team_roster_from_context(context) == {
+            "R": "InverseCrown",
+            "B": "",
+            "Y": "",
+        }
 
     def test_load_returns_none_when_attach_missing(self):
         context = FakeContext()
@@ -176,3 +220,26 @@ class TestTeamRosterContext:
             node_data={TEAM_ROSTER_NODE: {"attach": {"R": "", "B": "", "Y": ""}}}
         )
         assert load_team_roster_from_context(context) is None
+
+
+class TestRosterPlaceholderAndDefaults:
+    def test_placeholder_detection(self):
+        assert is_placeholder_cls("") is True
+        assert is_placeholder_cls(None) is True
+        assert is_placeholder_cls(GENERIC_CLS_NAME) is True
+        assert is_placeholder_cls("InverseCrown") is False
+
+    def test_default_snapshot_is_solo_generic(self):
+        snap = default_team_snapshot()
+        assert snap.R == GENERIC_CLS_NAME
+        assert snap.B == ""
+        assert snap.Y == ""
+        assert snap.current == "R"
+        assert snap.is_solo() is True
+
+    def test_load_names_default_empty(self):
+        assert load_team_names_from_context(FakeContext()) == {
+            "R": "",
+            "B": "",
+            "Y": "",
+        }

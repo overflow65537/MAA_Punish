@@ -132,6 +132,8 @@ class TestWriteTeamSlotLedger:
                     "Y": "",
                     "B": "",
                     "names": {"R": R_NAME, "Y": "", "B": ""},
+                    "source": "select",
+                    "consumed": False,
                 }
             }
         }

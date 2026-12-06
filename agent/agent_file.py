@@ -4,6 +4,7 @@ from action.basics.PPOverride import PPOverride
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
 from action.basics.SelectRole import SelectRole
 from action.basics.WriteTeamSlot import WriteTeamSlot
+from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.ScanRoles import ScanRoles
 from action.basics.PlanTeamAction import PlanTeam
 from action.basics.ClearBoxCache import ClearBoxCache
@@ -97,6 +98,11 @@ class Agent_SelectRole(SelectRole):
 
 @AgentServer.custom_action("WriteTeamSlot")
 class Agent_WriteTeamSlot(WriteTeamSlot):
+    pass
+
+
+@AgentServer.custom_action("ReadTeamRoster")
+class Agent_ReadTeamRoster(ReadTeamRoster):
     pass
 
 
