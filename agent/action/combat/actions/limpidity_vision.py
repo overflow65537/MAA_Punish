@@ -17,7 +17,6 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = [
-    "LIMPIDITY_KEYS",
     "LIMPIDITY_FORM_MAP",
     "FORM_P1",
     "FORM_P2",
@@ -38,18 +37,6 @@ LIMPIDITY_FORM_MAP: dict[str, str] = {
 }
 
 # 形态专属键位（管线坐标 1280×720）
-LIMPIDITY_KEYS: dict[str, tuple[int, int]] = {
-    # 白色羽刃键：P1 普攻 / 长按；P2 键位中心偏左约 50px，用 P1 坐标会落在键外
-    "attack_p1": (1200, 620),
-    "attack_p2": (1150, 618),
-    # 奔跑人形键：闪避（P1 天闪霆光 / P2 叠光）
-    "dodge": (1048, 620),
-    # 必杀键：P1 潜梦 / P2 镜映新生，同一位置（已实测）
-    "ult": (915, 690),
-    # 镜刃球：球栏右缘圆盘（标定命中：白球 3→2）/ 白双飞刃键（标定命中：2→1）
-    "mirror": (1203, 449),
-    "mirror_alt": (1170, 511),
-}
 
 # 白球指示灯 ROI：镜刃球上方一排白色四叶飞镖圆图标
 _WHITE_ROI_X0, _WHITE_ROI_X1 = 995, 1205

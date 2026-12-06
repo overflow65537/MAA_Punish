@@ -49,7 +49,6 @@ import time
 from action.combat.actions.limpidity_vision import (
     FORM_P1,
     FORM_P2,
-    LIMPIDITY_KEYS,
     detect_form,
     ult2_energy_ready,
     white_ball_count,
@@ -61,7 +60,6 @@ _CORE_BAR_NODE = "检查核心条_霁梦"
 # 4 颗白球 = 流影值 100%（每颗 +25%）；长按普攻需满流影值才出两段
 _WHITE_FOR_FLOW = 4
 # 白球指示灯读数稳定时间（读数滞后一拍）
-_WHITE_SETTLE_SEC = 0.9
 # 镜刃球点完 → 长按普攻之间的结算等待（流影值结算）
 _WHITE_TO_LONGATK_SEC = 0.2
 # 连续无球可消多少 tick 后告警（普攻未回球 / 敌人可能已清场）
@@ -120,7 +118,6 @@ class Limpidity(BaseRole):
         self._p2_triples = 0
         self._probe_ticks = 0
         self._form = FORM_P1
-        self._mirror_consumed = 0  # 本轮镜刃球累计消耗白球数（= 流影值/25）
         self._mirror_taps = 0  # 镜刃球**有效段数**（每段 +25% 流影值）
         self._energy_est = 0  # 必杀能量累加估算（辅助；门槛以能量条读数为准）
         self._linglong = 0  # 玲珑心层数（满 12 = 二段大满威力）
@@ -140,7 +137,6 @@ class Limpidity(BaseRole):
         self._p2_triples = 0
         self._probe_ticks = 0
         self._form = FORM_P1
-        self._mirror_consumed = 0
         self._longatk_done = False
         self._linglong = 0
         self._empty_ball_ticks = 0
@@ -301,7 +297,6 @@ class Limpidity(BaseRole):
         self._p1_dodge_count = 0  # 新一轮潜梦，长按计数重置
         self._ult2_done = False
         self._p2_triples = 0
-        self._mirror_consumed = 0
         self._longatk_done = False
         self._linglong = 0
         self.phase = "p2_white"
@@ -382,9 +377,7 @@ class Limpidity(BaseRole):
         if self._mirror_taps >= _WHITE_FOR_FLOW:
             self._linglong += _LINGLONG_FROM_LONGATK  # 满流影值长按 → 玲珑心 +6
         self._energy_est += _ENERGY_LONGATK  # 晓梦寻光两段 +48 必杀能量
-        self.action.logger.info(
-            "霁梦: 终于梦醒时分（流影值消耗白球 %d）", self._mirror_consumed
-        )
+        self.action.logger.info("霁梦: 终于梦醒时分（流影值已满，长按普攻）")
         self.phase = "p2_ult"
 
     def _cast_ult2(self, snapshot) -> None:
@@ -398,7 +391,6 @@ class Limpidity(BaseRole):
             self._calibrate_count,
         )
         self._p2_triples = 0
-        self._mirror_consumed = 0
         self._longatk_done = False
         self._mirror_taps = 0
         self._linglong = 0  # 二段大消耗所有玲珑心
@@ -491,7 +483,6 @@ class Limpidity(BaseRole):
         # 先取当前状态（下面会把 _longatk_done 清零，再判断就晚了）
         power_ready = self._linglong >= _LINGLONG_MAX and self._longatk_done
         self._p2_triples = 0
-        self._mirror_consumed = 0
         self._longatk_done = False
         self._mirror_taps = 0
         # 注意：**玲珑心不重置**——二段大才消耗它，攒能量回退不该丢已叠的层
