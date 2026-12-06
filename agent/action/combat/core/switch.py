@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING, Any
 
 from action.combat.core.role_detect import (
     attack_templates_for_cls,
-    is_cls_on_field,
     is_switch_arrived,
 )
 from action.combat.timing import active_delay
