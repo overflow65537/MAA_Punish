@@ -46,7 +46,7 @@ def roster_names(roster: dict[str, Any]) -> list[str]:
 
     **不能拿 cls_name 反查**：``GeneralFight`` 是 17 个泛用手法角色共用的 cls，
     反查会猜错人；而 ``cls`` 本身也只够决定战斗手法，不够记账。名字由
-    ``WriteTeamSlot`` 在编入确认时一并写入，预留编队路径不写这个字段 → 这里取到空，
+    ``ReadTeamRoster`` 在战前读取时一并写入，读不到就不扣 → 这里取到空，
     自然就不会去动缓存（那种情况我们确实不知道上场的是谁）。
     """
     names = roster.get("names")

@@ -100,13 +100,13 @@ class TestReferences:
 
 class TestSelectChain:
     @pytest.mark.parametrize("slot", ["R", "Y", "B"])
-    def test_write_slot_requires_battle_prep_page(self, nodes, slot):
-        """写色位要等"回到编队页"才执行：识别不到就不写账（R14）。"""
+    def test_write_slot_only_verifies_battle_prep_page(self, nodes, slot):
+        """写色位节点只做"回到编队页"的复核，不再往「战斗队伍色位」写账。"""
         node = nodes[f"写色位_{slot}"]
 
         assert node["recognition"]["type"] == "And"
         assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
-        assert node["action"]["param"]["custom_action"] == "WriteTeamSlot"
+        assert "action" not in node
 
     @pytest.mark.parametrize(("slot", "expected"), [("R", None), ("Y", "返回_为下一位"), ("B", "返回_收尾")])
     def test_confirm_failure_exits(self, nodes, slot, expected):
@@ -155,6 +155,7 @@ class TestSelectChain:
 
         assert node["recognition"]["type"] == "And"
         assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
+        assert "action" not in node
 
     def test_team_roster_is_cleared_before_slots(self, nodes):
         """账本在每轮选人开头清零，否则上一轮的 Y/B 会残留（R15 / N6）。"""

@@ -203,23 +203,14 @@
     },
     "写色位_R": {
         // 编入是否成功不靠"点了按钮"，靠"已经回到编队页"：选人页没有「作战开始」，
-        // 编队页才有。识别不到就说明还停在选人页 → 不写账（R14），R 位直接失败。
+        // 编队页才有。识别不到就说明还停在选人页 → R 位直接失败。
+        // 名单不在这里写：战前统一由「读取编队」写进「战斗队伍色位」。
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "R",
-                    "source": "选人_R"
-                }
             }
         },
         "next": [
@@ -342,16 +333,6 @@
                 ]
             }
         },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "Y",
-                    "source": "选人_Y"
-                }
-            }
-        },
         "next": [
             "打开蓝位_选人"
         ]
@@ -470,16 +451,6 @@
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "B",
-                    "source": "选人_B"
-                }
             }
         },
         "next": [
@@ -796,16 +767,6 @@
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "R",
-                    "source": "选择角色程序"
-                }
             }
         },
         "next": [
