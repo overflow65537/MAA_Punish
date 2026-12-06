@@ -123,5 +123,29 @@
                 ]
             }
         }
+    },
+
+    // ── 肉鸽3（矩阵循生）专用：队伍调整页三行头像位的模板匹配 ─────────
+    // 矩阵没有「更换」窗口，ReadTeamRoster 的 slots 模式会按角色逐个覆写
+    // roi / template / threshold，对整列头像位做一次模板匹配（命中框按 y 归行）。
+    // 节点本身只留通用参数：85% 阈值 + green_mask（模板卡面带绿底）。
+    "识别角色模板": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    205,
+                    217,
+                    82,
+                    341
+                ],
+                "template": [],
+                "threshold": [
+                    0.85
+                ],
+                "green_mask": true,
+                "order_by": "Score"
+            }
+        }
     }
 }

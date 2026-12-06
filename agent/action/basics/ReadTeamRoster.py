@@ -43,8 +43,9 @@
 
 from __future__ import annotations
 
+import json
 import time
-from typing import Any
+from typing import Any, Mapping
 
 from maa.context import Context
 from maa.custom_action import CustomAction
@@ -75,6 +76,21 @@ SWITCH_BUTTON_NODE = "读取编队"
 ROLE_NAME_NODE = "识别角色名"
 LEADER_FLAG_NODE = "识别队长位置"
 CLOSE_WINDOW_NODE = "关闭编队窗口"
+# 肉鸽3 队伍调整页：按角色头像模板匹配（节点只在 Team_Roster.jsonc 里定义一次）
+TEMPLATE_NODE = "识别角色模板"
+
+# slots 模式缺省值（1280x720 真机实测 2026-12 矩阵循生「队伍调整」页）：
+# 三个成员位竖直排列，头像框 82x88，行距 ~126；第一行会被流程强制改成红色位 → R。
+DEFAULT_SLOT_ROI: tuple[int, int, int, int] = (205, 217, 82, 341)
+DEFAULT_SLOT_ROWS: tuple[dict[str, Any], ...] = (
+    {"slot": "R", "y": 217},
+    {"slot": "B", "y": 343},
+    {"slot": "Y", "y": 470},
+)
+# 命中框圆心离行框圆心多少像素以内算同一行（行距 126，取一半偏保守）
+SLOT_ROW_TOLERANCE = 50
+# 头像模板匹配阈值（矩阵卡面带绿底，走 green_mask）
+SLOT_TEMPLATE_THRESHOLD = 0.85
 
 # 三张卡下角色名的 ROI（1280x720）。位置沿用旧 IdentifyRoles 的实测值
 # （pos1 209,303 / pos2 514,308 / pos3 821,302），纵向放宽到 288..330：
@@ -208,6 +224,60 @@ def merge_with_existing(
     return roster, names, kept
 
 
+# -- slots 模式（矩阵队伍调整页）参数与归类 ---------------------------
+
+
+def _matrix_templates(role_info: Any) -> list[str]:
+    """角色在肉鸽3 界面用的头像模板（``矩阵_`` 前缀那套）。"""
+    templates = role_info.get("template") if isinstance(role_info, Mapping) else None
+    if not isinstance(templates, (list, tuple)):
+        return []
+    return [item for item in templates if isinstance(item, str) and "矩阵_" in item]
+
+
+def _as_roi(raw: Any, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    if isinstance(raw, (list, tuple)) and len(raw) == 4:
+        try:
+            return tuple(int(value) for value in raw)  # type: ignore[return-value]
+        except (TypeError, ValueError):
+            pass
+    return default
+
+
+def _as_rows(raw: Any) -> tuple[dict[str, Any], ...]:
+    """``[{"slot": "R", "y": 217}, ...]``；非法项跳过，全空回缺省三行。"""
+    if not isinstance(raw, (list, tuple)):
+        return DEFAULT_SLOT_ROWS
+    rows: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        slot = str(item.get("slot", "")).upper()
+        if slot not in TEAM_COLORS:
+            continue
+        try:
+            y = int(item.get("y"))
+        except (TypeError, ValueError):
+            continue
+        rows.append({"slot": slot, "y": y})
+    return tuple(rows) or DEFAULT_SLOT_ROWS
+
+
+def _row_slot(rows: tuple[dict[str, Any], ...], box: Any) -> str | None:
+    """命中框按 y 归行；离所有行都太远返回 None。"""
+    if hasattr(box, "y"):
+        top = int(box.y)
+    else:
+        try:
+            top = int(tuple(box)[1])
+        except (TypeError, ValueError, IndexError):
+            return None
+    for row in rows:
+        if abs(top - int(row["y"])) <= SLOT_ROW_TOLERANCE:
+            return str(row["slot"])
+    return None
+
+
 # -- 框架交互小工具 ---------------------------------------------------
 
 
@@ -249,20 +319,40 @@ def _stopping(context: Context) -> bool:
     return bool(getattr(tasker, "stopping", False))
 
 
+def _parse_param(raw: Any) -> dict[str, Any]:
+    """解析 custom_action_param（框架给的是 JSON 字符串；单测里也可能直接给 dict）。"""
+    if not raw:
+        return {}
+    if isinstance(raw, dict):
+        return dict(raw)
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        _log().error("读取编队: custom_action_param 不是合法 JSON，按缺省参数处理: %r", raw)
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 class ReadTeamRoster(CustomAction):
-    """把左下切换窗口里的编队名字写进 ``战斗队伍色位``。"""
+    """编队名单读取：``window`` 模式读左下切换窗口，``slots`` 模式读矩阵队伍调整页。"""
 
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
         # 读不到编队是本流程的正常结局之一，不能把任务链打断。
         try:
-            return self._run(context)
+            params = _parse_param(getattr(argv, "custom_action_param", None))
+            mode = str(params.get("mode") or "window").strip().lower()
+            if mode == "slots":
+                return self._run_slots(context, params)
+            return self._run_window(context)
         except Exception:  # noqa: BLE001
             _log().exception("读取编队: 未捕获异常，按未读到处理（不改节点）")
             return CustomAction.RunResult(success=True)
 
-    def _run(self, context: Context) -> CustomAction.RunResult:
+    # ── window 模式：编队页左下「⇄ 更换」→ 队长技设置 → 逐卡 OCR ─────
+
+    def _run_window(self, context: Context) -> CustomAction.RunResult:
         image = _screencap(context)
         button_box = _box_of(context.run_recognition(SWITCH_BUTTON_NODE, image))
         if button_box is None:
@@ -306,6 +396,85 @@ class ReadTeamRoster(CustomAction):
             ", ".join(f"{color}={names[color] or '空'}" for color in TEAM_COLORS),
         )
         return CustomAction.RunResult(success=True)
+
+    # ── slots 模式：矩阵循生「队伍调整」页 → 三行头像位模板匹配 ──────
+
+    def _run_slots(
+        self, context: Context, params: dict[str, Any]
+    ) -> CustomAction.RunResult:
+        """
+        不点任何按钮，直接对队伍调整页的三行头像位做角色头像模板匹配。
+
+        Maa 的多模板匹配结果不带模板名，所以按角色逐个跑：一个角色一次识别，
+        模板限制在该角色自己的 ``矩阵_`` 头像上；命中框按 y 归到哪一行。
+        """
+        roi = _as_roi(params.get("roi"), DEFAULT_SLOT_ROI)
+        rows = _as_rows(params.get("rows"))
+        threshold = float(params.get("threshold", SLOT_TEMPLATE_THRESHOLD))
+        image = _screencap(context)
+
+        hits: list[tuple[str, float, int, str]] = []
+        for order, (role_key, role_info) in enumerate(ROLE_ACTIONS.items()):
+            templates = _matrix_templates(role_info)
+            if not templates:
+                continue
+            override = {
+                TEMPLATE_NODE: {
+                    "recognition": {
+                        "param": {
+                            "roi": list(roi),
+                            "template": templates,
+                            "threshold": [threshold] * len(templates),
+                            "green_mask": True,
+                        }
+                    }
+                }
+            }
+            reco = context.run_recognition(TEMPLATE_NODE, image, override)
+            box = _box_of(reco)
+            if box is None:
+                continue
+            slot = _row_slot(rows, box)
+            if slot is None:
+                continue
+            score = float(
+                getattr(getattr(reco, "best_result", None), "score", 0.0) or 0.0
+            )
+            hits.append((slot, score, order, role_key))
+
+        if not hits:
+            self._warn(
+                context,
+                "矩阵队伍识别失败：队伍调整页没匹配到任何角色，本场按通用作战",
+            )
+            return CustomAction.RunResult(success=True)
+
+        # 同一行可能被多个模板命中（皮肤/误配），取分数最高的那个
+        chosen: dict[str, str] = {}
+        for slot, _score, _order, role_key in sorted(
+            hits, key=lambda item: (-item[1], item[2])
+        ):
+            chosen.setdefault(slot, role_key)
+
+        roster, names, kept = merge_with_existing(context, chosen)
+        if kept:
+            _log().info(
+                "读取编队: 色位 %s 已是选人结果，保持不覆盖", ",".join(sorted(kept))
+            )
+        if not roster.get("R"):
+            roster["R"] = GENERIC_CLS_NAME
+            self._warn(
+                context,
+                f"矩阵红位（首发）没认出，按通用作战起手；已认出位置 {sorted(chosen)}",
+            )
+        publish_team_roster(context, roster, names=names, source="read", consumed=False)
+        _log().info(
+            "矩阵队伍读取完成: %s",
+            ", ".join(f"{slot}={name}" for slot, name in sorted(chosen.items())),
+        )
+        return CustomAction.RunResult(success=True)
+
+    # ── 公共小工具 ──────────────────────────────────────────────
 
     def _warn(self, context: Context, message: str) -> None:
         notify(context, message)

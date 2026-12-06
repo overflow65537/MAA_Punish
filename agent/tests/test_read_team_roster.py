@@ -20,6 +20,7 @@ import pytest
 from action.basics.ReadTeamRoster import (
     POS_TO_COLOR,
     SLOT_NAME_ROIS,
+    TEMPLATE_NODE,
     ReadTeamRoster,
     match_role_name,
     merge_with_existing,
@@ -348,6 +349,7 @@ class TestRunNeverRaises:
             module.ROLE_NAME_NODE,
             module.LEADER_FLAG_NODE,
             module.CLOSE_WINDOW_NODE,
+            module.TEMPLATE_NODE,
         ):
             assert constant in nodes, f"Team_Roster.jsonc 里没有节点 {constant}"
 
@@ -416,3 +418,137 @@ class TestMergeWithExisting:
         )
         assert roster == {"R": R_CLS, "B": "", "Y": ""}
         assert names == {"R": R_NAME, "B": "", "Y": ""}
+
+# -- slots 模式（矩阵队伍调整页） --------------------------------------
+
+MINI_MATRIX_ROLES = {
+    "露西亚·誓焰": {
+        "name": "誓焰",
+        "cls_name": "Pyroath",
+        "template": ["人物索引/露西亚/誓焰/矩阵_誓焰.png"],
+    },
+    "布偶熊·骇影": {
+        "name": "骇影",
+        "cls_name": "Spectre",
+        "template": ["人物索引/布偶熊/骇影/矩阵_骇影.png"],
+    },
+    "没有矩阵图的角色": {
+        "name": "无图",
+        "cls_name": "Aeternion",
+        "template": ["人物索引/无图/普通.png"],
+    },
+}
+
+
+def _slot_argv(params: dict | None = None):
+    """slots 模式的 custom_action_param；默认带 mode=slots。"""
+    from types import SimpleNamespace
+
+    payload = {"mode": "slots"}
+    payload.update(params or {})
+    return SimpleNamespace(custom_action_param=json.dumps(payload, ensure_ascii=False))
+
+
+def _slot_context(results) -> FakeContext:
+    return FakeContext(result_seq={TEMPLATE_NODE: list(results)})
+
+
+def _run_slots(monkeypatch, context: FakeContext, params: dict | None = None):
+    monkeypatch.setattr(
+        "action.basics.ReadTeamRoster.ROLE_ACTIONS", MINI_MATRIX_ROLES
+    )
+    return ReadTeamRoster().run(context, _slot_argv(params))
+
+
+class TestSlotsMode:
+    def test_reads_first_row_as_red(self, monkeypatch):
+        context = _slot_context(
+            [make_hit((207, 217, 82, 82)), make_miss()]  # 只有第一行有人
+        )
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert _slots(context) == {"R": "Pyroath", "B": "", "Y": ""}
+        assert _attach(context)["names"]["R"] == "露西亚·誓焰"
+        assert _attach(context)["source"] == "read"
+
+    def test_only_roles_with_matrix_templates_are_scanned(self, monkeypatch):
+        context = _slot_context([make_miss(), make_miss()])
+
+        _run_slots(monkeypatch, context)
+
+        # 三个 mini 角色里只有前两个带 矩阵_ 模板
+        calls = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE]
+        assert len(calls) == 2
+        rois = [
+            tuple(c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["roi"])
+            for c in calls
+        ]
+        assert rois == [(205, 217, 82, 341), (205, 217, 82, 341)]
+        templates = [
+            c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["template"]
+            for c in calls
+        ]
+        assert templates[0] == ["人物索引/露西亚/誓焰/矩阵_誓焰.png"]
+        assert templates[1] == ["人物索引/布偶熊/骇影/矩阵_骇影.png"]
+
+    def test_second_row_maps_to_blue(self, monkeypatch):
+        context = _slot_context(
+            [make_miss(), make_hit((207, 343, 82, 82))]
+        )
+
+        _run_slots(monkeypatch, context)
+
+        # 第二行命中骇影 → B 位；R 位没人 → 占位通用 + 播报
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "Spectre", "Y": ""}
+        assert context.tasks, "红位没认出来要播报"
+
+    def test_hit_outside_any_row_is_ignored(self, monkeypatch):
+        context = _slot_context(
+            [make_hit((207, 900, 82, 82)), make_miss()]
+        )
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "一个都没认出来要播报"
+
+    def test_existing_selection_result_is_kept(self, monkeypatch):
+        context = _slot_context([make_miss(), make_miss()])
+        context.node_data[TEAM_ROSTER_NODE] = {
+            "attach": {
+                "R": "InverseCrown",
+                "B": "",
+                "Y": "",
+                "names": {"R": "露西亚·逆冕", "B": "", "Y": ""},
+            }
+        }
+        # 让第一行命中 誓焰，但 R 位已经有选人结果 → 不覆盖
+        context.result_seq[TEMPLATE_NODE] = [
+            make_hit((207, 217, 82, 82)),
+            make_miss(),
+        ]
+
+        _run_slots(monkeypatch, context)
+
+        assert _slots(context)["R"] == "InverseCrown"
+        assert _attach(context)["names"]["R"] == "露西亚·逆冕"
+
+    def test_custom_rows_and_roi_are_passed_through(self, monkeypatch):
+        context = _slot_context([make_miss(), make_miss()])
+        params = {
+            "mode": "slots",
+            "roi": [10, 20, 30, 40],
+            "rows": [{"slot": "R", "y": 25}],
+            "threshold": 0.9,
+        }
+
+        _run_slots(monkeypatch, context, params)
+
+        call = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE][0]
+        param = call["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]
+        assert param["roi"] == [10, 20, 30, 40]
+        assert param["threshold"] == [0.9]
+        assert param["green_mask"] is True

@@ -1873,6 +1873,143 @@
                 "expected": "队伍调整"
             }
         },
+        // 矩阵没有作战开始前的编队窗口，进战前在前一个「编队」页把实编队伍读出来：
+        // 队伍调整 → 第一位改红 → 三行头像模板匹配 → 保存 → 确定 开战。
+        "next": [
+            "[JumpBack]矩阵_刷新队伍名单",
+            "开始演算",
+            "转场_矩阵循生"
+        ]
+    },
+    // ── 肉鸽3 实编队伍读取（点击走低代码，认人交给 ReadTeamRoster slots 模式） ──
+    "矩阵_刷新队伍名单": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    699,
+                    568,
+                    253,
+                    148
+                ],
+                "expected": [
+                    "队伍调整",
+                    "隊伍調整"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "矩阵_首位改红"
+        ]
+    },
+    // 把第一行（首发位）调成红色 = 框架认的 R 位
+    "矩阵_首位改红": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    500,
+                    230,
+                    180,
+                    70
+                ],
+                "expected": [
+                    "红色",
+                    "紅色"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "矩阵_读取队伍名单"
+        ]
+    },
+    "矩阵_读取队伍名单": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ReadTeamRoster",
+                "custom_action_param": {
+                    "mode": "slots",
+                    "roi": [
+                        205,
+                        217,
+                        82,
+                        341
+                    ],
+                    "rows": [
+                        {
+                            "slot": "R",
+                            "y": 217
+                        },
+                        {
+                            "slot": "B",
+                            "y": 343
+                        },
+                        {
+                            "slot": "Y",
+                            "y": 470
+                        }
+                    ]
+                }
+            }
+        },
+        "next": [
+            "矩阵_保存队伍调整"
+        ]
+    },
+    "矩阵_保存队伍调整": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    850,
+                    590,
+                    240,
+                    100
+                ],
+                "expected": [
+                    "保存",
+                    "儲存"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "矩阵_确认编队"
+        ]
+    },
+    // 回到「编队」页（就是开战前的那个页面），点确定开战
+    "矩阵_确认编队": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    940,
+                    600,
+                    260,
+                    90
+                ],
+                "expected": [
+                    "确定",
+                    "確認"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1500,
         "next": [
             "开始演算",
             "转场_矩阵循生"
