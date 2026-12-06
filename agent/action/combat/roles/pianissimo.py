@@ -246,7 +246,7 @@ class Pianissimo(BaseRole):
             return
 
         self._continuous_tap_attack()
-        target = self.action.plan_signal_ball_elimination().target
+        target = self.action.Arrange_Signal_Balls()
         if target == -1:
             target = -2
         self.action.ball_elimination_target(target)

@@ -32,7 +32,6 @@ from typing import TYPE_CHECKING
 
 from action.combat.actions.CombatActions import CombatActions
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-from action.combat.config.role_profile import RoleProfile, profile_for
 
 if TYPE_CHECKING:
     from action.combat.core.session import CombatTask
@@ -83,7 +82,6 @@ class BaseRole:
         self.color = color.upper()
         self.cls_name = cls_name
         self.phase = "idle"
-        self.profile = profile_for(cls_name)  # 策略配置（Step 3；GeneralFight 覆写）
         self.action = CombatActions(
             combat.context,
             role_name=resolve_role_name(cls_name),

@@ -161,8 +161,8 @@ class Hyperreal(BaseRole):
             return
 
         self.action.continuous_attack(_FARM_ATTACK_BURST, _FARM_ATTACK_INTERVAL_MS)
-        plan = self.action.plan_signal_ball_elimination("any")
-        if self.action.count_signal_balls() >= _FARM_BALL_MIN or plan.target > 0:
-            self.action.ball_elimination_target(plan)
+        target = self.action.Arrange_Signal_Balls("any")
+        if self.action.count_signal_balls() >= _FARM_BALL_MIN or target > 0:
+            self.action.ball_elimination_target(target)
         self.action.attack()
         self.phase = "idle"

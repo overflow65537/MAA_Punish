@@ -68,12 +68,6 @@ ROLE_ACTIONS = {
             "blue": {"识别信号球": {"template": ["信号球/超刻_蓝.png"]}},
             "yellow": {"识别信号球": {"template": ["信号球/超刻_黄.png"]}},
         },
-        # 策略配置（归一化 Step 3 首个数据落地）：核心被动=任意三消后消红球触发，
-        # 优先为红球凑三消、跳过移球凑无关三连
-        "profile": {
-            "ball_target": "red",
-            "ball_strategy": "target_first",
-        },
     },
     "露娜·终焉": {
         "name": "终焉",
