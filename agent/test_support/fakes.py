@@ -10,6 +10,7 @@ from typing import Any
 class FakeBestResult:
     box: tuple[int, int, int, int]
     text: str = ""
+    score: float = 0.0
 
 
 @dataclass
@@ -144,8 +145,12 @@ class FakeContext:
         self.tasks.append(entry)
 
 
-def make_hit(box: tuple[int, int, int, int] = (100, 200, 40, 40)) -> FakeRecognitionResult:
-    best = FakeBestResult(box=box)
+def make_hit(
+    box: tuple[int, int, int, int] = (100, 200, 40, 40),
+    *,
+    score: float = 0.9,
+) -> FakeRecognitionResult:
+    best = FakeBestResult(box=box, score=score)
     return FakeRecognitionResult(hit=True, best_result=best, filtered_results=[best])
 
 

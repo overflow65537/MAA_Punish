@@ -536,6 +536,44 @@ class TestSlotsMode:
         assert _slots(context)["R"] == "InverseCrown"
         assert _attach(context)["names"]["R"] == "露西亚·逆冕"
 
+    def test_score_below_threshold_is_rejected(self, monkeypatch):
+        context = _slot_context(
+            [make_hit((207, 217, 82, 82), score=0.31), make_miss()]
+        )
+
+        result = _run_slots(monkeypatch, context, {"threshold": 0.5})
+
+        assert result.success is True
+        assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "分数不够要播报"
+
+    def test_close_scores_are_rejected(self, monkeypatch):
+        context = _slot_context(
+            [
+                make_hit((207, 217, 82, 82), score=0.62),
+                make_hit((207, 343, 82, 82), score=0.61),
+            ]
+        )
+
+        result = _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
+
+        assert result.success is True
+        assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "最高分和次优太接近要播报"
+
+    def test_score_picked_by_margin(self, monkeypatch):
+        context = _slot_context(
+            [
+                make_hit((207, 217, 82, 82), score=0.62),
+                make_miss(),
+            ]
+        )
+
+        _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
+
+        # 只有一个人命中，次优为 0 → 正常写入
+        assert _slots(context)["R"] == "Pyroath"
+
     def test_custom_rows_and_roi_are_passed_through(self, monkeypatch):
         context = _slot_context([make_miss(), make_miss()])
         params = {

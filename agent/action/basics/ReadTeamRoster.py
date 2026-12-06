@@ -89,8 +89,13 @@ DEFAULT_SLOT_ROWS: tuple[dict[str, Any], ...] = (
 )
 # 命中框圆心离行框圆心多少像素以内算同一行（行距 126，取一半偏保守）
 SLOT_ROW_TOLERANCE = 50
-# 头像模板匹配阈值（矩阵卡面带绿底，走 green_mask）
-SLOT_TEMPLATE_THRESHOLD = 0.85
+# 头像模板匹配阈值（矩阵卡面带绿底，走 green_mask）。
+# 实测：队伍调整页头像和「矩阵_」模板同位置同尺寸，但模板抠图构图略有差异，
+# 正确答案只有 0.56 左右、次优 0.44；所以阈值不能按常规 0.85 卡，改成
+# 「过阈值 + 最高分明显高于次高分」双条件（见 SLOT_SCORE_MARGIN）。
+SLOT_TEMPLATE_THRESHOLD = 0.5
+# 最高分要比次高分高这么多才算认出来，避免两张相似头像五五开时猜错
+SLOT_SCORE_MARGIN = 0.03
 
 # 三张卡下角色名的 ROI（1280x720）。位置沿用旧 IdentifyRoles 的实测值
 # （pos1 209,303 / pos2 514,308 / pos3 821,302），纵向放宽到 288..330：
@@ -411,6 +416,7 @@ class ReadTeamRoster(CustomAction):
         roi = _as_roi(params.get("roi"), DEFAULT_SLOT_ROI)
         rows = _as_rows(params.get("rows"))
         threshold = float(params.get("threshold", SLOT_TEMPLATE_THRESHOLD))
+        margin = float(params.get("margin", SLOT_SCORE_MARGIN))
         image = _screencap(context)
 
         hits: list[tuple[str, float, int, str]] = []
@@ -442,6 +448,12 @@ class ReadTeamRoster(CustomAction):
             )
             hits.append((slot, score, order, role_key))
 
+        hits.sort(key=lambda item: (-item[1], item[2]))
+        _log().info(
+            "矩阵头像匹配分数: %s",
+            ", ".join(f"{role}={score:.3f}" for _slot, score, _order, role in hits),
+        )
+
         if not hits:
             self._warn(
                 context,
@@ -449,11 +461,28 @@ class ReadTeamRoster(CustomAction):
             )
             return CustomAction.RunResult(success=True)
 
+        best_slot, best_score, _order, best_role = hits[0]
+        second_score = hits[1][1] if len(hits) > 1 else 0.0
+        if best_score < threshold:
+            self._warn(
+                context,
+                f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）低于阈值 {threshold:.2f}，本场按通用作战",
+            )
+            return CustomAction.RunResult(success=True)
+        if best_score - second_score < margin:
+            self._warn(
+                context,
+                f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）与次优 {second_score:.2f} 太接近，本场按通用作战",
+            )
+            return CustomAction.RunResult(success=True)
+
         # 同一行可能被多个模板命中（皮肤/误配），取分数最高的那个
         chosen: dict[str, str] = {}
-        for slot, _score, _order, role_key in sorted(
-            hits, key=lambda item: (-item[1], item[2])
-        ):
+        for slot, score, _order, role_key in hits:
+            if score < threshold:
+                continue
+            if slot == best_slot and role_key != best_role:
+                continue
             chosen.setdefault(slot, role_key)
 
         roster, names, kept = merge_with_existing(context, chosen)
