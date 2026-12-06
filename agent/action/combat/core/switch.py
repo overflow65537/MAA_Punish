@@ -76,11 +76,11 @@ _CLICK_QTE_MAX_LOOPS = 100
 _DEFAULT_VERIFY_TIMEOUT = 12.0
 _DEFAULT_VERIFY_POLL = 0.05
 _QTE_CLICK_BURST = 3
-CHAR_CHECK_ATTACK_COUNT = 2
-# 全表扫描里每条模板识别前的盲发顺序：消球 → 普攻 → 大招。
-# 只用于扫描路径；专属角色每 tick 的预检仍走 blind_attack_click，
-# 免得盲消球打乱它们 Arrange_Signal_Balls 的三消。
-SCAN_BALL_SLOT = 2
+# 角色搜索的盲发节奏：搜一条模板点两次攻击。
+# 不加消球、不加大招——搜索发生在「意外切人（角色死亡）」之后，场上是谁还不知道，
+# 乱消球和抢大招只会打乱接下来真正该跑的手法轴，收益远小于风险。
+SEARCH_ATTACK_COUNT = 2
+CHAR_CHECK_ATTACK_COUNT = SEARCH_ATTACK_COUNT
 # 泛用目标（没有 attack_template 可比）的到位判定：等目标色 QTE 消失，
 # 超时按已到位兜底——旧逻辑对泛用目标必然跑满 12s 并记失败。
 _GENERIC_VERIFY_TIMEOUT = 1.5
@@ -88,35 +88,20 @@ _GENERIC_RECLICK_INTERVAL = 0.5
 _GENERIC_MAX_CLICKS = 8
 
 
-def blind_attack_click(context: Context, *, attack_count: int = 1) -> None:
-    """识别等待期间盲发普攻/闪避，走 Pipeline 节点（Win32 为 ClickKey）。"""
+def search_action_tick(
+    context: Context, *, attack_count: int = SEARCH_ATTACK_COUNT
+) -> None:
+    """
+    角色搜索期间每认一条模板前的盲发：自动闪避判定 + 普攻。
+
+    走 Pipeline 节点（Win32 为 ClickKey），只做闪避与普攻两件事。
+    """
     image = context.tasker.controller.post_screencap().wait().get()
     need_dodge = context.run_recognition("自动闪避", image)
     if need_dodge and need_dodge.hit:
         context.run_action("闪避")
     for _ in range(max(1, attack_count)):
         context.run_action("攻击")
-
-
-def _ball_slot(ball_slot: int) -> int:
-    """消球位收敛到 1~8；非法值退回 SCAN_BALL_SLOT。"""
-    slot = abs(int(ball_slot))
-    return slot if 1 <= slot <= 8 else SCAN_BALL_SLOT
-
-
-def scan_action_tick(context: Context, *, ball_slot: int = SCAN_BALL_SLOT) -> None:
-    """扫描等待期间的一轮盲发：消一次球 + 点一次普攻 + 按一次大招。
-
-    全表扫描（``detect_current_role``）每条模板识别前调用一次。扫描期间场上多半是
-    泛用角色，这样扫完一遍的几秒里也在持续消球/普攻/放技能，而不是只点普攻。
-    """
-    image = context.tasker.controller.post_screencap().wait().get()
-    need_dodge = context.run_recognition("自动闪避", image)
-    if need_dodge and need_dodge.hit:
-        context.run_action("闪避")
-    context.run_action(f"消球{_ball_slot(ball_slot)}")
-    context.run_action("攻击")
-    context.run_action("技能")
 
 
 def _box_center(box: Any) -> tuple[int, int]:

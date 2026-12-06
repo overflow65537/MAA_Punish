@@ -29,22 +29,18 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from action.combat.core.field import FieldTracker
 from action.combat.core.provider import BaseCombatCheck
-from action.combat.core.role import BaseRole, SwitchPriority, resolve_role_name
-from action.combat.core.role_detect import (
-    attack_templates_for_cls,
-    detect_current_role,
-    is_cls_on_field,
-    is_dodge_button_visible,
+from action.combat.core.role import (
+    BaseRole,
+    SwitchPriority,
+    resolve_cls_label,
+    resolve_role_name,
 )
-from action.combat.core.role_factory import ROLE_CLASS_MAP, create_role
-from action.combat.core.switch import (
-    CHAR_CHECK_ATTACK_COUNT,
-    attempt_switch_to_color,
-    blind_attack_click,
-    scan_action_tick,
-)
-from action.combat.core.team import GENERIC_CLS_NAME, TEAM_COLORS, TeamSnapshot
+from action.combat.core.role_detect import is_dodge_button_visible
+from action.combat.core.role_factory import create_role
+from action.combat.core.switch import attempt_switch_to_color
+from action.combat.core.team import TEAM_COLORS, TeamSnapshot
 from action.combat.timing import active_delay
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from logger_component import LoggerComponent
@@ -67,7 +63,6 @@ class CombatTask:
     SLEEP_CHECK_INTERVAL = 0.0
     WAIT_POLL_INTERVAL = 0.2
     COMBAT_UI_LOST_TIMEOUT = 8.0
-    HP_ZERO_TIMEOUT = 5.0
     # idle 状态用闪避键确认战斗 UI 还在：从「最后一次看到」算起超过该时长即判丢失
     COMBAT_IDLE_DODGE_TIMEOUT = 20.0
     SWITCH_COOLDOWN = 15.0  # 离场后再上场 CD（每色位独立）
@@ -79,9 +74,11 @@ class CombatTask:
     SWITCH_DISABLED = False
     SWITCH_GATE_NODE = "换人开关"  # 全局选项「战斗换人」通过 enabled 控制是否允许换人
 
-    # 防卡死：单次战斗超过 RETREAT_AFTER_S 后持续按住后退；每 RETREAT_REPRESS_S 重按一次防 ADB 断触
-    RETREAT_AFTER_S = 30.0
+    # 防卡死：单次战斗超过 RETREAT_AFTER_S 后按脉冲后退（按住 RETREAT_HOLD_S 就松开），
+    # 每 RETREAT_REPRESS_S 一次。不能整场按住：Win32 上那是按住 S，近战会一直后撤打不到人。
+    RETREAT_AFTER_S = 120.0
     RETREAT_REPRESS_S = 10.0
+    RETREAT_HOLD_S = 1.0
     RETREAT_PRESS_NODE = "按下后退"  # 低代码动作：ADB 为 TouchDown / Win32 为 KeyDown S
     RETREAT_RELEASE_NODE = "松开后退"  # 低代码动作：ADB 为 TouchUp / Win32 为 KeyUp S
 
@@ -93,7 +90,6 @@ class CombatTask:
         wait_combat_time: float | None = None,
         sleep_check_interval: float | None = None,
         combat_ui_lost_timeout: float | None = None,
-        hp_zero_timeout: float | None = None,
         idle_dodge_timeout: float | None = None,
         switch_cooldown: float | None = None,
         switch_fail_cooldown: float | None = None,
@@ -113,9 +109,6 @@ class CombatTask:
             combat_ui_lost_timeout
             if combat_ui_lost_timeout is not None
             else self.COMBAT_UI_LOST_TIMEOUT
-        )
-        self.hp_zero_timeout = (
-            hp_zero_timeout if hp_zero_timeout is not None else self.HP_ZERO_TIMEOUT
         )
         self.idle_dodge_timeout = (
             idle_dodge_timeout
@@ -140,14 +133,14 @@ class CombatTask:
         self.out_of_combat_reason = ""
         self.loop_count = 0
         self._last_in_combat_time = 0.0
-        self._hp_zero_since: float | None = None
         self._last_dodge_seen_time: float | None = None
         self.frame: Any | None = None
 
         self.team: TeamSnapshot | None = None
         self.roles: dict[str, BaseRole] = {}
-        self.current_role_name: str = ""
-        self._last_field_cls: str = ""
+        # 场上是谁（策略、血量上限表、阵亡色位）全部交给 FieldTracker；
+        # 编队账本 team/roles 只描述「谁可以上场」，进战不再识别场上角色。
+        self.field = FieldTracker(self)
         self.last_switch_attempt_time: float = 0.0
         self._switch_attempt_cooldown: float = 0.0
         self._role_swap_cd_until: dict[str, float] = {}
@@ -155,6 +148,8 @@ class CombatTask:
 
         self._combat_started_at = 0.0
         self._retreat_active = False
+        self._retreat_pressing = False
+        self._retreat_release_at = 0.0
         self._retreat_next_press_at = 0.0
 
         self._logger_component = LoggerComponent(__name__)
@@ -197,7 +192,11 @@ class CombatTask:
                     self.out_of_combat_reason = exit_reason
                     break
 
-                self.perform()
+                # 每 tick 只采样一次血量（当前/上限），上限没变就绝不认人；
+                # 上限变了（自己换人 / 角色阵亡后游戏自动换人）才对一次身份。
+                self.field.sample_hp()
+                if not self.field.process():
+                    self.perform()
                 self._update_retreat()
 
                 if self.combat_check.combat_end_condition(self.context, self):
@@ -236,257 +235,26 @@ class CombatTask:
         #)
         role.perform()
 
-    def _set_team_cls_at(self, color: str, cls_name: str) -> None:
-        if self.team is None:
-            return
-        key = color.upper()
-        if key == "R":
-            self.team.R = cls_name
-        elif key == "B":
-            self.team.B = cls_name
-        elif key == "Y":
-            self.team.Y = cls_name
+    # ── 场上是谁（认人交给 FieldTracker，见 core/field.py） ──────────
 
-    def _rebind_role_at(self, color: str, cls_name: str) -> None:
-        """按场上识别修正色位策略（roster 标 GeneralFight 但实际为专属角色等）。"""
-        if self.team is None:
-            return
-        key = color.upper()
-        old_cls = self.team.cls_at(key)
-        role = self.roles.get(key)
-        if old_cls == cls_name and role is not None and role.cls_name == cls_name:
-            return
-        if cls_name not in ROLE_CLASS_MAP:
-            self.logger.warning("色位 %s 识别为未知策略 %s，保持 %s", key, cls_name, old_cls)
-            return
-        self.logger.info("色位 %s roster 修正: %s -> %s", key, old_cls, cls_name)
-        self._set_team_cls_at(key, cls_name)
-        self.roles[key] = create_role(self, key, cls_name)
+    @property
+    def current_role_name(self) -> str:
+        """场上角色的展示名（战前名单里的全名优先）。"""
+        return self.field.display_name
 
-    def _blind_attack_tick(self) -> None:
-        """角色识别等阻塞流程中周期性盲发普攻（检查角色前连点两次）。"""
-        if self._should_stop():
-            return
-        blind_attack_click(self.context, attack_count=CHAR_CHECK_ATTACK_COUNT)
+    @current_role_name.setter
+    def current_role_name(self, value: str) -> None:
+        self.field.display_name = value
 
-    def _scan_action_tick(self) -> None:
-        """全表扫描里每条模板识别前的盲发：消球 + 普攻 + 大招（不再只点普攻）。"""
-        if self._should_stop():
-            return
-        scan_action_tick(self.context)
-
-    def _correct_role_from_field(
-        self, color: str, roster_cls: str, image: Any, *, solo: bool = False
-    ) -> tuple[str, str]:
-        """切人/进战后对照 attack_template，必要时将 GeneralFight 占位修正为专属 cls。"""
-        self._blind_attack_tick()
-        prefer = [roster_cls] if roster_cls else []
-        display_name, detected_cls = detect_current_role(
-            self.context,
-            image,
-            prefer_cls=prefer,
-            on_tick=self._scan_action_tick,
-        )
-        key = color.upper()
-
-        if roster_cls == detected_cls:
-            return display_name, roster_cls
-
-        if roster_cls == "GeneralFight" and detected_cls not in ("GeneralFight",):
-            self._rebind_role_at(key, detected_cls)
-            return display_name, detected_cls
-
-        if detected_cls not in ("GeneralFight",) and display_name != "未知":
-            if solo:
-                if is_cls_on_field(self.context, image, roster_cls):
-                    return display_name, roster_cls
-                self.logger.info(
-                    "solo 进战: roster=%s 与场上 %s (%s) 不一致，按场上角色修正",
-                    roster_cls,
-                    display_name,
-                    detected_cls,
-                )
-                self._rebind_role_at(key, detected_cls)
-                return display_name, detected_cls
-            self.logger.warning(
-                "色位 %s roster=%s 与场上 %s (%s) 不一致，保持原策略",
-                key,
-                roster_cls,
-                display_name,
-                detected_cls,
-            )
-            return display_name, roster_cls
-
-        if solo and display_name != "未知" and detected_cls != roster_cls:
-            if is_cls_on_field(self.context, image, roster_cls):
-                return display_name, roster_cls
-            self.logger.info(
-                "solo 进战: roster=%s 与场上 %s (%s) 不一致，按场上角色修正",
-                roster_cls,
-                display_name,
-                detected_cls,
-            )
-            self._rebind_role_at(key, detected_cls)
-            return display_name, detected_cls
-
-        if display_name != "未知":
-            return display_name, roster_cls
-        return "未知", roster_cls
-
-    def _prefer_cls_for_field_refresh(self, current_cls: str) -> list[str]:
-        """场上失配时优先认：上次命中 → 其余色位。"""
-        prefer: list[str] = []
-        last = self._last_field_cls
-        if last and last != current_cls:
-            prefer.append(last)
-        if self.team is not None:
-            for color in TEAM_COLORS:
-                cls_name = self.team.cls_at(color)
-                if cls_name and cls_name != current_cls and cls_name not in prefer:
-                    prefer.append(cls_name)
-        return prefer
-
-    def _switch_after_full_scan(self, role: BaseRole) -> bool:
-        """
-        全表扫完 22 条仍未识别（泛用角色 / 预设编队占位）→ 扫完一轮就换人。
-
-        泛用角色没有专属战斗逻辑，留在场上只会每 tick 重扫一遍模板；换到有专属逻辑的
-        队友才可能跑出正常循环。单人队、换人开关关闭、站场 / 重试 CD 中都不切。
-        """
-        if attack_templates_for_cls(role.cls_name):
-            return False
-        if self.team is None or self.team.is_solo():
-            return False
-        if self.is_switch_disabled() or not self.can_switch():
-            return False
-        self.logger.debug(
-            "全表扫描未识别（cls=%s），扫完一轮请求换人", role.cls_name
-        )
-        return self.request_role_switch(role)
-
-    def refresh_field_role(self, role: BaseRole) -> bool:
-        """
-        每 tick 校验当前角色 attack_template；失配则重识别并更新 team.current。
-
-        先认闪避键：不在则跳过（技能特效/过场会挡 HUD）。
-        在则先匹配当前 cls；未命中再按上次结果 / 队友优先扫表。
-
-        :return: True 表示已切换主站角色，本 tick 应跳过后续战斗逻辑。
-        """
-        if self.team is None:
-            return False
-
-        if (
-            not attack_templates_for_cls(role.cls_name)
-            and role.cls_name != GENERIC_CLS_NAME
-        ):
-            return False
-
-        image = self.frame
-        if image is None:
-            return False
-
-        if not is_dodge_button_visible(self.context, image):
-            return False
-
-        self._blind_attack_tick()
-        if is_cls_on_field(self.context, image, role.cls_name):
-            self._last_field_cls = role.cls_name
-            return False
-
-        display_name, detected_cls = detect_current_role(
-            self.context,
-            image,
-            prefer_cls=self._prefer_cls_for_field_refresh(role.cls_name),
-            skip_cls=(role.cls_name,),
-            on_tick=self._scan_action_tick,
-        )
-        if display_name == "未知":
-            # 全表扫完仍未识别：场上没有专属逻辑角色，扫完一轮就换人
-            if self._switch_after_full_scan(role):
-                return True
-            return False
-        if detected_cls == role.cls_name:
-            return False
-
-        self._last_field_cls = detected_cls
-        cur = self.team.current.upper()
-        if (
-            self.team.cls_at(cur) == role.cls_name
-            and role.cls_name == "GeneralFight"
-        ):
-            self.logger.info(
-                "场上校验: 色位 %s roster=%s，识别为 %s (%s)，修正策略",
-                cur,
-                role.cls_name,
-                display_name,
-                detected_cls,
-            )
-            self._rebind_role_at(cur, detected_cls)
-            self.current_role_name = display_name
-            return True
-
-        new_color: str | None = None
-        for color in TEAM_COLORS:
-            if self.team.cls_at(color) == detected_cls:
-                new_color = color
-                break
-
-        if new_color is None:
-            gf_color = next(
-                (c for c in TEAM_COLORS if self.team.cls_at(c) == "GeneralFight"),
-                None,
-            )
-            if gf_color:
-                self.logger.info(
-                    "场上校验: 期望 %s 不在场，识别为 %s (%s)，写入色位 %s",
-                    role.cls_name,
-                    display_name,
-                    detected_cls,
-                    gf_color,
-                )
-                self._rebind_role_at(gf_color, detected_cls)
-                new_color = gf_color
-            else:
-                self.logger.info(
-                    "场上校验: 期望 %s 不在场，识别为 %s (%s)，修正当前色位 %s",
-                    role.cls_name,
-                    display_name,
-                    detected_cls,
-                    cur,
-                )
-                self._rebind_role_at(cur, detected_cls)
-                self.current_role_name = display_name
-                self.current_field_since = time.monotonic()
-                return True
-
-        if new_color == self.team.current.upper():
-            return False
-
-        self.logger.info(
-            "场上校验: 期望 %s 不在场，重识别为 %s (%s) @%s",
-            role.cls_name,
-            display_name,
-            detected_cls,
-            new_color,
-        )
-        self.team.current = new_color
-        self.current_role_name = display_name
-        self.current_field_since = time.monotonic()
-        target_role = self.roles.get(new_color)
-        if target_role is not None:
-            target_role.reset_state()
-        return True
-
-    def refresh_field_role_on_idle(self, role: BaseRole) -> bool:
-        """兼容旧名，等同 ``refresh_field_role``。"""
-        return self.refresh_field_role(role)
+    def should_stop(self) -> bool:
+        """任务是否已被要求停止（FieldTracker 的盲发节奏要用）。"""
+        return self._should_stop()
 
     def load_team(self) -> bool:
-        """进战识别当前角色，仅调用一次。"""
+        """进战组队：只认战前名单，零截屏零模板匹配。"""
         snapshot = self.combat_check.detect_team(self.context, self)
         if snapshot is None:
-            self.logger.warning("角色识别失败")
+            self.logger.warning("队伍信息缺失")
             return False
 
         self.team = snapshot
@@ -498,23 +266,25 @@ class CombatTask:
         for role in self.roles.values():
             role.reset_state()
 
-        image = self.frame
-        if image is None:
-            image = self.context.tasker.controller.post_screencap().wait().get()
         cur = self.team.current.upper()
-        display_name, _ = self._correct_role_from_field(
-            cur, self.team.cls_at(cur), image, solo=self.team.is_solo()
-        )
-        if display_name != "未知":
-            self.current_role_name = display_name
+        self.field.reset()
+        if self.roles.get(cur) is None:
+            self.logger.warning("当前色位 %s 没有角色策略，按通用作战", cur)
+            self.field.use_generic_role()
+        else:
+            self.field.adopt_color(cur)
 
         self.current_field_since = time.monotonic()
+        filled = " / ".join(
+            f"{color}={resolve_cls_label(self.team.cls_at(color))}"
+            for color in self.team.filled_colors()
+        )
+        self.logger.info("进战队伍: %s", filled or "空")
         return True
 
     def get_current_role(self) -> BaseRole | None:
-        if self.team is None:
-            return None
-        return self.roles.get(self.team.current.upper())
+        """场上真正在跑的策略；认不出时是临时通用作战，`+`不一定是账本里的那位。"""
+        return self.field.role
 
     def choose_switch_color(self, requester: BaseRole) -> str | None:
         """选切人目标色位；仅考虑当前可见 QTE 的 roster 色位。"""
@@ -532,6 +302,9 @@ class CombatTask:
         candidates: list[str] = []
         for color in self.team.other_filled_colors():
             if color not in qte_colors:
+                continue
+            if self.field.is_dead(color):
+                self.logger.debug("切人目标 %s 已阵亡，跳过", color)
                 continue
             cd_until = self._role_swap_cd_until.get(color, 0.0)
             if cd_until > now:
@@ -636,9 +409,8 @@ class CombatTask:
         return not bool(node.get("enabled", True))
 
     def get_current_cls(self) -> str | None:
-        if self.team is None:
-            return None
-        return self.team.current_cls()
+        role = self.field.role
+        return role.cls_name if role is not None else None
 
     def can_switch(self) -> bool:
         """当前是否允许发起切人（换人总开关 + 站场最短时长 + 失败重试 CD）。"""
@@ -782,16 +554,12 @@ class CombatTask:
                 outgoing,
                 self.switch_cooldown,
             )
-        image = self.frame
-        if image is None:
-            image = self.context.tasker.controller.post_screencap().wait().get()
-        display_name, target_cls = self._correct_role_from_field(
-            target, self.team.cls_at(target), image
-        )
         self.team.current = target
         self.current_field_since = now
-        if display_name != "未知":
-            self.current_role_name = display_name
+        self.field.adopt_color(target)
+        # 换人后血量上限一定会变：这次变化是预期内的（别当死亡换人再搜一遍），
+        # 同时拿它做「换人到位校验」——该色位学过上限就必须相等。
+        self.field.expect_switch_to(target)
         target_role = self.roles.get(target)
         if target_role is not None:
             target_role.reset_state()
@@ -810,18 +578,16 @@ class CombatTask:
         self.frame = None
         self.team = None
         self.roles = {}
-        self.current_role_name = ""
-        self._last_field_cls = ""
+        self.field.reset()
         self.last_switch_attempt_time = 0.0
         self._switch_attempt_cooldown = 0.0
         self._role_swap_cd_until = {}
         self.current_field_since = 0.0
-        self._hp_zero_since = None
         self._last_dodge_seen_time = None
         reason = self.out_of_combat_reason or "unknown"
         self.logger.info("战斗结束: %s", reason)
 
-    # ── 后退保底：战斗超时后持续按住后退防卡死（动作在低代码里按平台定义） ──
+    # ── 后退保底：战斗超时后按脉冲后退防卡死（动作在低代码里按平台定义） ──
 
     def _retreat_send(self, press: bool) -> bool:
         """运行动作节点「按下后退 / 松开后退」（低代码按 ADB / Win32 分别实现）。"""
@@ -831,35 +597,44 @@ class CombatTask:
         except Exception:
             self.logger.exception("后退动作失败: %s", node)
             return False
+        self._retreat_pressing = press
         self.logger.debug("后退%s (%s)", "按下" if press else "抬起", node)
         return True
 
     def _update_retreat(self) -> None:
-        """超时后持续按住后退，并每 RETREAT_REPRESS_S 重按一次防 ADB 断触。"""
+        """超时后按脉冲后退：到点先松开，再按 RETREAT_REPRESS_S 的节奏按一次。"""
         now = time.monotonic()
         if self._combat_started_at <= 0:
             return
+
+        if self._retreat_pressing and now >= self._retreat_release_at:
+            self._retreat_send(False)
+
         if not self._retreat_active:
             if now - self._combat_started_at < self.RETREAT_AFTER_S:
                 return
             self._retreat_active = True
             self._retreat_next_press_at = now
             self.logger.info(
-                "战斗已持续 %.0fs，按住后退防卡死（每 %.1fs 重按一次防断触）",
+                "战斗已持续 %.0fs，开始脉冲后退防卡死（每次按住 %.1fs，间隔 %.1fs）",
                 now - self._combat_started_at,
+                self.RETREAT_HOLD_S,
                 self.RETREAT_REPRESS_S,
             )
         if now < self._retreat_next_press_at:
             return
         self._retreat_send(True)
+        self._retreat_release_at = now + self.RETREAT_HOLD_S
         self._retreat_next_press_at = now + self.RETREAT_REPRESS_S
 
     def _release_retreat(self) -> None:
         """战斗结束：抬起后退（若仍按住）。"""
-        if self._retreat_active:
+        if self._retreat_pressing:
             self._retreat_send(False)
             self.logger.debug("战斗结束，抬起后退")
         self._retreat_active = False
+        self._retreat_pressing = False
+        self._retreat_release_at = 0.0
         self._retreat_next_press_at = 0.0
         self._combat_started_at = 0.0
 
@@ -872,12 +647,9 @@ class CombatTask:
         """
         更新战斗 UI 可见状态并判断是否应退战。
 
-        血量连续为 0 → in_combat（含 idle 闪避键超时）→ in_outer_interface → 8 秒丢失超时。
+        角色阵亡由游戏自动换人/自动退出，框架不靠「血量归零」退战；
+        这里只看 in_combat（含 idle 闪避键超时）→ in_outer_interface → 8 秒丢失超时。
         """
-        hp_exit = self._check_hp_zero_exit()
-        if hp_exit:
-            return hp_exit
-
         if self.combat_check.in_combat(self.context, self):
             self.combat_ui_visible = True
             self._last_in_combat_time = time.monotonic()
@@ -929,31 +701,6 @@ class CombatTask:
             self.idle_dodge_timeout,
         )
         return "combat_ui_lost"
-
-    def _check_hp_zero_exit(self) -> str:
-        """当前血量连续为 0 达到阈值则退战；读到非 0 会重置计时。"""
-        hp = self.combat_check.read_current_hp(self.context, self)
-        if hp is not None and hp > 0:
-            self._hp_zero_since = None
-            return ""
-        if hp is None and self._hp_zero_since is None:
-            return ""
-
-        now = time.monotonic()
-        if self._hp_zero_since is None:
-            self._hp_zero_since = now
-            self.logger.info("识别到血量为 0，开始计时")
-            return ""
-
-        elapsed = now - self._hp_zero_since
-        if elapsed >= self.hp_zero_timeout:
-            self.logger.info(
-                "血量为 0 持续超时 (%.1f/%.1fs)",
-                elapsed,
-                self.hp_zero_timeout,
-            )
-            return "hp_zero"
-        return ""
 
     def _wait_in_combat(self) -> None:
         deadline = time.monotonic() + self.wait_combat_time

@@ -4,61 +4,38 @@ from __future__ import annotations
 
 from action.combat.core import switch
 from action.combat.core.switch import (
+    SEARCH_ATTACK_COUNT,
     attempt_switch_to_color,
-    blind_attack_click,
     click_qte_by_color,
     click_qte_until_done,
     detect_visible_team_colors,
-    scan_action_tick,
+    search_action_tick,
 )
 
 from test_support.fakes import FakeContext, make_hit, make_miss
 
 
-class TestBlindAttackClick:
-    def test_runs_pipeline_attack_action(self):
+class TestSearchActionTick:
+    """角色搜索的盲发：闪避判定 + 两次普攻（不消球、不放大招）。"""
+
+    def test_default_is_dodge_check_plus_two_attacks(self):
         context = FakeContext()
-        blind_attack_click(context)
-        assert context.actions == ["攻击"]
+        search_action_tick(context)
+        assert context.actions == ["攻击", "攻击"]
         assert context.tasker.controller.clicks == []
 
     def test_dodges_then_attacks_when_warning_hits(self):
         context = FakeContext(recognition_map={"自动闪避": make_hit()})
-        blind_attack_click(context)
-        assert context.actions == ["闪避", "攻击"]
-        assert context.tasker.controller.clicks == []
+        search_action_tick(context)
+        assert context.actions == ["闪避", "攻击", "攻击"]
 
-
-class TestScanActionTick:
-    """全表扫描的盲发：消球 + 普攻 + 大招。"""
-
-    def test_runs_ball_then_attack_then_skill(self):
+    def test_attack_count_is_configurable(self):
         context = FakeContext()
-        scan_action_tick(context)
-        assert context.actions == ["消球2", "攻击", "技能"]
-        assert context.tasker.controller.clicks == []
+        search_action_tick(context, attack_count=1)
+        assert context.actions == ["攻击"]
 
-    def test_dodges_first_when_warning_hits(self):
-        context = FakeContext(recognition_map={"自动闪避": make_hit()})
-        scan_action_tick(context)
-        assert context.actions == ["闪避", "消球2", "攻击", "技能"]
-
-    def test_custom_ball_slot(self):
-        context = FakeContext()
-        scan_action_tick(context, ball_slot=4)
-        assert context.actions == ["消球4", "攻击", "技能"]
-
-    def test_invalid_ball_slot_falls_back_to_default(self):
-        for bad in (0, 9):
-            context = FakeContext()
-            scan_action_tick(context, ball_slot=bad)
-            assert context.actions == ["消球2", "攻击", "技能"]
-
-    def test_negative_ball_slot_uses_absolute_value(self):
-        # 与 ball_elimination_burst 一致：负数取绝对值
-        context = FakeContext()
-        scan_action_tick(context, ball_slot=-3)
-        assert context.actions == ["消球3", "攻击", "技能"]
+    def test_constant_is_two(self):
+        assert SEARCH_ATTACK_COUNT == 2
 
 
 class TestDetectVisibleTeamColors:
