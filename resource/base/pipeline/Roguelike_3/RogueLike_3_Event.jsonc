@@ -1,4 +1,30 @@
 {
+    "事件标题_矩阵循生_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    484,
+                    79,
+                    576,
+                    87
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    0,
+                    0,
+                    0
+                ],
+                "count": 100,
+                "connected": false
+            }
+        }
+    },
     "未命中选项": {
         "recognition": {
             "type": "OCR",
@@ -119,15 +145,13 @@
     },
     "在途存货_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "在途存货_矩阵循生_文本"
                 ],
-                "expected": "在途存货"
+                "box_index": 1
             }
         },
         "next": [
@@ -144,6 +168,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.在途存货_矩阵循生"
+        }
+    },
+    "在途存货_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "在途存货",
+                "only_rec": true
+            }
         }
     },
     "在途存货_对话1": {
@@ -187,15 +227,13 @@
     },
     "亚人少女_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "亚人少女_矩阵循生_文本"
                 ],
-                "expected": "亚人少女"
+                "box_index": 1
             }
         },
         "next": [
@@ -212,6 +250,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.亚人少女_矩阵循生"
+        }
+    },
+    "亚人少女_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "亚人少女",
+                "only_rec": true
+            }
         }
     },
     "亚人少女_对话2": {
@@ -258,15 +312,13 @@
     },
     "贴心搭档_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "贴心搭档_矩阵循生_文本"
                 ],
-                "expected": "贴心搭档"
+                "box_index": 1
             }
         },
         "next": [
@@ -283,6 +335,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.贴心搭档_矩阵循生"
+        }
+    },
+    "贴心搭档_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "贴心搭档",
+                "only_rec": true
+            }
         }
     },
     "贴心搭档_对话": {
@@ -315,15 +383,13 @@
     },
     "逃出生天_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "逃出生天_矩阵循生_文本"
                 ],
-                "expected": "逃出生天"
+                "box_index": 1
             }
         },
         "next": [
@@ -340,6 +406,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.逃出生天_矩阵循生"
+        }
+    },
+    "逃出生天_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "逃出生天",
+                "only_rec": true
+            }
         }
     },
     "逃出生天_对话2": {
@@ -386,15 +468,13 @@
     },
     "隐秘工坊_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "隐秘工坊_矩阵循生_文本"
                 ],
-                "expected": "隐秘工坊"
+                "box_index": 1
             }
         },
         "next": [
@@ -412,6 +492,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.隐秘工坊_矩阵循生"
+        }
+    },
+    "隐秘工坊_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "隐秘工坊",
+                "only_rec": true
+            }
         }
     },
     "隐秘工坊_对话2": {
@@ -458,15 +554,13 @@
     },
     "洁塔薇的游戏_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "洁塔薇的游戏_矩阵循生_文本"
                 ],
-                "expected": "洁塔薇的游戏"
+                "box_index": 1
             }
         },
         "next": [
@@ -483,6 +577,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.洁塔薇的游戏_矩阵循生"
+        }
+    },
+    "洁塔薇的游戏_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "洁塔薇的游戏",
+                "only_rec": true
+            }
         }
     },
     "洁塔薇的游戏_对话2": {
@@ -605,18 +715,13 @@
     },
     "头号玩家_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "头号玩家_矩阵循生_文本"
                 ],
-                "expected": [
-                    "头号玩家",
-                    "实号玩家"
-                ]
+                "box_index": 1
             }
         },
         "next": [
@@ -633,6 +738,25 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.头号玩家_矩阵循生"
+        }
+    },
+    "头号玩家_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": [
+                    "头号玩家",
+                    "实号玩家"
+                ],
+                "only_rec": true
+            }
         }
     },
     "头号玩家_对话": {
@@ -676,15 +800,13 @@
     },
     "致命失误_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "致命失误_矩阵循生_文本"
                 ],
-                "expected": "致命失误"
+                "box_index": 1
             }
         },
         "next": [
@@ -701,6 +823,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.致命失误_矩阵循生"
+        }
+    },
+    "致命失误_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "致命失误",
+                "only_rec": true
+            }
         }
     },
     "致命失误_对话": {
@@ -747,15 +885,13 @@
     },
     "工业怪谈_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "工业怪谈_矩阵循生_文本"
                 ],
-                "expected": "工业怪谈"
+                "box_index": 1
             }
         },
         "next": [
@@ -772,6 +908,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.工业怪谈_矩阵循生"
+        }
+    },
+    "工业怪谈_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "工业怪谈",
+                "only_rec": true
+            }
         }
     },
     "工业怪谈_对话": {
@@ -815,15 +967,13 @@
     },
     "动物坟场_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "动物坟场_矩阵循生_文本"
                 ],
-                "expected": "动物坟场"
+                "box_index": 1
             }
         },
         "next": [
@@ -840,6 +990,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.动物坟场_矩阵循生"
+        }
+    },
+    "动物坟场_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "动物坟场",
+                "only_rec": true
+            }
         }
     },
     "动物坟场_对话": {
@@ -898,15 +1064,13 @@
     },
     "观星真相_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "观星真相_矩阵循生_文本"
                 ],
-                "expected": "观星真相"
+                "box_index": 1
             }
         },
         "next": [
@@ -923,6 +1087,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.观星真相_矩阵循生"
+        }
+    },
+    "观星真相_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "观星真相",
+                "only_rec": true
+            }
         }
     },
     "观星真相_对话": {
@@ -1051,19 +1231,13 @@
     },
     "步履蹒跚_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "步履蹒跚_矩阵循生_文本"
                 ],
-                "expected": [
-                    "步履",
-                    "蹒跚",
-                    "购"
-                ]
+                "box_index": 1
             }
         },
         "next": [
@@ -1080,6 +1254,26 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.步履蹒跚_矩阵循生"
+        }
+    },
+    "步履蹒跚_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": [
+                    "步履",
+                    "蹒跚",
+                    "购"
+                ],
+                "only_rec": true
+            }
         }
     },
     "步履蹒跚_对话": {
@@ -1108,15 +1302,13 @@
     },
     "举手之劳_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "举手之劳_矩阵循生_文本"
                 ],
-                "expected": "举手之劳"
+                "box_index": 1
             }
         },
         "next": [
@@ -1133,6 +1325,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.举手之劳_矩阵循生"
+        }
+    },
+    "举手之劳_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "举手之劳",
+                "only_rec": true
+            }
         }
     },
     "举手之劳_对话": {
@@ -1202,15 +1410,13 @@
     },
     "无效救援_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "无效救援_矩阵循生_文本"
                 ],
-                "expected": "无效救援"
+                "box_index": 1
             }
         },
         "next": [
@@ -1228,6 +1434,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.无效救援_矩阵循生"
+        }
+    },
+    "无效救援_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "无效救援",
+                "only_rec": true
+            }
         }
     },
     "无效救援_对话": {
@@ -1276,15 +1498,13 @@
     },
     "盛典纪行_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "盛典纪行_矩阵循生_文本"
                 ],
-                "expected": "盛典纪行"
+                "box_index": 1
             }
         },
         "next": [
@@ -1301,6 +1521,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.盛典纪行_矩阵循生"
+        }
+    },
+    "盛典纪行_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "盛典纪行",
+                "only_rec": true
+            }
         }
     },
     "盛典纪行_对话": {
@@ -1357,15 +1593,13 @@
     },
     "火灾现场_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "火灾现场_矩阵循生_文本"
                 ],
-                "expected": "火灾现场"
+                "box_index": 1
             }
         },
         "next": [
@@ -1382,6 +1616,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.火灾现场_矩阵循生"
+        }
+    },
+    "火灾现场_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "火灾现场",
+                "only_rec": true
+            }
         }
     },
     "火灾现场_对话": {
@@ -1429,15 +1679,13 @@
     },
     "棋盘难题_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "棋盘难题_矩阵循生_文本"
                 ],
-                "expected": "棋盘难题"
+                "box_index": 1
             }
         },
         "next": [
@@ -1454,6 +1702,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.棋盘难题_矩阵循生"
+        }
+    },
+    "棋盘难题_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "棋盘难题",
+                "only_rec": true
+            }
         }
     },
     "棋盘难题_对话": {
@@ -1501,15 +1765,13 @@
     },
     "皇后游戏_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "皇后游戏_矩阵循生_文本"
                 ],
-                "expected": "后游戏"
+                "box_index": 1
             }
         },
         "next": [
@@ -1526,6 +1788,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.皇后游戏_矩阵循生"
+        }
+    },
+    "皇后游戏_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "后游戏",
+                "only_rec": true
+            }
         }
     },
     "皇后游戏_对话": {
@@ -1581,25 +1859,13 @@
     },
     "瑕疵造物_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "瑕疵造物_矩阵循生_文本"
                 ],
-                "expected": "瑕疵造物",
-                "replace": [
-                    [
-                        "症",
-                        "疵"
-                    ],
-                    [
-                        "疝",
-                        "疵"
-                    ]
-                ]
+                "box_index": 1
             }
         },
         "next": [
@@ -1616,6 +1882,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.瑕疵造物_矩阵循生"
+        }
+    },
+    "瑕疵造物_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "瑕疵造物",
+                "only_rec": true
+            }
         }
     },
     "瑕疵造物_对话": {
@@ -1662,15 +1944,13 @@
     },
     "迷失之馆_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "迷失之馆_矩阵循生_文本"
                 ],
-                "expected": "迷失之馆"
+                "box_index": 1
             }
         },
         "next": [
@@ -1687,6 +1967,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.迷失之馆_矩阵循生"
+        }
+    },
+    "迷失之馆_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "迷失之馆",
+                "only_rec": true
+            }
         }
     },
     "迷失之馆_对话": {
@@ -1733,15 +2029,13 @@
     },
     "圣殿战役_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "圣殿战役_矩阵循生_文本"
                 ],
-                "expected": "圣殿战役"
+                "box_index": 1
             }
         },
         "next": [
@@ -1758,6 +2052,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.圣殿战役_矩阵循生"
+        }
+    },
+    "圣殿战役_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "圣殿战役",
+                "only_rec": true
+            }
         }
     },
     "圣殿战役_对话": {
@@ -1809,15 +2119,13 @@
     },
     "西西弗斯_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "西西弗斯_矩阵循生_文本"
                 ],
-                "expected": "西西弗斯"
+                "box_index": 1
             }
         },
         "next": [
@@ -1834,6 +2142,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.西西弗斯_矩阵循生"
+        }
+    },
+    "西西弗斯_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "西西弗斯",
+                "only_rec": true
+            }
         }
     },
     "西西弗斯_对话": {
@@ -1877,15 +2201,13 @@
     },
     "野性之森_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "野性之森_矩阵循生_文本"
                 ],
-                "expected": "野性之森"
+                "box_index": 1
             }
         },
         "next": [
@@ -1902,6 +2224,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.野性之森_矩阵循生"
+        }
+    },
+    "野性之森_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "野性之森",
+                "only_rec": true
+            }
         }
     },
     "野性之森_对话": {
@@ -1950,15 +2288,13 @@
     },
     "蓝色裂痕_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "蓝色裂痕_矩阵循生_文本"
                 ],
-                "expected": "蓝色裂痕"
+                "box_index": 1
             }
         },
         "next": [
@@ -1975,6 +2311,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.蓝色裂痕_矩阵循生"
+        }
+    },
+    "蓝色裂痕_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "蓝色裂痕",
+                "only_rec": true
+            }
         }
     },
     "蓝色裂痕_对话": {
@@ -2026,15 +2378,13 @@
     },
     "铁石心肠_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "铁石心肠_矩阵循生_文本"
                 ],
-                "expected": "铁石心肠"
+                "box_index": 1
             }
         },
         "next": [
@@ -2051,6 +2401,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.铁石心肠_矩阵循生"
+        }
+    },
+    "铁石心肠_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "铁石心肠",
+                "only_rec": true
+            }
         }
     },
     "铁石心肠_对话": {
@@ -2094,18 +2460,13 @@
     },
     "栩栩如生_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "栩栩如生_矩阵循生_文本"
                 ],
-                "expected": [
-                    "栩栩",
-                    "如生"
-                ]
+                "box_index": 1
             }
         },
         "next": [
@@ -2122,6 +2483,25 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.栩栩如生_矩阵循生"
+        }
+    },
+    "栩栩如生_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": [
+                    "栩栩",
+                    "如生"
+                ],
+                "only_rec": true
+            }
         }
     },
     "栩栩如生_对话": {
@@ -2172,15 +2552,13 @@
     },
     "荒废古卷_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "荒废古卷_矩阵循生_文本"
                 ],
-                "expected": "荒废古卷"
+                "box_index": 1
             }
         },
         "next": [
@@ -2197,6 +2575,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.荒废古卷_矩阵循生"
+        }
+    },
+    "荒废古卷_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "荒废古卷",
+                "only_rec": true
+            }
         }
     },
     "荒废古卷_对话": {
@@ -2262,15 +2656,13 @@
     },
     "洁塔薇的食材_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "洁塔薇的食材_矩阵循生_文本"
                 ],
-                "expected": "洁塔薇的食材"
+                "box_index": 1
             }
         },
         "next": [
@@ -2287,6 +2679,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.洁塔薇的食材_矩阵循生"
+        }
+    },
+    "洁塔薇的食材_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "洁塔薇的食材",
+                "only_rec": true
+            }
         }
     },
     "洁塔薇的食材_对话": {
@@ -2337,15 +2745,13 @@
     },
     "荒废古堡_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "荒废古堡_矩阵循生_文本"
                 ],
-                "expected": "荒废古堡"
+                "box_index": 1
             }
         },
         "next": [
@@ -2362,6 +2768,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.荒废古堡_矩阵循生"
+        }
+    },
+    "荒废古堡_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "荒废古堡",
+                "only_rec": true
+            }
         }
     },
     "荒废古堡_对话": {
@@ -2408,15 +2830,13 @@
     },
     "天台扭蛋机_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "天台扭蛋机_矩阵循生_文本"
                 ],
-                "expected": "天台扭蛋机"
+                "box_index": 1
             }
         },
         "next": [
@@ -2433,6 +2853,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.天台扭蛋机_矩阵循生"
+        }
+    },
+    "天台扭蛋机_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "天台扭蛋机",
+                "only_rec": true
+            }
         }
     },
     "天台扭蛋机_对话": {
@@ -2476,15 +2912,13 @@
     },
     "莫比乌斯_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "莫比乌斯_矩阵循生_文本"
                 ],
-                "expected": "莫比乌斯"
+                "box_index": 1
             }
         },
         "next": [
@@ -2500,6 +2934,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.莫比乌斯_矩阵循生"
+        }
+    },
+    "莫比乌斯_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "莫比乌斯",
+                "only_rec": true
+            }
         }
     },
     "莫比乌斯_对话": {
@@ -2547,15 +2997,13 @@
     },
     "赝品工匠_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "赝品工匠_矩阵循生_文本"
                 ],
-                "expected": "品工匠"
+                "box_index": 1
             }
         },
         "next": [
@@ -2571,6 +3019,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.赝品工匠_矩阵循生"
+        }
+    },
+    "赝品工匠_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "品工匠",
+                "only_rec": true
+            }
         }
     },
     "赝品工匠_对话": {
@@ -2617,15 +3081,13 @@
     },
     "继承之物_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "继承之物_矩阵循生_文本"
                 ],
-                "expected": "继承之物"
+                "box_index": 1
             }
         },
         "next": [
@@ -2641,6 +3103,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.继承之物_矩阵循生"
+        }
+    },
+    "继承之物_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "继承之物",
+                "only_rec": true
+            }
         }
     },
     "继承之物_对话": {
@@ -2763,15 +3241,13 @@
     },
     "禁忌实验_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "禁忌实验_矩阵循生_文本"
                 ],
-                "expected": "禁忌实验"
+                "box_index": 1
             }
         },
         "next": [
@@ -2787,6 +3263,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.禁忌实验_矩阵循生"
+        }
+    },
+    "禁忌实验_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "禁忌实验",
+                "only_rec": true
+            }
         }
     },
     "禁忌实验_对话": {
@@ -2835,15 +3327,13 @@
     },
     "失败造物_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "失败造物_矩阵循生_文本"
                 ],
-                "expected": "失败造物"
+                "box_index": 1
             }
         },
         "next": [
@@ -2859,6 +3349,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.失败造物_矩阵循生"
+        }
+    },
+    "失败造物_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "失败造物",
+                "only_rec": true
+            }
         }
     },
     "失败造物_对话": {
@@ -2944,15 +3450,13 @@
     },
     "旧日情谊_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "旧日情谊_矩阵循生_文本"
                 ],
-                "expected": "旧日情谊"
+                "box_index": 1
             }
         },
         "next": [
@@ -2968,6 +3472,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.旧日情谊_矩阵循生"
+        }
+    },
+    "旧日情谊_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "旧日情谊",
+                "only_rec": true
+            }
         }
     },
     "旧日情谊_对话": {
@@ -3014,15 +3534,13 @@
     },
     "贫困收藏家_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "贫困收藏家_矩阵循生_文本"
                 ],
-                "expected": "贫困收藏家"
+                "box_index": 1
             }
         },
         "next": [
@@ -3038,6 +3556,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.贫困收藏家_矩阵循生"
+        }
+    },
+    "贫困收藏家_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "贫困收藏家",
+                "only_rec": true
+            }
         }
     },
     "贫困收藏家_对话": {
@@ -3081,15 +3615,13 @@
     },
     "英雄真相_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "英雄真相_矩阵循生_文本"
                 ],
-                "expected": "英雄真相"
+                "box_index": 1
             }
         },
         "next": [
@@ -3105,6 +3637,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.英雄真相_矩阵循生"
+        }
+    },
+    "英雄真相_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "英雄真相",
+                "only_rec": true
+            }
         }
     },
     "英雄真相_对话": {
@@ -3154,15 +3702,13 @@
     },
     "记忆真相_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "记忆真相_矩阵循生_文本"
                 ],
-                "expected": "记忆真相"
+                "box_index": 1
             }
         },
         "next": [
@@ -3179,6 +3725,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.记忆真相_矩阵循生"
+        }
+    },
+    "记忆真相_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "记忆真相",
+                "only_rec": true
+            }
         }
     },
     "记忆真相_对话": {
@@ -3226,15 +3788,13 @@
     },
     "天选者的故事_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "天选者的故事_矩阵循生_文本"
                 ],
-                "expected": "天选者的故事"
+                "box_index": 1
             }
         },
         "next": [
@@ -3250,6 +3810,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.天选者的故事_矩阵循生"
+        }
+    },
+    "天选者的故事_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "天选者的故事",
+                "only_rec": true
+            }
         }
     },
     "天选者的故事_对话": {
@@ -3317,15 +3893,13 @@
     },
     "树神之女_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "树神之女_矩阵循生_文本"
                 ],
-                "expected": "树神之女"
+                "box_index": 1
             }
         },
         "post_delay": 1000,
@@ -3342,6 +3916,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.树神之女_矩阵循生"
+        }
+    },
+    "树神之女_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "树神之女",
+                "only_rec": true
+            }
         }
     },
     "树神之女_对话": {
@@ -3385,15 +3975,13 @@
     },
     "物归新主_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "物归新主_矩阵循生_文本"
                 ],
-                "expected": "物归新主"
+                "box_index": 1
             }
         },
         "next": [
@@ -3410,6 +3998,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.物归新主_矩阵循生"
+        }
+    },
+    "物归新主_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "物归新主",
+                "only_rec": true
+            }
         }
     },
     "物归新主_对话": {
@@ -3453,15 +4057,13 @@
     },
     "无尽长廊_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "无尽长廊_矩阵循生_文本"
                 ],
-                "expected": "无尽长廊"
+                "box_index": 1
             }
         },
         "post_delay": 1000,
@@ -3478,6 +4080,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.无尽长廊_矩阵循生"
+        }
+    },
+    "无尽长廊_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "无尽长廊",
+                "only_rec": true
+            }
         }
     },
     "无尽长廊_对话": {
@@ -3528,15 +4146,13 @@
     },
     "万两黄金_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "万两黄金_矩阵循生_文本"
                 ],
-                "expected": "万两黄金"
+                "box_index": 1
             }
         },
         "post_delay": 1000,
@@ -3553,6 +4169,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.万两黄金_矩阵循生"
+        }
+    },
+    "万两黄金_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "万两黄金",
+                "only_rec": true
+            }
         }
     },
     "万两黄金_对话": {
@@ -3599,15 +4231,13 @@
     },
     "工业幽灵_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "工业幽灵_矩阵循生_文本"
                 ],
-                "expected": "工业幽灵"
+                "box_index": 1
             }
         },
         "next": [
@@ -3623,6 +4253,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.工业幽灵_矩阵循生"
+        }
+    },
+    "工业幽灵_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "工业幽灵",
+                "only_rec": true
+            }
         }
     },
     "工业幽灵_对话": {
@@ -3669,15 +4315,13 @@
     },
     "自投罗网_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "自投罗网_矩阵循生_文本"
                 ],
-                "expected": "自投罗网"
+                "box_index": 1
             }
         },
         "post_delay": 1000,
@@ -3694,6 +4338,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.自投罗网_矩阵循生"
+        }
+    },
+    "自投罗网_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "自投罗网",
+                "only_rec": true
+            }
         }
     },
     "自投罗网_对话": {
@@ -3740,15 +4400,13 @@
     },
     "武器技师_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "武器技师_矩阵循生_文本"
                 ],
-                "expected": "武器技师"
+                "box_index": 1
             }
         },
         "next": [
@@ -3764,6 +4422,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.武器技师_矩阵循生"
+        }
+    },
+    "武器技师_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "武器技师",
+                "only_rec": true
+            }
         }
     },
     "武器技师_对话": {
@@ -3807,15 +4481,13 @@
     },
     "致命隐患_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "致命隐患_矩阵循生_文本"
                 ],
-                "expected": "致命隐患"
+                "box_index": 1
             }
         },
         "next": [
@@ -3831,6 +4503,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.致命隐患_矩阵循生"
+        }
+    },
+    "致命隐患_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "致命隐患",
+                "only_rec": true
+            }
         }
     },
     "致命隐患_对话": {
@@ -3879,15 +4567,13 @@
     },
     "物归新主非兼容_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    700,
-                    96,
-                    254,
-                    62
+                "all_of": [
+                    "事件标题_矩阵循生_颜色",
+                    "物归新主非兼容_矩阵循生_文本"
                 ],
-                "expected": "物归新主"
+                "box_index": 1
             }
         },
         "next": [
@@ -3904,6 +4590,22 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.物归新主非兼容_矩阵循生"
+        }
+    },
+    "物归新主非兼容_矩阵循生_文本": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "事件标题_矩阵循生_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "物归新主",
+                "only_rec": true
+            }
         }
     },
     "物归新主非兼容_对话": {
