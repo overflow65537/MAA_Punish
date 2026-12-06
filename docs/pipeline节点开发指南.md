@@ -148,7 +148,7 @@ res.post_image(BUNDLE / "resource/base/image").wait()
 res.post_pipeline(BUNDLE / "resource/base/pipeline").wait()       # 收【目录】！
 res.register_custom_action("ClickAnchor", ClickAnchor())         # 名字 + 实例
 
-ctl = Win32Controller(hwnd, screencap_method=ScreenDC,
+ctl = Win32Controller(hwnd, screencap_method=PrintWindow,
                       mouse_method=Seize, keyboard_method=Seize)
 ctl.post_connection().wait()          # 返回 Job，必须 wait
 tasker = Tasker()
@@ -157,7 +157,7 @@ job = tasker.post_task("纷争战区")
 job.wait()
 ```
 
-### 3.2 六个坑（逐个踩过的）
+### 3.2 十个坑（逐个踩过的）
 
 | 坑 | 现象 | 解法 |
 |----|------|------|
@@ -167,9 +167,16 @@ job.wait()
 | **post_connection 不 wait** | `connected == False`、`screencap_ is null` | `.wait()` |
 | **import maa.agent.agent_server** | `Failed to create resource` | 会切到 AgentServer 模式，**绝不能 import** |
 | **register_custom_action 参数** | `expected WinFunctionType instance instead of property` | 签名是 `(name: str, action)`，且要传**实例**不是类 |
+| **资源目录缺 OCR 模型** | OCR `all_results_=[]`、`cost=0ms`，**任务在原地不动** | 仓库 `resource/base/model/` 是**空的**（模型是构建产物，不入库）→ 必须挑**带模型**的目录（发布包） |
+| **多个历史发布包** | 挑到旧包 → `task not exist` | 候选按 pipeline 目录的**修改时间新的优先** |
+| **ScreenDC 截图** | 窗口不在前台时 `Invalid window size width=0` | 用 **PrintWindow**（直接抓窗口内容，不吃前台状态） |
+| **Seize 输入会抢焦点** | 每次点击都把窗口拉到前台，打断用户 | Unity 需要前台输入，**无法规避**；跑真机验证时别同时操作电脑 |
 
 > `AgentServer.register_custom_action` 与 `Resource.register_custom_action` 二选一，
 > 用后者（前者会改变库的运行模式）。
+>
+> `post_bundle(dir)` 也能加载资源目录（CI 的 `tools/ci/check_resource.py` 用法），
+> 但**它不会带上 OCR 模型**——仍需显式 `post_ocr_model`。
 
 ### 3.3 读结果
 
@@ -239,22 +246,30 @@ tasker.set_log_dir("docs/img-tmp/maa_log/xxx")   # 独立日志目录
 
 ## 5. 工具
 
-| 工具 | 用途 |
-|------|------|
-| `tools/run_task.py` | Python 驱动 MAA Tasker 跑真实任务（多任务可按序传参） |
-| `tools/verify_issue194.py` | 整屏 OCR 读当前画面 + 点文字（场景导航用） |
-| `tools/probe_text.py` | 在当前画面 OCR 找目标文字并打印坐标 |
-| `tools/find_guild_title.py` | 滚动找标题（验证「需滚动才可见」的文案） |
+| 工具 | 用途 | 入库 |
+|------|------|------|
+| `tools/run_task.py` | Python 驱动 MAA Tasker 跑真实任务，打印节点命中序列与耗时 | ✅ 已入库 |
+| `tools/verify_issue194.py` | 整屏 OCR 读当前画面 + 点文字（场景导航用） | ❌ 本地探针 |
+| `tools/probe_text.py` | 在当前画面 OCR 找目标文字并打印坐标 | ❌ 本地探针 |
+| `tools/find_guild_title.py` | 滚动找标题（验证「需滚动才可见」的文案） | ❌ 本地探针 |
 
 用法：
 
 ```bash
-python tools/run_task.py 拟真围剿 纷争战区 200   # 按序跑两个任务，200s 超时
-python tools/verify_issue194.py 公会             # 点「公会」后读 OCR
+python tools/run_task.py --timeout 200 拟真围剿 纷争战区   # 按序跑两个任务
+python tools/run_task.py --bundle <资源目录> 指挥局        # 指定资源目录
+python tools/run_task.py --help                            # 全部参数
 ```
 
-> 这些是**本地探针**，不提交（`.gitignore` 已排除 `tools/probe_*`、`tools/run_task.py` 等）。
-> 若要长期保留 CI 化验证，建议另开仓库或改名为 `tools/ci_*`。
+> `run_task.py` 的资源目录**自动探测**：优先仓库 `resource/base`，再按
+> pipeline 修改时间**新的优先**找附近发布包；两者都必须**带 OCR 模型**
+> （仓库里的 model/ 是空的）。也可以 `--bundle` 显式指定。
+>
+> 入口名是 `tasks/*.json` 的 **`entry` 字段**（不是显示名）——
+> 例如 `tasks/进入游戏.json` 的 entry 是「启动」。
+>
+> 跑真机验证时注意：脚本用 `Seize` 输入（Unity 需要前台输入），
+> **每次点击都会把游戏窗口拉到前台**，期间别操作电脑。
 
 ---
 
