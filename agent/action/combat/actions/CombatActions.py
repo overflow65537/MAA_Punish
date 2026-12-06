@@ -40,7 +40,18 @@ from action.combat.actions.signal_ball_layout import (
     SIGNAL_BALL_SLOT_COUNT,
     slot_index_from_box,
 )
-from action.combat.actions.signal_ball_strategy import find_elimination_target
+from action.combat.actions.signal_ball_strategy import (
+    EliminationPlan,
+    find_elimination_target,
+    resolve_ball_colors,
+)
+from action.combat.actions.signal_ball_vision import (
+    ball_color_sequence,
+    detect_balls,
+    detect_balls_slotwise,
+)
+from action.combat.actions.battle_snapshot import BattleSnapshot
+from action.combat.actions.energy_vision import energy_bar_value
 from action.combat.timing import DEFAULT_ACTIVE_TICK, active_delay
 from logger_component import LoggerComponent
 
@@ -351,19 +362,29 @@ class CombatActions:
         )
         return self.context.run_action("松开闪避")
 
-    def ball_elimination_target(self, target: int = 2):
+    def _record_ball_elimination(self, count: int = 1) -> None:
+        """把消球次数记入本场遥测（仅计数，不影响决策）。"""
+        combat = self._combat_task()
+        if combat is not None:
+            combat.telemetry.ball_eliminations += count
+
+    def ball_elimination_target(self, target: int | EliminationPlan = 2):
         """
-        指定消球位置
-        消除指定位置的信号球。
-        :param target: 消球位置（1~8），默认2
+        指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
+        传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
+        :param target: 消球位置（1~8）或 EliminationPlan，默认2；负数按绝对值处理
         """
-        target = abs(target)
-        if target == 0:
-            target = 2
-        elif target < 1 or target > 8:
+        if isinstance(target, EliminationPlan):
+            target = target.target
+        effective = abs(target)
+        if effective == 0:
+            effective = 2
+        elif effective < 1 or effective > 8:
             return False
         self._auto_dodge(self._get_image())
-        result = self.context.run_action(f"消球{target}")
+        node = f"消球{effective}"
+        result = self.context.run_action(node)
+        self._record_ball_elimination()
         self._invalidate_frame()
         return result
 
@@ -386,6 +407,7 @@ class CombatActions:
             self.context.run_action(f"消球{target}")
             if interval > 0:
                 time.sleep(interval / 1000)
+        self._record_ball_elimination(count)
         self._invalidate_frame()
         return True
 
@@ -518,33 +540,143 @@ class CombatActions:
         #self.logger.info("信号球状态: %s", ball_status)
         return ball_status
 
-    def Arrange_Signal_Balls(self, target_ball: str = "any") -> int:
+    def plan_signal_ball_elimination(
+        self,
+        target_ball: str = "any",
+        *,
+        style: str = "balanced",
+        ball_transform: dict[str, str] | None = None,
+        ignore_slots: set[int] | None = None,
+    ) -> EliminationPlan:
         """
-        识别三消位置
-        自动消球逻辑，返回消球目标位置。耗时大约300ms
+        识别-决策同帧闭环，返回显式 `EliminationPlan`。
+        主路径：pipeline「识别球色_HSV_红/黄/蓝」ColorMatch 节点（method=40
+        即 HSV，MAA C++ 内置识别，Python 层零 cv2）；未命中时回退模板匹配
+        （识别信号球 + LoadSetting.skill_template 按角色模板图）。
+        阈值 2026-12-05 真机标定（逐槽投票版）迁移到节点参数：
+        红 [[0,80,80],[167,80,80]] 双区间（色相环绕）、黄 [15,80,80]、
+        蓝 [90,80,80]，S/V 过滤并入 lower/upper 分量。
+        霁梦 P2 红黄转蓝为冰花皮肤，模板像素匹配不上，HSV 色相天然免疫。
         :param target_ball: 目标球颜色（red|blue|yellow|any）
-        :return: int，正数为三消目标，负数为可促成三消，0为无效
+        :param style: 策略样式（balanced|target_first|hypercompute）
+        :param ball_transform: 形态球色转换映射（如囚影大太刀 blue->red）
+        :param ignore_slots: 忽略的槽位索引（0-based），如霁梦 P2 槽 1 被镜刃球图标覆盖
         """
-        if self.template == {}:
-            self.logger.error("模板未加载")
-            return 0
-
         try:
-            image = self._get_image()
-            ball_list = self._detect_signal_ball_status(image)
+            image = self._get_image(fresh=True)
+        except _RECOGNITION_INFRA_ERRORS:
+            self.logger.exception("截屏失败，无法消球决策")
+            return EliminationPlan(0)
+
+        # 主路径：numpy HSV 列投影（零 opencv 依赖；能切开粘连的相邻球）
+        try:
+            observations = detect_balls_slotwise(image)
+            if not observations:
+                observations = detect_balls(image)
+        except Exception:  # noqa: BLE001 - 识别失败必须回退，不能中断战斗
+            self.logger.exception("HSV 球色识别异常，回退模板匹配")
+            observations = []
+
+        if observations:
+            ball_list = ball_color_sequence(observations)
+            if ignore_slots:
+                ball_list = [
+                    None if idx in ignore_slots else color
+                    for idx, color in enumerate(ball_list)
+                ]
+            self.logger.debug("HSV 球色: %s", ball_list)
+            return self._decide_target(ball_list, target_ball, style, ball_transform)
+
+        # 回退：模板匹配（识别信号球 + skill_template 按角色模板）
+        if self.template == {}:
+            self.logger.error("HSV 未命中且模板未加载")
+            return EliminationPlan(0)
+        ball_list = self._detect_signal_ball_status(image)
+        if ignore_slots:
+            ball_list = [
+                None if idx in ignore_slots else color
+                for idx, color in enumerate(ball_list)
+            ]
+        if not ball_list or not any(c is not None for c in ball_list):
+            self.logger.info("球色识别无结果（HSV 与模板均未命中）")
+            return EliminationPlan(0)
+        return self._decide_target(ball_list, target_ball, style, ball_transform)
+
+    def _decide_target(
+        self,
+        ball_list: list,
+        target_ball: str,
+        style: str,
+        ball_transform: dict[str, str] | None,
+    ) -> EliminationPlan:
+        """共用决策段：球色转换 + 策略选槽。"""
+        ball_list = resolve_ball_colors(ball_list, ball_transform)
+        try:
             target = find_elimination_target(
-                ball_list, target_ball, log=self.logger
+                ball_list, target_ball, style=style, log=self.logger
             )
-            self.logger.info("最终目标球: %s", target)
-            return target
         except _RECOGNITION_INFRA_ERRORS:
             self.logger.exception("消球决策异常")
-            return 0
+            return EliminationPlan(0)
+        self.logger.info("最终目标球: %s", target)
+        return EliminationPlan(target)
 
-    def count_signal_balls(self) -> int:
+    def Arrange_Signal_Balls(self, target_ball: str = "any") -> int:
+        """兼容旧接口：只返回目标槽；圆心请改用 `plan_signal_ball_elimination()`。"""
+        return self.plan_signal_ball_elimination(target_ball).target
+
+    def vision_frame(self, *, fresh: bool = False) -> Any:
+        """取当前画面（供角色专属视觉判据复用，避免重复截屏逻辑）。"""
+        return self._get_image(fresh=fresh)
+
+    def build_snapshot(self, image: Any | None = None) -> BattleSnapshot:
+        """从同一帧组装完整感知快照；策略后续只读该快照，不再重复截屏。"""
+        if image is None:
+            image = self._get_image(fresh=True)
+
+        try:
+            observations = detect_balls_slotwise(image)
+            if not observations:
+                observations = detect_balls(image)
+        except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
+            self.logger.exception("快照 HSV 识别异常，回退模板")
+            observations = []
+
+        if observations:
+            sequence = ball_color_sequence(observations)
+        elif self.template:
+            sequence = self._detect_signal_ball_status(image)
+        else:
+            sequence = [None] * SIGNAL_BALL_SLOT_COUNT
+
+        role = getattr(self, "_role", None)
+        return BattleSnapshot(
+            ball_sequence=tuple(sequence),
+            ball_count=self.count_signal_balls(image),
+            energy_ready=self.check_Skill_energy_bar(image=image),
+            energy_value=energy_bar_value(image),
+            hp_percent=self.get_hp_percent(image),
+            current_color=getattr(role, "color", "R"),
+            current_cls=getattr(role, "cls_name", ""),
+        )
+
+    @staticmethod
+    def plan_from_snapshot(
+        snapshot: BattleSnapshot,
+        target_ball: str = "any",
+        *,
+        style: str = "balanced",
+        ball_transform: dict[str, str] | None = None,
+        ignore_slots: set[int] | None = None,
+    ) -> EliminationPlan:
+        """从快照生成消球计划（无截屏、无识别）；样式与球色转换透传决策层。"""
+        return snapshot.to_plan(
+            target_ball, style=style, ball_transform=ball_transform
+        )
+
+    def count_signal_balls(self, image: Any | None = None) -> int:
         """
-        统计当前信号球数量
-        识别当前场景信号球数量。
+        统计当前信号球数量。传入 image 时复用同一帧，避免快照构建重复截屏。
         :return: int，信号球数量
         """
         _signal_ball_max = 16
@@ -617,7 +749,8 @@ class CombatActions:
                     return two
             return _from_prefix(s[:1])
 
-        image = self._get_image()
+        if image is None:
+            image = self._get_image()
         result = self.context.run_recognition("统计信号球数量", image)
 
         if (
@@ -638,13 +771,13 @@ class CombatActions:
         self.logger.info("未识别到信号球数量")
         return 0
 
-    def get_hp_percent(self) -> int:
+    def get_hp_percent(self, image: Any | None = None) -> int:
         """
-        获取当前血量百分比
-        识别当前角色血量百分比。
+        获取当前血量百分比。传入 image 时复用同一帧。
         :return: int，血量百分比（0~100）
         """
-        image = self._get_image()
+        if image is None:
+            image = self._get_image()
         result = self.context.run_recognition("检查血量百分比", image)
 
         if result and result.hit and isinstance(result.best_result, ColorMatchResult):
