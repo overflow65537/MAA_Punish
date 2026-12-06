@@ -29,7 +29,6 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import BaseRole, SwitchPriority, resolve_role_name
 from action.combat.core.role_detect import (
@@ -46,7 +45,6 @@ from action.combat.core.switch import (
     scan_action_tick,
 )
 from action.combat.core.team import GENERIC_CLS_NAME, TEAM_COLORS, TeamSnapshot
-from action.combat.telemetry import CombatTelemetry
 from action.combat.timing import active_delay
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from logger_component import LoggerComponent
@@ -145,7 +143,6 @@ class CombatTask:
         self._hp_zero_since: float | None = None
         self._last_dodge_seen_time: float | None = None
         self.frame: Any | None = None
-        self.snapshot: BattleSnapshot | None = None
 
         self.team: TeamSnapshot | None = None
         self.roles: dict[str, BaseRole] = {}
@@ -157,7 +154,6 @@ class CombatTask:
         self.current_field_since: float = 0.0
 
         self._combat_started_at = 0.0
-        self.telemetry = CombatTelemetry()
         self._retreat_active = False
         self._retreat_next_press_at = 0.0
 
@@ -182,7 +178,6 @@ class CombatTask:
         self.combat_ui_visible = True
         self.logger.info("进入战斗")
         self._combat_started_at = time.monotonic()
-        self.telemetry.reset(now=self._combat_started_at)
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -202,9 +197,7 @@ class CombatTask:
                     self.out_of_combat_reason = exit_reason
                     break
 
-                self._refresh_snapshot()
                 self.perform()
-                self.snapshot = None  # 快照只在当前 tick 有效
                 self._update_retreat()
 
                 if self.combat_check.combat_end_condition(self.context, self):
@@ -224,7 +217,6 @@ class CombatTask:
     def perform(self) -> None:
         """dispatch 当前角色 do_perform。"""
         self.loop_count += 1
-        self.telemetry.loops += 1
         role = self.get_current_role()
         if role is None:
             return
@@ -243,19 +235,6 @@ class CombatTask:
         #    self.switch_cooldown_remaining(),
         #)
         role.perform()
-
-    def _refresh_snapshot(self) -> None:
-        """用本 tick 已截的帧组装感知快照；策略只读快照，不重复截屏。"""
-        role = self.get_current_role()
-        if role is None or self.frame is None:
-            self.snapshot = None
-            return
-        snapshot = role.action.build_snapshot(self.frame)
-        try:
-            qte_colors = self.combat_check.detect_qte_colors(self.context, self)
-        except Exception:  # noqa: BLE001 - QTE 感知失败不应中断战斗
-            qte_colors = []
-        self.snapshot = snapshot.with_qte(tuple(qte_colors))
 
     def _set_team_cls_at(self, color: str, cls_name: str) -> None:
         if self.team is None:
@@ -596,7 +575,6 @@ class CombatTask:
 
     def request_role_switch(self, requester: BaseRole) -> bool:
         """切人统一入口：由 BaseRole.perform(switch) 或 switch_next() 调用。"""
-        self.telemetry.switch_requests += 1
         from_name = resolve_role_name(requester.cls_name)
         if self.is_switch_disabled():
             self.logger.info("切人跳过 [%s]: 换人已关闭（全局选项「战斗换人」）", from_name)
@@ -795,7 +773,6 @@ class CombatTask:
             return False
 
         now = time.monotonic()
-        self.telemetry.switch_successes += 1
         if attacker is not None:
             outgoing = attacker.color.upper()
             self._role_swap_cd_until[outgoing] = now + self.switch_cooldown
@@ -842,9 +819,7 @@ class CombatTask:
         self._hp_zero_since = None
         self._last_dodge_seen_time = None
         reason = self.out_of_combat_reason or "unknown"
-        self.telemetry.exit_reason = reason
         self.logger.info("战斗结束: %s", reason)
-        self.logger.info("战斗遥测: %s", self.telemetry.format_summary())
 
     # ── 后退保底：战斗超时后持续按住后退防卡死（动作在低代码里按平台定义） ──
 
