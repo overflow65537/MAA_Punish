@@ -238,6 +238,38 @@
             "type": "Click"
         },
         "next": [
+            "矩阵_通用覆盖_首发"
+        ]
+    },
+    // 能量 3 的「首发」是纯 OCR 点卡，拿不到角色名 → 直接按「通用作战」覆盖名单：
+    // 矩阵循生没有作战开始前的编队窗口，不覆盖就会沿用上一场（甚至上一个模式）的名字。
+    "矩阵_通用覆盖_首发": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "战斗队伍色位": {
+                        "attach": {
+                            "R": "GeneralFight",
+                            "B": "",
+                            "Y": "",
+                            "names": {
+                                "R": "",
+                                "B": "",
+                                "Y": ""
+                            },
+                            "source": "generic",
+                            "consumed": false
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
             "编入_矩阵循生"
         ]
     },
@@ -620,6 +652,37 @@
         },
         "post_delay": 1000,
         "next": [
+            "矩阵_清色位_事件"
+        ]
+    },
+    // 物归新主换人：同样没有编队窗口，先清空再写（attach 是 merge）。
+    "矩阵_清色位_事件": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "战斗队伍色位": {
+                        "attach": {
+                            "R": "",
+                            "B": "",
+                            "Y": "",
+                            "names": {
+                                "R": "",
+                                "B": "",
+                                "Y": ""
+                            },
+                            "source": "",
+                            "consumed": true
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
             "矩阵_编入_事件"
         ]
     },
@@ -642,6 +705,40 @@
         "post_delay": 1000,
         // 弹窗适配同肉鸽/拟真围剿：编入未拥有的成员（试用卡）会弹「标记提示」，
         // 整屏白蒙版会盖住编队页，不点掉就只会自身重试点到超时。
+        "next": [
+            "矩阵_写色位_事件",
+            "确定编队_矩阵循生",
+            "编队完成_矩阵循生",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "矩阵_编入_事件"
+        ]
+    },
+    // 编入成功后的记账：只写不点（recognition 与「矩阵_编入_事件」同一屏的编入按钮），
+    // 写完把 next 接回主链，所以链序与改动前一致。
+    "矩阵_写色位_事件": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1041,
+                    617,
+                    116,
+                    68
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "点击精通等级低于12的人物"
+                }
+            }
+        },
         "next": [
             "确定编队_矩阵循生",
             "编队完成_矩阵循生",
@@ -1721,7 +1818,8 @@
             "allow_trial": true
         },
         "next": [
-            "编入_矩阵循生"
+            "矩阵_清色位_首发",
+            "编入_首发_矩阵循生"
         ]
     },
     "链路崩溃_reco": {
@@ -1778,6 +1876,95 @@
         "next": [
             "开始演算",
             "转场_矩阵循生"
+        ]
+    },
+    // 能量 4 的「首发」走 SelectRole（拿到角色名），但矩阵没有作战开始前的编队窗口，
+    // 只能自己把选人结果写进「战斗队伍色位」。先清空（attach 是 merge，不清会留下
+    // 上一场的 B/Y），编入成功后写 R 位。
+    "矩阵_清色位_首发": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "战斗队伍色位": {
+                        "attach": {
+                            "R": "",
+                            "B": "",
+                            "Y": "",
+                            "names": {
+                                "R": "",
+                                "B": "",
+                                "Y": ""
+                            },
+                            "source": "",
+                            "consumed": true
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "编入_首发_矩阵循生"
+        ]
+    },
+    "编入_首发_矩阵循生": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1008,
+                    578,
+                    175,
+                    142
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "矩阵_写色位_首发",
+            "编队完成_矩阵循生",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "编入_首发_矩阵循生"
+        ]
+    },
+    // 只写不点：编入成功后同一屏还能认到「编入」，写选人结果（source 指向 SelectRole 节点）。
+    "矩阵_写色位_首发": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1041,
+                    617,
+                    116,
+                    68
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "WriteTeamSlot",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "选择角色程序_矩阵循生"
+                }
+            }
+        },
+        "next": [
+            "编队完成_矩阵循生",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "编入_首发_矩阵循生"
         ]
     },
     "开始演算": {
