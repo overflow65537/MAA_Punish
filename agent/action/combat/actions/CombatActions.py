@@ -368,23 +368,14 @@ class CombatActions:
         if combat is not None:
             combat.telemetry.ball_eliminations += count
 
-    def ball_elimination_target(
-        self,
-        target: int | EliminationPlan = 2,
-        center: tuple[int, int] | None = None,
-    ):
+    def ball_elimination_target(self, target: int | EliminationPlan = 2):
         """
-        指定消球位置。
-        传入 `plan_signal_ball_elimination()` 的返回值即可按检测圆心点击；
-        传整数则按固定槽位（兼容旧调用方）。圆心不跨帧复用。
+        指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
+        传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
         :param target: 消球位置（1~8）或 EliminationPlan，默认2；负数按绝对值处理
-        :param center: 可选，直接指定点击圆心（屏幕/控制器坐标）
         """
         if isinstance(target, EliminationPlan):
-            plan = target
-            target = plan.target
-            if center is None:
-                center = plan.center_for()
+            target = target.target
         effective = abs(target)
         if effective == 0:
             effective = 2
@@ -392,22 +383,7 @@ class CombatActions:
             return False
         self._auto_dodge(self._get_image())
         node = f"消球{effective}"
-        click_center = center
-        if click_center is not None:
-            override = {
-                node: {
-                    "action": {
-                        "param": {"target": [int(click_center[0]), int(click_center[1])]}
-                    }
-                }
-            }
-            try:
-                result = self.context.run_action(node, pipeline_override=override)
-            except _RECOGNITION_INFRA_ERRORS:
-                self.logger.exception("圆心点击失败，回退固定槽位 %s", node)
-                result = self.context.run_action(node)
-        else:
-            result = self.context.run_action(node)
+        result = self.context.run_action(node)
         self._record_ball_elimination()
         self._invalidate_frame()
         return result
@@ -598,10 +574,8 @@ class CombatActions:
         if ignore_slots:
             observations = [o for o in observations if o.slot not in ignore_slots]
 
-        centers: dict[int, tuple[int, int]] = {}
         if observations:
             ball_list = ball_color_sequence(observations)
-            centers = {obs.slot: obs.center for obs in observations}
             self.logger.debug("HSV 球色: %s", ball_list)
         else:
             if self.template == {}:
@@ -621,7 +595,7 @@ class CombatActions:
             self.logger.exception("消球决策异常")
             return EliminationPlan(0)
         self.logger.info("最终目标球: %s", target)
-        return EliminationPlan(target, centers)
+        return EliminationPlan(target)
 
     def Arrange_Signal_Balls(self, target_ball: str = "any") -> int:
         """兼容旧接口：只返回目标槽；圆心请改用 `plan_signal_ball_elimination()`。"""
@@ -646,18 +620,14 @@ class CombatActions:
 
         if observations:
             sequence = ball_color_sequence(observations)
-            centers = {obs.slot: obs.center for obs in observations}
         elif self.template:
             sequence = self._detect_signal_ball_status(image)
-            centers = {}
         else:
             sequence = [None] * SIGNAL_BALL_SLOT_COUNT
-            centers = {}
 
         role = getattr(self, "_role", None)
         return BattleSnapshot(
             ball_sequence=tuple(sequence),
-            ball_centers=centers,
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
             energy_value=energy_bar_value(image),

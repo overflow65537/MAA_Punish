@@ -21,7 +21,6 @@ BallColor = str | None
 @dataclass(frozen=True)
 class BattleSnapshot:
     ball_sequence: tuple[BallColor, ...] = ()
-    ball_centers: Mapping[int, tuple[int, int]] = field(default_factory=dict)
     ball_count: int = 0
     energy_ready: bool = False
     energy_value: int = 0
@@ -43,4 +42,4 @@ class BattleSnapshot:
         """从快照生成消球计划；支持策略样式与形态球色转换（Step 3）。"""
         sequence = resolve_ball_colors(list(self.ball_sequence), ball_transform)
         target = find_elimination_target(sequence, target_ball, style=style)
-        return EliminationPlan(target, dict(self.ball_centers))
+        return EliminationPlan(target)
