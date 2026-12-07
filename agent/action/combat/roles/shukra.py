@@ -122,14 +122,14 @@ class Shukra(BaseRole):
             self._finish_clear_core()
             return
 
-        target = self.action.Arrange_Signal_Balls("any")
-        if target > 0:
-            self.action.ball_elimination_target(target)
+        plan = self.action.plan_signal_ball_elimination("any")
+        if plan.target > 0:
+            self.action.ball_elimination_target(plan)
             self.action.logger.info("启明: 三消")
             self.phase = "clear_ball1"
             return
-        if target < 0:
-            self.action.ball_elimination_target(abs(target))
+        if plan.target < 0:
+            self.action.ball_elimination_target(plan)
             return
 
     def _phase_clear_ball1(self) -> None:
