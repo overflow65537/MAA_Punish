@@ -31,6 +31,7 @@ from action.basics.selection.params import normalize_pick, resolve_params
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
+    WEIGHT_PICK,
     PickRequest,
     PickResult,
     RolePicker,
@@ -88,9 +89,9 @@ class SelectRole(CustomAction):
             return CustomAction.RunResult(success=False)
 
         element = str(params.get("element") or "").strip()
-        # 只有"按名字找卡"才切元素 tab；@max_power / @mastery_unfinished 是扫全表挑一张，
-        # 切 tab 会把候选筛掉（肉鸽/矩阵的池子本来就该在"全部"里挑）。
-        if not element and target not in (MAX_POWER, MASTERY_UNFINISHED):
+        # 只有"按名字找卡"才切元素 tab；@weight / @max_power / @mastery_unfinished 是
+        # 扫全表挑一张，切 tab 会把候选筛掉（肉鸽/矩阵的池子本来就该在"全部"里挑）。
+        if not element and target not in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
             element = derive_element(ROLE_ACTIONS.get(base_name(target)))
 
         request = PickRequest(

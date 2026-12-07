@@ -9,6 +9,9 @@ import random as module_random
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
+    WEIGHT_PER_ATTRIBUTE,
+    WEIGHT_PER_GENERATION,
+    WEIGHT_PICK,
     PickRequest,
     PickResult,
     RolePicker,
@@ -25,13 +28,17 @@ ROLES = {
     "露西亚·逆冕": {
         "name": "逆冕",
         "template": ["t/逆冕.png"],
-        "metadata": {"ice": 100},
+        "metadata": {"ice": 100, "generation": 1},
     },
-    "里·超刻": {"name": "超刻", "template": ["t/超刻.png"], "metadata": {"fire": 100}},
+    "里·超刻": {
+        "name": "超刻",
+        "template": ["t/超刻.png"],
+        "metadata": {"fire": 100, "generation": 2},
+    },
     "赛琳娜·希声": {
         "name": "希声",
         "template": ["t/希声.png"],
-        "metadata": {"ice": 100},
+        "metadata": {"ice": 100, "generation": 3},
     },
 }
 
@@ -291,6 +298,111 @@ class TestMaxPower:
         assert result.ok is False
 
 
+class _ScoredContext(_PickContext):
+    """同一张卡被多个角色模板命中时按给定分数返回（验证"留分最高的"）。"""
+
+    def __init__(self, cards, scores, **kwargs):
+        super().__init__(cards, **kwargs)
+        self.scores = scores
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if entry != "识别角色":
+            return super().run_recognition(entry, image, pipeline_override)
+        template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+        wanted = set(template) if isinstance(template, (list, tuple)) else {template}
+        hits = [c for c in self.cards if wanted & set(c["template"])]
+        if not hits:
+            return _result([])
+        box = hits[0]["box"]
+        best = FakeBestResult(box=box, score=self.scores.get(hits[0]["name"], 0.0))
+        return FakeRecognitionResult(hit=True, best_result=best, filtered_results=[best])
+
+
+class TestWeightPick:
+    """肉鸽选人：先按角色权重（代数）挑人，同一角色多张卡时再比战力。"""
+
+    def test_generation_beats_power(self):
+        """代数高的角色胜出，哪怕它的战力低得多（超刻 1794 对 艾拉 5606 的场景）。"""
+        context = _PickContext(
+            [
+                _card("赛琳娜·希声", OWNED, power=1794),
+                _card("露西亚·逆冕", OTHER, power=5606),
+            ],
+            detail_texts=["希声"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is True
+        assert result.name == "赛琳娜·希声"
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_same_generation_picks_higher_power(self):
+        roles = {
+            "露西亚·逆冕": {**ROLES["露西亚·逆冕"], "metadata": {"generation": 1}},
+            "里·超刻": {**ROLES["里·超刻"], "metadata": {"generation": 1}},
+        }
+        context = _PickContext(
+            [
+                _card("露西亚·逆冕", OWNED, power=4000),
+                _card("里·超刻", OTHER, power=6000),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, roles).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is True
+        assert result.name == "里·超刻"
+        assert context.tasker.controller.clicks == [(130, 440)]
+
+    def test_same_character_uses_higher_power_card(self):
+        """同一角色出现本体 / 试用两张卡时，点战力最高的那张。"""
+        context = _PickContext(
+            [
+                _card("里·超刻", TRIAL, trial=True, power=1794),
+                _card("里·超刻", OWNED, power=2600),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is True
+        assert result.name == "里·超刻"
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_weight_is_generation_only(self):
+        picker = RolePicker(_PickContext([]), ROLES)
+
+        assert picker._role_weight("里·超刻") == 2 * WEIGHT_PER_GENERATION
+        assert picker._role_weight("露西亚·逆冕", "ice") == (
+            WEIGHT_PER_GENERATION + 100 * WEIGHT_PER_ATTRIBUTE
+        )
+        assert picker._role_weight("查无此人") == 0
+
+    def test_page_cards_keeps_best_score_per_box(self):
+        """同一张卡被两个模板命中（0.88 / 0.60）时留分高的，别让误配决定选谁。"""
+        context = _ScoredContext(
+            [
+                _card("里·超刻", OWNED),
+                _card("赛琳娜·希声", OWNED),
+            ],
+            scores={"里·超刻": 0.88, "赛琳娜·希声": 0.60},
+        )
+
+        cards = RolePicker(context, ROLES)._page_cards(None)
+
+        assert [role for role, _box in cards] == ["里·超刻"]
+
+    def test_no_recognized_card_returns_false(self):
+        context = _PickContext([])
+
+        result = RolePicker(context, ROLES).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is False
+
+
 class TestMastery:
     def test_picks_first_unfinished(self):
         context = _PickContext(
@@ -530,6 +642,22 @@ class TestRetryRound:
         )
 
         result = picker.pick(PickRequest("@max_power", max_pages=3))
+
+        assert result.ok is False
+        assert len(rounds) == 1
+
+    def test_weight_does_not_retry(self, monkeypatch):
+        context = _PickContext([])
+        picker = RolePicker(context, ROLES)
+        rounds = []
+
+        monkeypatch.setattr(
+            picker,
+            "_search_pages",
+            lambda request: (rounds.append(1), (None, 0))[1],
+        )
+
+        result = picker.pick(PickRequest(WEIGHT_PICK, max_pages=3))
 
         assert result.ok is False
         assert len(rounds) == 1

@@ -224,11 +224,15 @@ class TestCageChannel:
             assert "选择角色程序" not in params, f"{name} 还在写旧节点"
 
     def test_legacy_node_has_no_cage_or_element(self, nodes):
-        """旧节点只留给肉鸽 1/2/4 当 @max_power 入口，不该再承载 cage/element。"""
+        """旧节点只留给肉鸽 1/2/4 当 @weight 入口，不该再承载 cage/element。"""
         attach = nodes["选择角色程序"]["attach"]
 
         assert "cage" not in attach
         assert "need_element" not in attach
+
+    def test_legacy_node_picks_by_weight(self, nodes):
+        """肉鸽先按角色权重（代数）挑人，不是按战力最大值。"""
+        assert nodes["选择角色程序"]["attach"]["pick"] == "@weight"
 
 
 class TestStaminaFallback:
