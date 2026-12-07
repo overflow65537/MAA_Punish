@@ -683,11 +683,17 @@
         }
     },
     "点击作战开始": {
-        "action": {
-            "type": "Click",
+        "recognition": {
+            "type": "And",
             "param": {
-                "target": "作战开始"
+                "all_of": [
+                    "作战开始识别",
+                    "作战开始背景颜色识别"
+                ]
             }
+        },
+        "action": {
+            "type": "Click"
         },
         "post_delay": 5000
     },
