@@ -18,13 +18,23 @@
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 
 SIDES = ("left", "right", "top", "bottom")
+
+
+def ts_seconds(s: str) -> float:
+    """'2026-12-07 21:50:50.932' -> epoch 秒（用于同帧窗口）。"""
+    try:
+        return datetime.strptime(s, "%Y-%m-%d %H:%M:%S.%f").timestamp()
+    except Exception:
+        return 0.0
 
 
 def norm_expected(exp) -> list:
@@ -192,7 +202,80 @@ def main() -> int:
                     "clip_sides": clip_sides(box, ic) if ic else ["all"],
                     "cropped_results": cropped,
                     "stats": dict(stats.get(node_name, {"n": 0, "ok": 0})),
+                    "source": "self",
                 })
+
+    # ---- 帧级对撞：同一帧里**别的节点** cache 到的完整文本，被本节点 ROI 裁掉 ----
+    # 为什么需要：批量 OCR 的 cache 是按节点 ROI 裁的，节点自己 cache 里可能只有残字
+    # （典型：下一步 -> 只剩「步」），上面那轮就抓不到。用同帧其它节点的 cache 补。
+    frame_texts = defaultdict(list)
+    for e in events:
+        src = None
+        if e.get("kind") == "ocr_cache":
+            src = e.get("cached")
+        elif e.get("kind") == "ocr_analyze":
+            src = e.get("cache")
+        if not isinstance(src, list):
+            continue
+        for c in src:
+            if isinstance(c, dict) and c.get("box"):
+                frame_texts[e["ts"]].append((c.get("text") or "", c["box"]))
+    fkeys = sorted(frame_texts, key=ts_seconds)
+    fts = [ts_seconds(k) for k in fkeys]
+
+    def nearby(ts: str, win: float = 1.5):
+        t0 = ts_seconds(ts)
+        i = bisect.bisect_left(fts, t0 - win)
+        out = []
+        while i < len(fts) and fts[i] <= t0 + win:
+            out.extend(frame_texts[fkeys[i]])
+            i += 1
+        return out
+
+    node_rois = {}
+    for name, ent in index.items():
+        reco = ent["node"].get("recognition") or {}
+        if reco.get("type") != "OCR":
+            continue
+        p = reco.get("param") or {}
+        roi = p.get("roi")
+        expected = norm_expected(p.get("expected"))
+        if isinstance(roi, list) and len(roi) == 4 and roi != [0, 0, 0, 0] and expected:
+            node_rois[name] = (roi, expected, ent["file"])
+
+    for e in events:
+        if e.get("kind") != "ocr_analyze":
+            continue
+        name = e.get("name")
+        cfg = node_rois.get(name)
+        if not cfg:
+            continue
+        roi, expected, file_ = cfg
+        for text, box in nearby(e["ts"]):
+            if not text or not text_matches(text, expected):
+                continue
+            ic = inter(box, roi)
+            if ic is None or ic[2] * ic[3] >= box[2] * box[3]:
+                continue
+            key = ("frame", name, tuple(box))
+            if key in seen:
+                continue
+            seen.add(key)
+            clips.append({
+                "ts": e["ts"],
+                "node": name,
+                "file": file_,
+                "roi": roi,
+                "expected": expected,
+                "cache_text": text,
+                "cache_box": box,
+                "cache_score": None,
+                "crop_box": ic,
+                "clip_sides": clip_sides(box, ic),
+                "cropped_results": [],
+                "stats": dict(stats.get(name, {"n": 0, "ok": 0})),
+                "source": "frame",
+            })
 
     # ---- 零命中 + 有裁剪证据 = 高置信 ----
     with open(os.path.splitext(args.out)[0] + ".json", "w", encoding="utf-8") as f:
@@ -208,8 +291,10 @@ def main() -> int:
         if st["n"] < args.min_hits:
             continue
         side_counter = Counter()
+        src_counter = Counter()
         for c in cs:
             side_counter[tuple(c["clip_sides"])] += 1
+            src_counter[c.get("source", "self")] += 1
         first = cs[0]
         rows.append({
             "node": node,
@@ -220,6 +305,7 @@ def main() -> int:
             "ok": st["ok"],
             "clips": len(cs),
             "sides": side_counter.most_common(1)[0][0],
+            "sources": "/".join(f"{k}{v}" for k, v in src_counter.most_common()),
             "sample": f'{first["cache_text"]}{first["cache_box"]} -> {first["crop_box"]}'
                       f'{" | " + str(first["cropped_results"][:2]) if first["cropped_results"] else ""}',
             "dead": st["ok"] == 0,
@@ -235,19 +321,21 @@ def main() -> int:
     lines.append(f"- 节点索引：`{args.node_index}`")
     lines.append(f"- 参与统计的节点：{len(agg)}，其中「零命中且有裁字证据」{len(dead)} 个\n")
     lines.append("## A. 零命中 + 裁字证据（优先修）\n")
-    lines.append("| 节点 | 文件 | ROI | expected | 命中/尝试 | 裁字次数 | 裁剪侧 | 证据 |")
-    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| 节点 | 文件 | ROI | expected | 命中/尝试 | 裁字次数 | 来源 | 裁剪侧 | 证据 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in dead:
         lines.append(f'| `{r["node"]}` | `{r["file"]}` | `{r["roi"]}` | `{r["expected"]}` | '
-                     f'**{r["ok"]}/{r["hits"]}** | {r["clips"]} | {r["sides"]} | {r["sample"]} |')
+                     f'**{r["ok"]}/{r["hits"]}** | {r["clips"]} | {r["sources"]} | {r["sides"]} | {r["sample"]} |')
     lines.append("\n## B. 有命中但仍在裁字（风险项，观察）\n")
-    lines.append("| 节点 | 文件 | ROI | expected | 命中/尝试 | 裁字次数 | 裁剪侧 |")
-    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| 节点 | 文件 | ROI | expected | 命中/尝试 | 裁字次数 | 来源 | 裁剪侧 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in weak[:40]:
         lines.append(f'| `{r["node"]}` | `{r["file"]}` | `{r["roi"]}` | `{r["expected"]}` | '
-                     f'{r["ok"]}/{r["hits"]} | {r["clips"]} | {r["sides"]} |')
+                     f'{r["ok"]}/{r["hits"]} | {r["clips"]} | {r["sources"]} | {r["sides"]} |')
     lines.append("\n## 说明\n")
     lines.append("- `裁剪侧` 指 cache 框被 ROI 切掉的方向；避让屏上通常是**朝屏幕中心的那一侧**（内缘）。")
+    lines.append("- `来源`：`selfN` = 本节点自己的 cache 命中的完整文本；`frameN` = 同一帧其它节点 cache 到的完整文本"
+                 "（节点自己的 cache 已被裁时靠它发现，典型是「下一步」只剩一个字）。")
     lines.append("- 修法见 SKILL.md「修复口径」：外缘贴屏幕边不动，内缘外扩并留白。")
     lines.append("- 零命中 ≠ 一定是裁字：还要用 on_error 截图确认目标确实在该界面（见 SKILL.md 假阳性清单）。")
 

@@ -26,12 +26,17 @@ description: 审计并修复 MaaFramework 项目在避让屏/异形屏（挖孔�
 
 ## 三条硬判据（必须同时满足，才能说「确认是这个 bug」）
 
-1. **同帧证据**：日志证明字是被 ROI 切的，而不是没渲染出来。两种形态：
+1. **同帧证据**：日志证明字是被 ROI 切的，而不是没渲染出来。三种形态：
    - 批量 OCR：`OCR using batch cache [name=X] [cached=[{"box":…,"text":"完整文本"}]]`
      后面紧跟 `predict_batch_rec … [results=[{"text":"残字"}]]`，
      且残字框 = cached 框 ∩ ROI（框的左/右边正好等于 ROI 的边）；
    - 只认/已裁 cache：`[OCRer.cpp][L90] X [cache_=[…"残字"…]] [expected=[…]]`，
-     同时截图证明该处是完整文本。
+     同时截图证明该处是完整文本；
+   - **帧级**：节点自己的 cache 也是按 ROI 裁的（典型：`下一步` 只剩「步」），
+     这时用**同一帧其它节点 cache 到的完整文本**对撞——`clip_scan.py` 的 `来源=frameN`
+     就是这条；连帧级 cache 都没有时，再用全帧 OCR 探一次
+     （on_error PNG 当屏幕、`roi=(0,0,1280,720)`、`expected=目标文本`），
+     现成写法见 `debug/roi_clip_1207/verify_roi_221453.py` 的 probe 段。
 2. **该命中**：该节点在这个界面确实应该命中（不是状态不符），且命中率 0 或显著低于同类节点
    （`reco` 统计里的 `ok/n`）。
 3. **改完可验证**：新 ROI 在同一帧命中；在互斥画面上不误命中。
@@ -81,7 +86,8 @@ python "$s\render_roi.py" <on_error.png> --roi 850,510,430,210 --box 867,559,40,
 `uv run --with opencv-python --with numpy python render_roi.py …`）。
 
 `clip_scan.py` 输出 `clip_report.md`（人读）+ `clip_report.json`（含每条证据），
-按「零命中 + 裁字」优先、「有命中但已裁到边缘」次之排序。
+按「零命中 + 裁字」优先、「有命中但已裁到边缘」次之排序；`来源` 列区分
+`selfN`（本节点自己的 cache）与 `frameN`（同帧其它节点 cache），后者专治「cache 自身已被裁」。
 
 ## 偏移模型怎么量（不要照抄历史数字）
 
