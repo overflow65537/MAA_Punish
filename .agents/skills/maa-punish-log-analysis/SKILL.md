@@ -68,7 +68,7 @@ description: 分析用户给出的本地日志目录或日志文件路径，结�
 
 如果现象是「某个任务固定卡在同一界面，20 秒后超时」，而 `on_error/` 截图里目标文字或按钮**清晰可见**，那多半不是流程问题，而是 **ROI 内缘把字裁掉了**（异形屏/避让屏把 UI 收进居中安全区、换了设备或分辨率漂移）。
 
-这类问题有固定的取证与修复口径（三条硬判据、外缘不动内缘外扩、四类假阳性），交给 `$maa-roi-clip-audit`：它带节点索引、on_error 事件抽取、裁字扫描和 ROI 出图确认四个脚本。**不要**在这里凭截图目测改 ROI。
+这类问题有固定的取证与修复口径（三条硬判据、外缘不动内缘外扩、四类假阳性），交给 `$maa-roi-clip-audit`：它的四个脚本在 `.agents/skills/maa-roi-clip-audit/scripts/`（日志事件扫描 `scan_maafw_log.py`、节点索引 `node_index.py`、裁字对撞 `clip_scan.py`、ROI 出图 `render_roi.py`）。**不要**在这里凭截图目测改 ROI。
 
 本项目的日志目录名与上表不同（`log/maafw*.log`、`log/on_error/*.png`、`log/run/*.jsonl`、`device_info.txt`、`export_skipped.txt`）；用 `$maa-roi-clip-audit` 时按它的结构说明取文件。
 
