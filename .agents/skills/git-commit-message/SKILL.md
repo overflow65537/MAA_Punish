@@ -1,7 +1,6 @@
 ---
 name: git-commit-message
 description: Generate precise git commit messages for this repository from staged or working tree diffs. Use when the user asks for commit messages, 提交信息, 提交说明, commit 文案, git commit, staged changes, or wants to summarize code changes in this project's existing style.
-disable-model-invocation: true
 ---
 
 # Git Commit Message
