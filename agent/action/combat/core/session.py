@@ -605,7 +605,9 @@ class CombatTask:
     def _update_retreat(self) -> None:
         """超时后按脉冲后退：到点先松开，再按 RETREAT_REPRESS_S 的节奏按一次。"""
         now = time.monotonic()
-        if self._combat_started_at <= 0:
+        # 0.0 是「未进战 / 已退战」的哨兵值；不能用 <= 0 判断——monotonic 在刚启动的
+        # 容器上只有几十秒，此刻回推进战时刻会得到负值，会被误当成没进战。
+        if self._combat_started_at == 0.0:
             return
 
         if self._retreat_pressing and now >= self._retreat_release_at:
