@@ -40,8 +40,12 @@ NOTIFY_NODE = "custom通知"
 
 
 def notify(context: Context, message: str) -> None:
-    """往消息区推一条提示；任何失败都只记日志，绝不让战斗流程中断。"""
-    logger.info("%s", message)
+    """往消息区推一条提示；任何失败都只记日志，绝不让战斗流程中断。
+
+    只走 focus 通道（与 Notice / RedmeeCode / ReadRoiZone 的播报一致）：宿主会把
+    agent 里 INFO 级的 logging 记录也桥接进日志面板，同一句话再 ``logger.info``
+    一遍，用户就会看到两张一模一样的卡。
+    """
     try:
         context.override_pipeline(
             {NOTIFY_NODE: {"focus": {"Node.Recognition.Succeeded": message}}}
