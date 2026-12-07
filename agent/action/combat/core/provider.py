@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
@@ -53,11 +54,17 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 COMBAT_HP_NODE = "检查血量"
+# 血量上限的经验上界：正常玩法（含高难/肉鸽）几乎不会超过 2 万，超过就是串读。
+# 这条同时挡住两个分支里的伪造上限（「0/568455」「0568455」这类），代价是
+# 万一某个模式真的超过 2 万，读数会被当成「读不到」——需要时调大这里即可。
+HP_MAX_PLAUSIBLE = 20000
 _HP_FRACTION_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
 # 阵亡后血量显示成 0/8455，OCR 经常把斜杠吞掉读成「08455」。节点自身的
-# expected 只放行 N/M，这种读数会被过滤成「未识别」，血量归零退战就永远
-# 触发不了（实测战斗卡死 9 分 48 秒），所以这里单独认一下斜杠丢失的归零读数。
-_HP_ZERO_NO_SLASH_RE = re.compile(r"^\s*0\s*[/|]?\s*(\d{3,})\s*$")
+# expected 只放行 N/M，这种读数会被过滤成「未识别」，血量归零退战（见
+# CombatCheck.on_combat_check）就永远触发不了（实测战斗卡死 9 分 48 秒），
+# 所以这里单独认一下斜杠丢失的归零读数。
+# 尾巴按 3~5 位收口：6 位以上连上限的位数都不对，直接不认。
+_HP_ZERO_NO_SLASH_RE = re.compile(r"^\s*0\s*[/|]?\s*(\d{3,5})\s*$")
 # 严格节点没命中时，去掉 expected 再看一次 OCR 原文（用宽松 expected 覆盖节点）
 _HP_LOOSE_OVERRIDE: dict[str, Any] = {
     COMBAT_HP_NODE: {"recognition": {"param": {"expected": r"\d+"}}},
@@ -65,15 +72,33 @@ _HP_LOOSE_OVERRIDE: dict[str, Any] = {
 
 
 def parse_hp_pair(text: str) -> tuple[int | None, int | None]:
-    """从「当前/上限」OCR 文本解析 (当前, 上限)；无法解析的位置返回 None。"""
+    """
+    从「当前/上限」OCR 文本解析 (当前, 上限)；无法解析或读数不可信时返回 (None, None)。
+
+    不可信的读法都按「读不到」处理（调用方据此保持上一次状态，而不是当成活着）：
+    - 当前值 > 上限：血量不可能超过上限，必是串读（如「85455/8455」）；
+    - 上限 ≤ 0 或 > HP_MAX_PLAUSIBLE：真实血量上限不会落在区间外
+      （如「0/568455」，这种伪造上限会触发一次假的「场上换人了」）；
+    - 当前值带前导 0（如「05/8455」）：HUD 不会这么显示，是「0/xxxx」被吞掉/串了
+      一位，真实值到底是 0 还是 5 说不清，不猜。
+    """
     raw = str(text or "")
     match = _HP_FRACTION_RE.search(raw)
     if match is not None:
-        return int(match.group(1)), int(match.group(2))
+        current_raw, max_raw = match.group(1), match.group(2)
+        if len(current_raw) > 1 and current_raw.startswith("0"):
+            return None, None
+        current, max_hp = int(current_raw), int(max_raw)
+        if max_hp <= 0 or max_hp > HP_MAX_PLAUSIBLE or current > max_hp:
+            return None, None
+        return current, max_hp
     # 斜杠丢失的归零读数：0/8455 读成 "08455" / "0 8455" / "0|8455"
     match = _HP_ZERO_NO_SLASH_RE.match(raw)
     if match is not None:
-        return 0, int(match.group(1))
+        max_hp = int(match.group(1))
+        if max_hp <= 0 or max_hp > HP_MAX_PLAUSIBLE:
+            return None, None
+        return 0, max_hp
     return None, None
 
 
@@ -176,6 +201,15 @@ class BaseCombatCheck(ABC):
 class CombatCheck(BaseCombatCheck):
     """战斗识别实现。在此类中编写/调整识别逻辑。"""
 
+    # 血量归零兜底：血量连续读到 0 超过该秒数就退战，把控制权交回低代码。
+    # 死亡/重启面板常盖不住右上角「战斗中」和底部闪避键，两条 combat_ui_lost
+    # 判据都不会触发，框架会在已经结束的战斗上一直空打（厄愿潮声单人死亡实测
+    # 空转 82 秒）。正常阵亡换人只有 1~3 秒，这个阈值不会误伤。
+    ZERO_HP_RETREAT_AFTER_S = 8.0
+
+    def __init__(self) -> None:
+        self._zero_hp_since: float | None = None
+
     def in_combat(self, context: Context, combat: CombatTask) -> bool:
         """
         是否识别到战斗 UI。
@@ -196,6 +230,45 @@ class CombatCheck(BaseCombatCheck):
         image = self._get_frame(context, combat)
         result = context.run_recognition("返回主菜单", image)
         return bool(result and result.hit)
+
+    def on_combat_check(self, context: Context, combat: CombatTask) -> bool:
+        """
+        血量归零守卫：血量连续读到 0 超过 ZERO_HP_RETREAT_AFTER_S 就退战。
+
+        为什么需要它：阵亡后游戏只会在还有存活角色时自动换人；单人队（肉鸽）
+        或最后一人阵亡时，死亡/重启面板往往压不住「战斗中」模板和闪避键，两条
+        combat_ui_lost 判据都不触发，框架会在一个已经结束的战斗上一直空打。
+        退战把控制权交回低代码，由「重启」「放弃战斗」等节点收尾。
+
+        读数语义（读不到 ≠ 还活着）：
+        - 读到 > 0：清零计时；
+        - 读不到（None）：既不推进也不清零——阵亡后面板常压住血量区，偶发
+          读失败不该让倒计时重新开始；
+        - 读到 0：开始/继续计时，超时返回 False（reason 落
+          on_combat_check_failed）。
+        """
+        hp = combat.field.hp_current
+        if hp is None:
+            return True
+        if hp > 0:
+            self._zero_hp_since = None
+            return True
+
+        now = time.monotonic()
+        if self._zero_hp_since is None:
+            self._zero_hp_since = now
+            return True
+        elapsed = now - self._zero_hp_since
+        if elapsed < self.ZERO_HP_RETREAT_AFTER_S:
+            return True
+
+        logger.info(
+            "血量归零持续 %.1fs (阈值 %.1fs)，判定无法复活，退战",
+            elapsed,
+            self.ZERO_HP_RETREAT_AFTER_S,
+        )
+        self._zero_hp_since = None
+        return False
 
     def detect_team(self, context: Context, combat: CombatTask) -> TeamSnapshot | None:
         """

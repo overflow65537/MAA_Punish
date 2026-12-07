@@ -675,7 +675,8 @@ class CombatTask:
         """
         更新战斗 UI 可见状态并判断是否应退战。
 
-        角色阵亡由游戏自动换人/自动退出，框架不靠「血量归零」退战；
+        角色阵亡由游戏自动换人/自动退出；框架不把「瞬时归零」当阵亡，血量
+        持续归零的兜底在 ``CombatCheck.on_combat_check``（provider.py）。
         这里只看 in_combat（含 idle 闪避键超时）→ in_outer_interface → 8 秒丢失超时。
         """
         if self.combat_check.in_combat(self.context, self):
