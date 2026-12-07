@@ -281,11 +281,6 @@ ROLE_ACTIONS = {
             "blue": {"识别信号球": {"template": ["信号球/霁梦蓝球.png"]}},
             "yellow": {"识别信号球": {"template": ["信号球/霁梦黄球.png"]}},
         },
-        # 霁梦的形态/白球/能量判据都在 1280×720 真机用 HSV 标定过，
-        # 显式启用 HSV 优先；其它角色默认 template_only（安全）。
-        "profile": {
-            "vision": "hsv_aligned",
-        },
     },
     "布偶熊·骇影": {
         "name": "骇影",

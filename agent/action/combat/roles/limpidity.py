@@ -315,7 +315,7 @@ class Limpidity(BaseRole):
 
     def _phase_p2_white(self) -> None:
         """攒白球：有白球直接点镜刃球；没有才消 2 组蓝三消（每组 +2 白球）。"""
-        snapshot, form = self._sense()
+        _, form = self._sense()
         if form == FORM_P1:
             # 二段大已放（球转回红黄）→ 回常态
             self.action.logger.info("霁梦: 已回到常态形态")
@@ -455,7 +455,7 @@ class Limpidity(BaseRole):
     def _phase_p2_settle(self) -> None:
         """二段大演出后等待：球转回红黄才回常态；超时也回（避免卡死）。"""
         time.sleep(_SETTLE_POLL_SEC)
-        snapshot, form = self._sense()
+        _, form = self._sense()
         if form == FORM_P1:
             self.action.logger.info("霁梦: 形态已回常态")
             self.phase = "idle"
