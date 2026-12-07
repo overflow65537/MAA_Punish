@@ -28,7 +28,6 @@ __all__ = [
     "detect_form",
     "white_ball_count",
     "ult2_energy_ready",
-    "white_balls_from_lamp_hits",
 ]
 
 FORM_P1 = "P1"
@@ -129,13 +128,3 @@ def ult2_energy_ready(image, hsv=None) -> bool:
     blue_fill = inner & (h_ >= 90) & (h_ <= 130) & (s_ >= 50) & (v_ >= 80)
     ratio = float(blue_fill.sum()) / float(inner.sum())
     return ratio >= _ULT2_FILL_MIN
-
-
-def white_balls_from_lamp_hits(hits: int) -> int:
-    """白球指示灯计数：命中数归一化到 0~4。
-
-    早期版本依赖 pipeline 逐灯节点「霁梦_白球灯1~4」，但这些节点从未
-    写进 resource/；现统一走 numpy HSV 的 white_ball_count()，本函数
-    只保留为「已有命中数」的归一化工具。
-    """
-    return min(4, max(0, int(hits)))

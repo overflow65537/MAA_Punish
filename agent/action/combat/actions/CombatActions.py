@@ -116,6 +116,12 @@ class CombatActions:
         self._hsv_frame = image
         return self._hsv_cache
 
+    def hsv_frame(self, image: Any | None = None) -> Any:
+        """当前帧的 HSV（帧级缓存，公开给角色判据复用，避免反射调私有方法）。"""
+        if image is None:
+            image = self._get_image(fresh=True)
+        return self._cached_hsv(image)
+
     def _invalidate_frame(self) -> None:
         combat = self._combat_task()
         if combat is not None:
@@ -557,6 +563,39 @@ class CombatActions:
         #self.logger.info("信号球状态: %s", ball_status)
         return ball_status
 
+    def _role_vision(self) -> str:
+        """当前角色的识别源策略（无角色上下文时退回 auto，保证泛用角色可用）。"""
+        role = getattr(self, "_role", None)
+        profile = getattr(role, "profile", None)
+        return getattr(profile, "vision", "auto")
+
+    def _observations(self, image: Any) -> list:
+        """统一的球色识别入口：按角色 vision 决定 HSV / 模板，返回颜色序列。
+
+        这是快照路径与消球决策路径**共用的唯一策略点**——识别源在这里定，
+        避免同一个类里出现两套互相矛盾的识别顺序。
+
+        - `hsv_aligned` / `auto`：numpy HSV 逐槽投票优先（帧级缓存），
+          未命中回退模板；
+        - `template_only`：只走模板（识别信号球 + skill_template）；
+          **模板未配置时自动退回 HSV**——泛用角色没有 skill_template，
+          纯模板路径会得到全 None 序列导致从不消球（评审 N1）。
+        """
+        vision = self._role_vision()
+        if vision == "template_only" and self.template:
+            ball_list = self._detect_signal_ball_status(image)
+            if ball_list and any(c is not None for c in ball_list):
+                return ball_list
+            # 模板未命中也退 HSV：宁可多识别，不能返回全 None
+        try:
+            observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
+            if not observations:
+                observations = detect_balls(image)
+        except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
+            self.logger.exception("HSV 球色识别异常，回退模板匹配")
+            observations = []
+        return ball_color_sequence(observations) if observations else []
+
     def plan_signal_ball_elimination(
         self,
         target_ball: str = "any",
@@ -567,9 +606,8 @@ class CombatActions:
     ) -> EliminationPlan:
         """
         识别-决策同帧闭环，返回显式 `EliminationPlan`。
-        识别源由角色 `RoleProfile.vision` 决定：
-        - `template_only`（默认）：只走 pipeline 模板匹配
-          （识别信号球 + LoadSetting.skill_template 按角色模板图）；
+        识别源由角色 `RoleProfile.vision` 决定，统一入口见 `_observations()`：
+        - `template_only`（默认）：模板优先，模板未配置/未命中退 HSV；
         - `hsv_aligned` / `auto`：numpy HSV 逐槽投票优先，未命中回退模板。
           阈值 2026-12-05 在 1280×720 真机标定：红 H≤12 或 ≥167 双区间、
           黄 15~45、蓝 90~130；HSV 只在小 ROI 内计算并做帧级缓存。
@@ -585,31 +623,7 @@ class CombatActions:
             self.logger.exception("截屏失败，无法消球决策")
             return EliminationPlan(0)
 
-        # 主路径：numpy HSV 列投影（零 opencv 依赖；能切开粘连的相邻球）
-        # 复用当前帧已算好的 HSV，避免一 tick 内重复全帧转换
-        try:
-            observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
-            if not observations:
-                observations = detect_balls(image)
-        except Exception:  # noqa: BLE001 - 识别失败必须回退，不能中断战斗
-            self.logger.exception("HSV 球色识别异常，回退模板匹配")
-            observations = []
-
-        if observations:
-            ball_list = ball_color_sequence(observations)
-            if ignore_slots:
-                ball_list = [
-                    None if idx in ignore_slots else color
-                    for idx, color in enumerate(ball_list)
-                ]
-            self.logger.debug("HSV 球色: %s", ball_list)
-            return self._decide_target(ball_list, target_ball, style, ball_transform)
-
-        # 回退：模板匹配（识别信号球 + skill_template 按角色模板）
-        if self.template == {}:
-            self.logger.error("HSV 未命中且模板未加载")
-            return EliminationPlan(0)
-        ball_list = self._detect_signal_ball_status(image)
+        ball_list = self._observations(image)
         if ignore_slots:
             ball_list = [
                 None if idx in ignore_slots else color
@@ -618,6 +632,7 @@ class CombatActions:
         if not ball_list or not any(c is not None for c in ball_list):
             self.logger.info("球色识别无结果（HSV 与模板均未命中）")
             return EliminationPlan(0)
+        self.logger.debug("球色: %s", ball_list)
         return self._decide_target(ball_list, target_ball, style, ball_transform)
 
     def _decide_target(
@@ -653,28 +668,9 @@ class CombatActions:
             image = self._get_image(fresh=True)
 
         role = getattr(self, "_role", None)
-        profile = getattr(role, "profile", None)
-        # 识别源按角色配置：未标定的角色默认只走模板（安全），
-        # 只有真机标定过 HSV 的角色才启用 HSV 优先。否则「HSV 认错也不回退」
-        # 会把 general_fight / hyperreal / pianissimo / shukra 的打法全改掉。
-        vision = getattr(profile, "vision", "template_only")
-
-        observations: list = []
-        if vision in ("hsv_aligned", "auto"):
-            try:
-                observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
-                if not observations:
-                    observations = detect_balls(image)
-            except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
-                self.logger.exception("快照 HSV 识别异常，回退模板")
-                observations = []
-
-        if observations:
-            sequence = ball_color_sequence(observations)
-        elif self.template:
-            sequence = self._detect_signal_ball_status(image)
-        else:
-            sequence = [None] * SIGNAL_BALL_SLOT_COUNT
+        # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
+        # 与 plan_signal_ball_elimination 共用同一策略点
+        sequence = self._observations(image)
 
         return BattleSnapshot(
             ball_sequence=tuple(sequence),

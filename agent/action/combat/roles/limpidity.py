@@ -424,19 +424,15 @@ class Limpidity(BaseRole):
         if form == FORM_P1:
             self.phase = "idle"
             return
-        # 攒能量期间能量随时可能够 → **够就立刻放**（别只顾攒不放）
-        # 注意：这里**不检查 _longatk_done**——回退时它会清零，
-        # 但玲珑心满 12 层本身已证明「长按过且威力到位」。
-        #
-        # 判据必须用 ult2_energy_ready（numpy HSV 读大招键内圈蓝底），
-        # 与 _phase_p2_ult 一致：原先的 check_status(ULT2_INNER_NODE)
-        # 引用了不存在的 pipeline 节点，既没 import（NameError），
-        # 节点本身也不在 resource/ 里（run_recognition 返回 None）→ 永不放招。
-        # 与 p2_ult 一样做两帧确认，抗演出中间帧闪烁。
-        # 两帧确认（抗演出中间帧闪烁）；两帧各自重新截屏以真正取到不同帧。
-        energy_ok = ult2_energy_ready(
-            self.action.vision_frame(fresh=True)
-        ) and ult2_energy_ready(self.action.vision_frame(fresh=True))
+        # 攒能量期间能量随时可能够 → **够就立刻放**（别只顾攒不放）。
+        # 不检查 _longatk_done：玲珑心满 12 层已证明「长按过且威力到位」。
+        # 判据用 ult2_energy_ready 与 _phase_p2_ult 一致（评审 M1 残留：
+        # 同帧连拍两张意义有限，改为先判一次、命中后隔一拍再复核）
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
+            time.sleep(0.15)
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
+        else:
+            energy_ok = False
         if (
             energy_ok
             and self._linglong >= _LINGLONG_MAX
@@ -481,12 +477,12 @@ class Limpidity(BaseRole):
         #   ① 玲珑心满 12 层 —— 白球 4 颗(+6) + 满流影值长按普攻(+6) = 满增伤
         #   ② 必杀能量 ≥100（左上血条下那条就是必杀能量条）
         #   ③ 镜刃球满 4 段（流影值 100%，长按才出两段）
-        # 图标判据抗抖动：连续两帧都判「满」才算满（演出中间帧会短暂暗掉）
-        # 两帧确认：命中一次后隔一拍再确认（演出中间帧可能短暂暗掉）
-        # 两帧确认（抗演出中间帧闪烁）；两帧各自重新截屏以真正取到不同帧。
-        energy_ok = ult2_energy_ready(
-            self.action.vision_frame(fresh=True)
-        ) and ult2_energy_ready(self.action.vision_frame(fresh=True))
+        # 图标判据抗抖动（评审 M1 残留）：先判一次，命中后隔一拍复核，
+        # 不在同一时刻连拍两张（意义有限且每 tick 多一次截屏）
+        energy_ok = False
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
+            time.sleep(0.15)
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
         # _mirror_taps 在 _phase_p2_mirror 里恒定写满 4（白球读数滞后不可靠），
         # 不是独立守卫；真正的前置是「长按过（_longatk_done）+ 玲珑心满」。
         flow_ready = self._longatk_done and self._linglong >= _LINGLONG_MAX
