@@ -279,7 +279,8 @@ class CombatTask:
             f"{color}={resolve_cls_label(self.team.cls_at(color))}"
             for color in self.team.filled_colors()
         )
-        self.logger.info("进战队伍: %s", filled or "空")
+        # 内部排查信息，不进用户通知区
+        self.logger.debug("进战队伍: %s", filled or "空")
         return True
 
     def get_current_role(self) -> BaseRole | None:

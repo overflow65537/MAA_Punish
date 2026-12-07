@@ -215,7 +215,8 @@ class CombatCheck(BaseCombatCheck):
                     snapshot.R
                 )
                 mark_team_roster_consumed(context)
-                logger.info(
+                # 这是排查用的内部信息，不进用户通知区（真机上一度被当成提示弹出来）
+                logger.debug(
                     "进战采用战前名单: R=%s B=%s Y=%s",
                     snapshot.R or "空",
                     snapshot.B or "空",
@@ -224,7 +225,7 @@ class CombatCheck(BaseCombatCheck):
                 return snapshot
             logger.warning("战前名单无法组成队伍，改用缺省队伍: %s", roster)
         elif roster:
-            logger.info("战前名单已被上一场消费过（consumed），本场视为没有名单")
+            logger.debug("战前名单已被上一场消费过（consumed），本场视为没有名单")
 
         notify(context, "没有读到战前编队，本场按通用作战运行（专属战斗逻辑不生效）")
         snapshot = default_team_snapshot()
