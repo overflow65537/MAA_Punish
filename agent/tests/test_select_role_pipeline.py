@@ -329,6 +329,25 @@ class TestScanAndPlan:
         assert attach["restore_top"] is False
         assert attach["max_pages"] >= 1
 
+    def test_scan_node_reminds_once_with_localized_focus(self, nodes):
+        """首次扫 / 缓存过期重扫时提醒一次：提醒只跟着扫描节点走。"""
+        assert nodes["扫描角色"]["focus"] == {
+            "Node.Recognition.Succeeded": "$focus.扫描角色"
+        }
+        # 检查节点只负责判断，提醒挂在真正扫描的节点上，免得一次重扫弹两条。
+        assert "focus" not in nodes["检查box缓存"]
+
+        missing = [
+            lang
+            for lang in ("zh_cn", "zh_tw", "ja_jp", "en_us")
+            if not str(
+                json.loads(
+                    (REPO_ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
+                ).get("focus.扫描角色", "")
+            ).strip()
+        ]
+        assert missing == [], f"这些语言缺 focus.扫描角色 文案: {missing}"
+
     def test_plan_node_defaults(self, nodes):
         attach = nodes["计划队伍"]["attach"]
 
