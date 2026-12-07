@@ -181,6 +181,12 @@ class TestBoxCache:
         assert BoxCache.from_dict(None).is_empty is True
         assert BoxCache.from_dict({}).is_empty is True
         assert BoxCache.from_dict({"elements": []}).is_empty is True
+        assert BoxCache.from_dict({"elements": {"ice": []}}).is_empty is True
+
+    def test_empty_element_list_counts_as_empty(self):
+        """``{"ice": []}`` 是空缓存——扫描一张都没认出来时就是这个形状。"""
+        assert BoxCache(elements={"ice": []}).is_empty is True
+        assert BoxCache(elements={"ice": [Card("A")]}).is_empty is False
 
 
 class TestCacheIo:

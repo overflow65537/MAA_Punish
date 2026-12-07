@@ -423,3 +423,76 @@ class TestEdgeCases:
         plan = plan_team(cache, LevelCondition(element="ice"), None)
 
         assert plan.R == "甲"
+
+
+class TestNoRecognizedRole:
+    """缓存里有卡、但一个都认不出（OCR 读错名 / 新角色没登记）。
+
+    这类缓存**不能**当"箱子里没人"处理，也不能"随便挑一张"——``plan_team`` 的
+    做法是逐条跳过、最后给出无效计划，由调用方（PlanTeam）判失败。
+    """
+
+    def test_all_unknown_names_gives_invalid_plan(self, caplog):
+        """三张卡全不认识：计划为空，并留一条「没有可用的 R 位」。"""
+        roles = {"甲": role("Attacker", ice=100, generation=3)}
+        cache = make_cache(
+            ("ice", "疑似角色甲", 3, 3),
+            ("ice", "疑似角色乙", 2, 3),
+            ("fire", "疑似角色丙", 1, 3),
+        )
+        caplog.set_level(logging.WARNING)
+
+        plan = plan_team(cache, LevelCondition(element="ice"), roles)
+
+        assert plan == TeamPlan()
+        assert plan.is_valid() is False
+        assert plan.count == 0
+        assert any(
+            "没有可用的 R 位" in record.getMessage() for record in caplog.records
+        )
+
+    def test_unknown_names_are_not_used_as_fallback(self):
+        """列表里明明有 3 张卡，也不能"随便挑一个"上场。"""
+        cache = make_cache(("ice", "A", 1, 3), ("ice", "B", 2, 3), ("ice", "C", 3, 3))
+
+        plan = plan_team(cache, LevelCondition(element="ice"), {})
+
+        assert (plan.R, plan.Y, plan.B) == ("", "", "")
+        assert plan.names() == []
+        assert plan.count == 0
+
+    def test_unknown_trial_variant_is_also_skipped(self):
+        """认不出的名字带 ``[试用]`` 后缀也一样跳过（先剥后缀再查表）。"""
+        roles = {"甲": role("Attacker", ice=100, generation=3)}
+        cache = make_cache(("ice", "疑似角色甲[试用]", 1, 3))
+
+        plan = plan_team(cache, LevelCondition(element="ice"), roles)
+
+        assert plan == TeamPlan()
+
+    def test_role_without_type_cannot_fill_any_slot(self):
+        """角色在表里但缺 ``type``：三个位都取不到它，计划仍无效。"""
+        roles = {"甲": {"name": "甲", "metadata": {"ice": 100, "generation": 3}}}
+        cache = make_cache(("ice", "甲", 1, 3))
+
+        plan = plan_team(cache, LevelCondition(element="ice"), roles)
+
+        assert plan == TeamPlan()
+
+    def test_role_with_unknown_type_cannot_fill_any_slot(self):
+        """``type`` 写错（如「破甲」）同样进不了任何位，不会退化成 R。"""
+        roles = {"甲": role("破甲", ice=100, generation=3)}
+        cache = make_cache(("ice", "甲", 1, 3))
+
+        plan = plan_team(cache, LevelCondition(element="ice"), roles)
+
+        assert plan == TeamPlan()
+
+    def test_empty_element_lists_is_invalid_plan(self):
+        """``{"ice": []}``：缓存对象存在但没有卡，等价于空缓存。"""
+        cache = BoxCache(elements={"ice": []})
+
+        plan = plan_team(cache, LevelCondition(element="ice"), {})
+
+        assert plan.is_valid() is False
+        assert plan.count == 0

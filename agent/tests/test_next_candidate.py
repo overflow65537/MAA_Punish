@@ -188,6 +188,21 @@ class TestNextCandidate:
 
         assert result.success is False
 
+    def test_no_recognized_role_fails(self, tmp_path, monkeypatch):
+        """缓存里有卡但一个都认不出：等于没有候选，失败且不写回 ``pick``。"""
+        context = _context(
+            tmp_path,
+            monkeypatch,
+            [Card("疑似角色甲"), Card("疑似角色乙")],
+            source_attach={"pick": "疑似角色甲", "picked": "疑似角色甲"},
+        )
+
+        result = NextCandidate().run(context, _argv({"slot": "R", "source": "选人_R"}))
+
+        assert result.success is False
+        assert context.pipeline_overrides == []
+        assert _attach(context, "选人_R")["pick"] == "疑似角色甲"  # 原值不动
+
     @pytest.mark.parametrize("slot", ["G", "", None])
     def test_invalid_slot_fails(self, tmp_path, monkeypatch, slot):
         context = _context(tmp_path, monkeypatch, [Card(TANK)])

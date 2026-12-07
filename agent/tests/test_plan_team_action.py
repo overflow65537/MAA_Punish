@@ -216,3 +216,20 @@ class TestRun:
         context2 = FakeContext()
         save(path, BoxCache(elements={"ice": [Card(R_NAME, cage=0)]}))
         assert PlanTeam().run(context2, _argv({"need_cage": True})).success is False
+
+    def test_no_recognized_role_fails_without_writing(self, tmp_path, monkeypatch):
+        """缓存里有卡但全是认不出的名字：不写 pick、不打 planned 标记、不改链。
+
+        这条很重要：``planned`` 是「本局允许自动换人」的唯一开关。计划失败却留下
+        标记，会让后续 ``NextCandidate`` 以为可以换人，去操作一份没写过的名单。
+        """
+        path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
+        save(path, _cache_with([Card("疑似角色甲"), Card("疑似角色乙")]))
+        context = FakeContext()
+
+        result = PlanTeam().run(context, _argv({"element": "ice"}))
+
+        assert result.success is False
+        assert context.pipeline_overrides == []
+        assert context.get_node_data("计划队伍") is None
+        assert context.get_node_data("选人_R") is None
