@@ -30,9 +30,10 @@ def _xywh(box: Any) -> tuple[int, int, int, int]:
 
 
 def _first_box(reco: Any) -> Any | None:
+    """取第一个有框的结果；只认过阈值的（``filtered_results`` 优先）。"""
     if not (reco and getattr(reco, "hit", False)):
         return None
-    for attr in ("all_results", "filtered_results"):
+    for attr in ("filtered_results", "all_results"):
         values = getattr(reco, attr, None)
         if values:
             for item in values:
@@ -43,9 +44,15 @@ def _first_box(reco: Any) -> Any | None:
 
 
 def _texts(reco: Any) -> list[str]:
+    """取识别到的文本；``filtered_results`` 优先，``all_results`` 只作兜底。
+
+    ``all_results`` 的门槛是框架写死的 0.3（OCR）/ 0.5（模板），低置信文本也挂在
+    里面；拿它读战力会把别的卡上的数字读进来（口径同
+    ``pick_role.RolePicker._raw_results``）。
+    """
     if not reco:
         return []
-    for attr in ("all_results", "filtered_results"):
+    for attr in ("filtered_results", "all_results"):
         values = getattr(reco, attr, None)
         if values:
             return [str(getattr(item, "text", "") or "") for item in values]

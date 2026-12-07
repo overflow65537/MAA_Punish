@@ -261,10 +261,16 @@ class RoleScanner:
 
     @staticmethod
     def _hits(reco: Any) -> list[Any]:
-        """只认真的命中；``all_results`` 里的低分候选不算（``box`` 为 null 表示未命中）。"""
+        """只认真的命中；``filtered_results`` 优先（过阈值的才算命中）。
+
+        不能拿 ``all_results`` 当命中清单：它的门槛是框架写死的 0.5，与节点
+        ``threshold`` 无关，而且每个模板若一个位置都不过 0.5，框架还会把「最接近」
+        的那一项塞进去——一旦某模板在页面任何一处过阈值，它在别的卡上 0.5~阈值 的
+        候选也会被当成卡（口径同 ``pick_role.RolePicker._raw_results``）。
+        """
         if not reco or not getattr(reco, "hit", False):
             return []
-        for attr in ("all_results", "filtered_results"):
+        for attr in ("filtered_results", "all_results"):
             values = getattr(reco, attr, None)
             if values:
                 return [item.box for item in values if getattr(item, "box", None) is not None]

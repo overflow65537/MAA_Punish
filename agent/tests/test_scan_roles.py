@@ -372,3 +372,61 @@ class TestNoPhantomCards:
 
         assert result.cards == 0
         assert result.cache.is_empty is True
+
+
+class _BelowThresholdScanContext(_ScanContext):
+    """角色真命中一处，但别人卡上 0.5~阈值 的候选也挂在 all_results 里。
+
+    框架的门槛是写死的 0.5（与节点 threshold 无关），所以按 all_results 取卡位会把
+    别人的卡也算成它的（口径同 pick_role.RolePicker._raw_results）。
+    """
+
+    def __init__(self, pages, *, phantom_boxes, phantom_score=0.592, **kwargs):
+        super().__init__(pages, **kwargs)
+        # 模板路径 → 只存在于 all_results 的假卡框
+        self.phantom_boxes = phantom_boxes
+        self.phantom_score = phantom_score
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if entry != "识别角色":
+            return super().run_recognition(entry, image, pipeline_override)
+        template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+        wanted = set(template) if isinstance(template, (list, tuple)) else {template}
+        result = super().run_recognition(entry, image, pipeline_override)
+        phantoms = [
+            FakeBestResult(box=box, score=self.phantom_score)
+            for tpl, boxes in self.phantom_boxes.items()
+            if tpl in wanted
+            for box in boxes
+        ]
+        if result.hit and phantoms:
+            result.all_results = list(result.filtered_results) + phantoms
+        return result
+
+
+class TestBelowThresholdCandidates:
+    def test_below_threshold_box_does_not_take_the_slot(self, monkeypatch):
+        """幻影框比真卡更靠上时会把 (y,x) 顶掉，记进去的次数就变成"读不到 → 满次数"。"""
+        import action.basics.selection.scan_roles as module
+        from action.basics.selection.cage_bar import CageReading
+
+        def _fake_measure(image, box):
+            if tuple(box) == ICE:
+                return CageReading(count=2, blue=20, track=30)
+            return CageReading(count=None)
+
+        monkeypatch.setattr(module, "measure_cage", _fake_measure)
+
+        phantom = (100, 40, 60, 80)  # 比真卡 ICE(100,200) 更靠上
+        context = _BelowThresholdScanContext(
+            [[_card("露西亚·逆冕", ICE)]],
+            phantom_boxes={"t/逆冕.png": [phantom]},
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(
+            ScanRequest(max_pages=1, read_cage=True)
+        )
+
+        assert result.cards == 1
+        assert result.cache.cards("ice")[0].cage == 2
