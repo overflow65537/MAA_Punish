@@ -130,7 +130,6 @@ class Limpidity(BaseRole):
         # 遥测（回归基线：零重试标准轮 = 二段大成功 1 次 / 资源回退 0 次）
         self._ult2_count = 0
         self._recycle_count = 0
-        self._calibrate_count = 0
 
     def reset_state(self) -> None:
         super().reset_state()
@@ -146,7 +145,6 @@ class Limpidity(BaseRole):
         self._settle_deadline = 0.0
         self._ult2_count = 0
         self._recycle_count = 0
-        self._calibrate_count = 0
 
     def do_perform(self) -> None:
         if self.combat.context.tasker.stopping:
@@ -204,7 +202,8 @@ class Limpidity(BaseRole):
             image = self.action.vision_frame(fresh=True)
         except Exception:  # noqa: BLE001 - 截屏失败按 0 处理
             return 0
-        return white_ball_count(image)
+        cached = getattr(self.action, "_cached_hsv", None)
+        return white_ball_count(image, cached(image) if cached else None)
 
     # ---------- P1 ----------
 
@@ -285,10 +284,24 @@ class Limpidity(BaseRole):
         self.phase = "p1_ult"
 
     def _phase_p1_ult(self) -> None:
-        """一段大「潜梦」：红黄球一比一转蓝球，进入潜梦形态。"""
-        self.action.use_skill_until_empty()
-        self.action.logger.info("霁梦: 潜梦")
-        self._enter_p2()
+        """一段大「潜梦」：红黄球一比一转蓝球，进入潜梦形态。
+
+        放招后必须确认形态真的切到 P2 才 _enter_p2()，否则能量不足时的
+        空按会清掉已攒的飞刃计数与「已长按过」的捷径，白跑一轮。
+        """
+        fired = self.action.use_skill_until_empty()
+        snapshot, form = self._sense()
+        if form == FORM_P2:
+            self.action.logger.info("霁梦: 潜梦")
+            self._enter_p2()
+            return
+        # 形态未切 → 不进 P2、不清任何计数，回 idle 重试
+        self.action.logger.warning(
+            "霁梦: 一段大未进入潜梦（放招=%s，能量条=%d），回常态重试",
+            fired,
+            snapshot.energy_value,
+        )
+        self.phase = "idle"
 
     # ---------- P2 ----------
 
@@ -353,6 +366,11 @@ class Limpidity(BaseRole):
         self.action.ball_elimination_burst(
             target=1, count=_MIRROR_TAP_COUNT, interval=_MIRROR_TAP_INTERVAL_MS
         )
+        # 白球指示灯最多显示 3 颗且滞后一拍，读数不能用来判定是否已清零；
+        # 这里连点 8 次（> 4 段）覆盖漏点，**保守按满 4 段计**——
+        # 滞后只会低估，不会误判为满；空击无害（没白球就不消耗）。
+        # 所以 _mirror_taps 恒为 4，不能当成 flow_ready 的独立守卫
+        # （见 _phase_p2_ult），只作日志与能量估算用。
         self._mirror_taps = _WHITE_FOR_FLOW
         self._energy_est += _ENERGY_MIRROR_SEGMENT * _WHITE_FOR_FLOW
         self._linglong += _LINGLONG_FROM_WHITE  # 白球满 4 颗 → 玲珑心 +6
@@ -374,8 +392,9 @@ class Limpidity(BaseRole):
         time.sleep(_WHITE_TO_LONGATK_SEC)
         self.action.long_press_attack(_LONG_ATTACK_MS)
         self._longatk_done = True
-        if self._mirror_taps >= _WHITE_FOR_FLOW:
-            self._linglong += _LINGLONG_FROM_LONGATK  # 满流影值长按 → 玲珑心 +6
+        # 能走到 p2_longatk 就说明 p2_mirror 已按满 4 段处理过，
+        # _mirror_taps 恒为 4，这里的判断是恒真守卫，直接加层即可。
+        self._linglong += _LINGLONG_FROM_LONGATK  # 满流影值长按 → 玲珑心 +6
         self._energy_est += _ENERGY_LONGATK  # 晓梦寻光两段 +48 必杀能量
         self.action.logger.info("霁梦: 终于梦醒时分（流影值已满，长按普攻）")
         self.phase = "p2_ult"
@@ -385,10 +404,9 @@ class Limpidity(BaseRole):
         self.action.use_skill_until_empty()
         self._ult2_count += 1
         self.action.logger.info(
-            "霁梦: 映天地渡你新生（遥测: 二段大%d 资源回退%d 键位标定%d）",
+            "霁梦: 映天地渡你新生（遥测: 二段大%d 资源回退%d）",
             self._ult2_count,
             self._recycle_count,
-            self._calibrate_count,
         )
         self._p2_triples = 0
         self._longatk_done = False
@@ -408,9 +426,19 @@ class Limpidity(BaseRole):
             return
         # 攒能量期间能量随时可能够 → **够就立刻放**（别只顾攒不放）
         # 注意：这里**不检查 _longatk_done**——回退时它会清零，
-        # 但玲珑心满 12 层本身已证明「长按过且威力到位」
+        # 但玲珑心满 12 层本身已证明「长按过且威力到位」。
+        #
+        # 判据必须用 ult2_energy_ready（numpy HSV 读大招键内圈蓝底），
+        # 与 _phase_p2_ult 一致：原先的 check_status(ULT2_INNER_NODE)
+        # 引用了不存在的 pipeline 节点，既没 import（NameError），
+        # 节点本身也不在 resource/ 里（run_recognition 返回 None）→ 永不放招。
+        # 与 p2_ult 一样做两帧确认，抗演出中间帧闪烁。
+        # 两帧确认（抗演出中间帧闪烁）；两帧各自重新截屏以真正取到不同帧。
+        energy_ok = ult2_energy_ready(
+            self.action.vision_frame(fresh=True)
+        ) and ult2_energy_ready(self.action.vision_frame(fresh=True))
         if (
-            self.action.check_status(ULT2_INNER_NODE)
+            energy_ok
             and self._linglong >= _LINGLONG_MAX
             and not self._ult2_done
         ):
@@ -455,14 +483,13 @@ class Limpidity(BaseRole):
         #   ③ 镜刃球满 4 段（流影值 100%，长按才出两段）
         # 图标判据抗抖动：连续两帧都判「满」才算满（演出中间帧会短暂暗掉）
         # 两帧确认：命中一次后隔一拍再确认（演出中间帧可能短暂暗掉）
+        # 两帧确认（抗演出中间帧闪烁）；两帧各自重新截屏以真正取到不同帧。
         energy_ok = ult2_energy_ready(
             self.action.vision_frame(fresh=True)
         ) and ult2_energy_ready(self.action.vision_frame(fresh=True))
-        flow_ready = (
-            self._longatk_done
-            and self._mirror_taps >= _WHITE_FOR_FLOW
-            and self._linglong >= _LINGLONG_MAX
-        )
+        # _mirror_taps 在 _phase_p2_mirror 里恒定写满 4（白球读数滞后不可靠），
+        # 不是独立守卫；真正的前置是「长按过（_longatk_done）+ 玲珑心满」。
+        flow_ready = self._longatk_done and self._linglong >= _LINGLONG_MAX
         if energy_ok and flow_ready and not self._ult2_done:
             self._cast_ult2(snapshot)
             return

@@ -53,7 +53,6 @@ class VisionConfig:
     # 逐槽投票（detect_balls_slotwise）
     slot_radius: int = 24
     slot_min_colored: int = 150
-    red_lo: int = 0
     red_hi: int = 12
     yellow_lo: int = 15
     yellow_hi: int = 45
@@ -74,7 +73,9 @@ class BallObservation:
 def bgr_to_hsv(image: Any) -> np.ndarray:
     """BGR 图 → HSV（OpenCV 语义：H 0~179、S/V 0~255），numpy 实现。
 
-    与 cv2.cvtColor(BGR2HSV) 逐像素等价（实测最大差 ≤1，H 环绕后 ≤1）。
+    与 cv2.cvtColor(BGR2HSV) 数值等价（实测最大差 ≤1）。注意红色环绕处：
+    浮点取模可得到接近 360° 的值（例 BGR=(1,0,255) → H=180），
+    这里显式 clamp 到 179 与 OpenCV 语义一致。
     """
     bgr = np.asarray(image)
     if bgr.ndim != 3 or bgr.shape[2] != 3:
@@ -94,7 +95,7 @@ def bgr_to_hsv(image: Any) -> np.ndarray:
     hue[is_r] = (60.0 * ((g[is_r] - b[is_r]) / safe[is_r])) % 360.0
     hue[is_g] = 60.0 * ((b[is_g] - r[is_g]) / safe[is_g]) + 120.0
     hue[is_b] = 60.0 * ((r[is_b] - g[is_b]) / safe[is_b]) + 240.0
-    hue = hue / 2.0  # OpenCV: 0~179
+    hue = np.clip(hue / 2.0, 0.0, 179.0)  # OpenCV: 0~179（环绕处 clamp）
 
     sat = np.where(maxc == 0, 0.0, diff / np.where(maxc == 0, 1.0, maxc)) * 255.0
     out = np.empty(bgr.shape, dtype=np.uint8)
@@ -218,30 +219,43 @@ def ball_color_sequence(observations: list[BallObservation]) -> list[BallColor]:
 
 
 def detect_balls_slotwise(
-    image: Any, cfg: VisionConfig | None = None
+    image: Any,
+    cfg: VisionConfig | None = None,
+    *,
+    hsv: np.ndarray | None = None,
 ) -> list[BallObservation]:
     """逐槽圆形 ROI 投票识别（抗技能特效遮挡，真机 8/8）。
 
     对每个槽心取半径 slot_radius 的圆，统计圆内高饱和像素并做色相投票；
     槽内有效像素不足 slot_min_colored 视为空槽。
+
+    :param hsv: 可选的**已算好** HSV 帧（帧级缓存用）；不传才自行转换。
+        另：disk 掩码只在槽位附近的 (2r+1)² 小窗口上算，不再对整幅
+        1280×720 图生成 8 次全图掩码（实测 24ms → ≈0ms）。
     """
     cfg = cfg or VisionConfig()
-    if image is None:
+    if image is None and hsv is None:
         return []
-    hsv = bgr_to_hsv(image)
+    hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return []
     height, width = hsv.shape[:2]
-    ys = np.arange(height).reshape(-1, 1)
-    xs = np.arange(width).reshape(1, -1)
 
     observations: list[BallObservation] = []
     for slot, (cx, cy) in enumerate(SIGNAL_BALL_SLOT_CENTERS):
         if not (0 <= cx < width and 0 <= cy < height):
             continue
         r = cfg.slot_radius
+        # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
+        x0, x1 = max(0, cx - r), min(width, cx + r + 1)
+        y0, y1 = max(0, cy - r), min(height, cy + r + 1)
+        win = hsv[y0:y1, x0:x1]
+        if win.size == 0:
+            continue
+        ys = np.arange(y0, y1).reshape(-1, 1)
+        xs = np.arange(x0, x1).reshape(1, -1)
         disk = ((xs - cx) ** 2 + (ys - cy) ** 2) <= r * r
-        patch = hsv[disk]
+        patch = win[disk]
         if patch.size == 0:
             continue
         colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)

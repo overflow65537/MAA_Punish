@@ -20,12 +20,18 @@ class RoleProfile:
     low_hp_percent: int = 30  # 低血应急闪避阈值
     ball_transform: dict[str, str] = field(default_factory=dict)  # 形态→色池/转换
     special_balls: tuple[str, ...] = ()  # 魔魂/影袭/残光等独立识别分支
+    # 识别源：template_only=只用角色模板（未标定角色的安全默认）；
+    # hsv_aligned=HSV 优先、模板兜底（真机标定过的角色）；auto=HSV 优先。
+    # 阈值只在 1280×720 木桩标定过，不能对全部角色无条件生效。
+    vision: str = "template_only"
 
     def __post_init__(self) -> None:
         if self.ball_target not in ("any", "red", "blue", "yellow"):
             raise ValueError(f"非法 ball_target: {self.ball_target}")
         if self.ball_strategy not in ("balanced", "target_first", "hypercompute"):
             raise ValueError(f"非法 ball_strategy: {self.ball_strategy}")
+        if self.vision not in ("template_only", "hsv_aligned", "auto"):
+            raise ValueError(f"非法 vision: {self.vision}")
 
 
 def profile_for(cls_name: str) -> RoleProfile:

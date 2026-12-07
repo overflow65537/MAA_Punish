@@ -29,9 +29,6 @@ __all__ = [
     "white_ball_count",
     "ult2_energy_ready",
     "white_balls_from_lamp_hits",
-    "ULT_ARC_NODE",
-    "ULT2_INNER_NODE",
-    "WHITE_LAMP_NODES",
 ]
 
 FORM_P1 = "P1"
@@ -49,11 +46,6 @@ LIMPIDITY_FORM_MAP: dict[str, str] = {
 _WHITE_ROI_X0, _WHITE_ROI_X1 = 995, 1205
 _WHITE_ROI_Y0, _WHITE_ROI_Y1 = 430, 468
 
-# 流影值条 ROI：雪花键+齿轮+横条组件（读数底噪约 52%，仅作相对参考）
-_FLOW_ROI_X0, _FLOW_ROI_X1 = 530, 700
-_FLOW_ROI_Y0, _FLOW_ROI_Y1 = 606, 636
-
-
 def detect_form(ball_sequence) -> str | None:
     """霁梦形态判定（全蓝=潜梦 / 含红黄=常态）。"""
     from action.combat.actions.form_vision import detect_form as _detect
@@ -69,16 +61,18 @@ _ULT2_CENTER = (900, 615)
 _ULT2_FILL_MIN = 0.25  # 内圈蓝像素占比阈值（满 48% / 不足 4%）
 
 
-def white_ball_count(image) -> int:
+def white_ball_count(image, hsv=None) -> int:
     """白球指示灯计数（0~4，numpy 版 HSV）。
 
     镜刃球上方一排白色圆图标，每颗白球点亮一个；
     实测最多显示 3 颗（实际 4 颗时第 4 颗可能不亮），故判定要配合
     「点镜刃球后是否清零」双重确认。
+
+    :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
     """
-    if image is None:
+    if image is None and hsv is None:
         return 0
-    hsv = bgr_to_hsv(image)
+    hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return 0
     roi = hsv[_WHITE_ROI_Y0:_WHITE_ROI_Y1, _WHITE_ROI_X0:_WHITE_ROI_X1]
@@ -105,15 +99,17 @@ def white_ball_count(image) -> int:
     return min(4, len(merged))
 
 
-def ult2_energy_ready(image) -> bool:
+def ult2_energy_ready(image, hsv=None) -> bool:
     """二段大「镜映新生」所需的必杀能量是否满（霁梦专属判据，numpy 版 HSV）。
 
     左上能量条读数在 P2 下会**卡住不刷新**（实测二段大后仍显示 57），
     因此改用大招键的视觉状态：能量满时键**内圈亮蓝底 + 外圈青蓝弧整圈亮**。
+
+    :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
     """
-    if image is None or not hasattr(image, "shape"):
+    if image is None or (not hasattr(image, "shape") and hsv is None):
         return False
-    hsv = bgr_to_hsv(image)
+    hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return False
     cx, cy = _ULT2_CENTER
@@ -136,19 +132,10 @@ def ult2_energy_ready(image) -> bool:
 
 
 def white_balls_from_lamp_hits(hits: int) -> int:
-    """白球指示灯计数：4 个逐灯节点命中数（0~4，超出按 4 计）。
+    """白球指示灯计数：命中数归一化到 0~4。
 
-    逐灯节点「霁梦_白球灯1~4」（等距 52px 窗口，白色 S≤90 V≥190），
-    hit 数 = 亮灯数；实测最多显示 3 颗（实际 4 颗时第 4 颗可能不亮），
-    判定配合「点镜刃球后是否清零」双重确认。
+    早期版本依赖 pipeline 逐灯节点「霁梦_白球灯1~4」，但这些节点从未
+    写进 resource/；现统一走 numpy HSV 的 white_ball_count()，本函数
+    只保留为「已有命中数」的归一化工具。
     """
     return min(4, max(0, int(hits)))
-
-
-# 节点版判据：hit 即达标（count 门槛已写在节点参数里）
-#   「霁梦_必杀键弧」count=74（原环形占比 1% × 环面积 7351 换算）
-#   「霁梦_大招内圈蓝底」count=300（原内圈占比 25% × 环面积 2121 换算，
-#     矩形 roi 含非环区，真机标定后微调）
-ULT_ARC_NODE = "霁梦_必杀键弧"
-ULT2_INNER_NODE = "霁梦_大招内圈蓝底"
-WHITE_LAMP_NODES = ["霁梦_白球灯1", "霁梦_白球灯2", "霁梦_白球灯3", "霁梦_白球灯4"]

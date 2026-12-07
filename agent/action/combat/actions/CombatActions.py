@@ -87,6 +87,10 @@ class CombatActions:
                     break
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
+        # 帧级 HSV 缓存：bgr_to_hsv 在 1280×720 上实测 113ms/帧，
+        # 一 tick 内 build_snapshot / plan_signal_ball_elimination 会重复算。
+        self._hsv_frame: Any | None = None
+        self._hsv_cache: Any | None = None
 
     def _combat_task(self):
         role = getattr(self, "_role", None)
@@ -101,6 +105,16 @@ class CombatActions:
         if combat is not None:
             combat.frame = image
         return image
+
+    def _cached_hsv(self, image: Any) -> Any:
+        """同一帧复用 HSV 转换结果（按对象 identity，避免一 tick 重复 113ms）。"""
+        if self._hsv_frame is image and self._hsv_cache is not None:
+            return self._hsv_cache
+        from action.combat.actions.signal_ball_vision import bgr_to_hsv
+
+        self._hsv_cache = bgr_to_hsv(image)
+        self._hsv_frame = image
+        return self._hsv_cache
 
     def _invalidate_frame(self) -> None:
         combat = self._combat_task()
@@ -376,10 +390,13 @@ class CombatActions:
         """
         if isinstance(target, EliminationPlan):
             target = target.target
+        # EliminationPlan(0) 的语义是「无有效操作」——不能静默盲点槽 2
+        # （例如 hyperreal._phase_farm 的 `count >= min or plan.target > 0`
+        # 分支会把 0 传进来）。调用方需要靠返回值判断是否真的执行了。
+        if target == 0:
+            return False
         effective = abs(target)
-        if effective == 0:
-            effective = 2
-        elif effective < 1 or effective > 8:
+        if effective < 1 or effective > 8:
             return False
         self._auto_dodge(self._get_image())
         node = f"消球{effective}"
@@ -550,13 +567,13 @@ class CombatActions:
     ) -> EliminationPlan:
         """
         识别-决策同帧闭环，返回显式 `EliminationPlan`。
-        主路径：pipeline「识别球色_HSV_红/黄/蓝」ColorMatch 节点（method=40
-        即 HSV，MAA C++ 内置识别，Python 层零 cv2）；未命中时回退模板匹配
-        （识别信号球 + LoadSetting.skill_template 按角色模板图）。
-        阈值 2026-12-05 真机标定（逐槽投票版）迁移到节点参数：
-        红 [[0,80,80],[167,80,80]] 双区间（色相环绕）、黄 [15,80,80]、
-        蓝 [90,80,80]，S/V 过滤并入 lower/upper 分量。
-        霁梦 P2 红黄转蓝为冰花皮肤，模板像素匹配不上，HSV 色相天然免疫。
+        识别源由角色 `RoleProfile.vision` 决定：
+        - `template_only`（默认）：只走 pipeline 模板匹配
+          （识别信号球 + LoadSetting.skill_template 按角色模板图）；
+        - `hsv_aligned` / `auto`：numpy HSV 逐槽投票优先，未命中回退模板。
+          阈值 2026-12-05 在 1280×720 真机标定：红 H≤12 或 ≥167 双区间、
+          黄 15~45、蓝 90~130；HSV 只在小 ROI 内计算并做帧级缓存。
+        霁梦 P2 红黄转蓝为冰花皮肤，模板匹配不上，故显式启用 hsv_aligned。
         :param target_ball: 目标球颜色（red|blue|yellow|any）
         :param style: 策略样式（balanced|target_first|hypercompute）
         :param ball_transform: 形态球色转换映射（如囚影大太刀 blue->red）
@@ -569,8 +586,9 @@ class CombatActions:
             return EliminationPlan(0)
 
         # 主路径：numpy HSV 列投影（零 opencv 依赖；能切开粘连的相邻球）
+        # 复用当前帧已算好的 HSV，避免一 tick 内重复全帧转换
         try:
-            observations = detect_balls_slotwise(image)
+            observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
             if not observations:
                 observations = detect_balls(image)
         except Exception:  # noqa: BLE001 - 识别失败必须回退，不能中断战斗
@@ -634,13 +652,22 @@ class CombatActions:
         if image is None:
             image = self._get_image(fresh=True)
 
-        try:
-            observations = detect_balls_slotwise(image)
-            if not observations:
-                observations = detect_balls(image)
-        except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
-            self.logger.exception("快照 HSV 识别异常，回退模板")
-            observations = []
+        role = getattr(self, "_role", None)
+        profile = getattr(role, "profile", None)
+        # 识别源按角色配置：未标定的角色默认只走模板（安全），
+        # 只有真机标定过 HSV 的角色才启用 HSV 优先。否则「HSV 认错也不回退」
+        # 会把 general_fight / hyperreal / pianissimo / shukra 的打法全改掉。
+        vision = getattr(profile, "vision", "template_only")
+
+        observations: list = []
+        if vision in ("hsv_aligned", "auto"):
+            try:
+                observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
+                if not observations:
+                    observations = detect_balls(image)
+            except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
+                self.logger.exception("快照 HSV 识别异常，回退模板")
+                observations = []
 
         if observations:
             sequence = ball_color_sequence(observations)
@@ -649,7 +676,6 @@ class CombatActions:
         else:
             sequence = [None] * SIGNAL_BALL_SLOT_COUNT
 
-        role = getattr(self, "_role", None)
         return BattleSnapshot(
             ball_sequence=tuple(sequence),
             ball_count=self.count_signal_balls(image),

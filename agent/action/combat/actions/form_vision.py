@@ -17,6 +17,11 @@ from __future__ import annotations
 
 __all__ = ["detect_form", "detect_form_by_rules"]
 
+# all_<color> 规则的最少有效槽数：只有 1 个槽被判成该色、其余为空时，
+# 多半是识别噪声（例如霁梦 P1 下镜刃球图标被误判成蓝球），
+# 不能据此切换形态——形态切换会清空玲珑心/飞刃等已攒资源。
+_MIN_SLOTS_FOR_ALL_RULE = 4
+
 
 def detect_form(ball_sequence, form_map: dict[str, str]) -> str | None:
     """按映射表判定形态。
@@ -28,13 +33,18 @@ def detect_form(ball_sequence, form_map: dict[str, str]) -> str | None:
         - ``any_<color1>_<color2>``：含其中任一颜色（例：``any_red_yellow``）
     :return: 形态名；无法判定返回 None
     """
-    colors = [c for c in (ball_sequence or ()) if c]
+    raw = list(ball_sequence or ())
+    colors = [c for c in raw if c]
     if not colors:
         return None
     for rule, form_name in form_map.items():
         parts = rule.split("_")
         if parts[0] == "all" and len(parts) == 2:
-            if all(c == parts[1] for c in colors):
+            # 必须有足够多的**有效**槽位，避免单槽噪声触发形态切换
+            if (
+                len(colors) >= _MIN_SLOTS_FOR_ALL_RULE
+                and all(c == parts[1] for c in colors)
+            ):
                 return form_name
         elif parts[0] == "has" and len(parts) == 2:
             if any(c == parts[1] for c in colors):
@@ -60,7 +70,10 @@ def detect_form_by_rules(
         return None
     for checker, form_name in rules:
         if checker == "all_blue":
-            if all(c == "blue" for c in colors):
+            if (
+                len(colors) >= _MIN_SLOTS_FOR_ALL_RULE
+                and all(c == "blue" for c in colors)
+            ):
                 return form_name
         elif checker == "has_warm":
             if any(c in ("red", "yellow") for c in colors):
