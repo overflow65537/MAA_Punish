@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from action.combat.actions.signal_ball_layout import SIGNAL_BALL_SLOT_CENTERS
 from action.combat.actions.signal_ball_vision import (

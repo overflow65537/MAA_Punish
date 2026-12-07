@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from action.combat.actions.form_vision import detect_form, detect_form_by_rules
 

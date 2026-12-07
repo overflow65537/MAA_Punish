@@ -202,8 +202,7 @@ class Limpidity(BaseRole):
             image = self.action.vision_frame(fresh=True)
         except Exception:  # noqa: BLE001 - 截屏失败按 0 处理
             return 0
-        cached = getattr(self.action, "_cached_hsv", None)
-        return white_ball_count(image, cached(image) if cached else None)
+        return white_ball_count(image, self.action.hsv_frame(image))
 
     # ---------- P1 ----------
 

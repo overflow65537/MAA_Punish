@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from action.combat.actions.signal_ball_strategy import resolve_ball_colors
 from action.combat.actions.energy_vision import energy_bar_value
