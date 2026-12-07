@@ -39,9 +39,9 @@ from action.combat.core.role import BaseRole
 class GeneralFight(BaseRole):
     """泛用循环：攒球 → 通用球色识别消球 → 能量满开大；切人默认关闭。"""
 
-    # 泛用角色没有 skill_template，纯模板路径得不到球色（评审 N1）：
-    # auto = HSV 优先、模板兜底（_observations 里模板未配置时仍会退 HSV）
-    PROFILE = RoleProfile(vision="auto")
+    # vision 已废弃（识别策略全局统一：HSV 优先、有模板兜底），
+    # 泛用角色无 skill_template，HSV 主路径覆盖（评审 N1 修复）
+    PROFILE = RoleProfile()
     _FARM_ATTACKS = 2
     _FARM_INTERVAL_MS = 250
     _IDLE_ATTACKS = 3
