@@ -563,38 +563,39 @@ class CombatActions:
         #self.logger.info("信号球状态: %s", ball_status)
         return ball_status
 
-    def _role_vision(self) -> str:
-        """当前角色的识别源策略（无角色上下文时退回 auto，保证泛用角色可用）。"""
-        role = getattr(self, "_role", None)
-        profile = getattr(role, "profile", None)
-        return getattr(profile, "vision", "auto")
-
     def _observations(self, image: Any) -> list:
-        """统一的球色识别入口：按角色 vision 决定 HSV / 模板，返回颜色序列。
+        """统一的球色识别入口：**HSV 优先，有模板就兜底**，返回颜色序列。
 
         这是快照路径与消球决策路径**共用的唯一策略点**——识别源在这里定，
         避免同一个类里出现两套互相矛盾的识别顺序。
 
-        - `hsv_aligned` / `auto`：numpy HSV 逐槽投票优先（帧级缓存），
-          未命中回退模板；
-        - `template_only`：只走模板（识别信号球 + skill_template）；
-          **模板未配置时自动退回 HSV**——泛用角色没有 skill_template，
-          纯模板路径会得到全 None 序列导致从不消球（评审 N1）。
+        策略（2026-12-07 定稿）：
+        1. HSV 逐槽投票（阈值 2026-12-05 真机标定、抗冰花皮肤换色、
+           帧级缓存后开销可忽略）；未命中再试列投影；
+        2. HSV 未命中且角色**配有模板** → 模板兜底（识别信号球 +
+           skill_template）——有就用，不浪费已标定的资源；
+        3. 全部失败返回 `[]`（下游 `detect_form(())`→None、
+           `find_elimination_target([])`→0 均安全）。
+
+        注意模板只做兜底、不做主路径：N1 已证明按模板优先会把无模板
+        角色推向全 None（17 个泛用角色静默不消球）。
+        `RoleProfile.vision` 保留为标记字段，不再改变识别顺序。
         """
-        vision = self._role_vision()
-        if vision == "template_only" and self.template:
-            ball_list = self._detect_signal_ball_status(image)
-            if ball_list and any(c is not None for c in ball_list):
-                return ball_list
-            # 模板未命中也退 HSV：宁可多识别，不能返回全 None
         try:
             observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
             if not observations:
                 observations = detect_balls(image)
-        except Exception:  # noqa: BLE001 - 识别异常必须降级，不能中断战斗
-            self.logger.exception("HSV 球色识别异常，回退模板匹配")
+        except Exception:  # 识别异常必须降级，不能中断战斗
+            self.logger.exception("HSV 球色识别异常")
             observations = []
-        return ball_color_sequence(observations) if observations else []
+        if observations:
+            return ball_color_sequence(observations)
+        # HSV 未命中且配有模板 → 模板兜底（有就用，不浪费）
+        if self.template:
+            fallback = self._detect_signal_ball_status(image)
+            if fallback and any(c is not None for c in fallback):
+                return fallback
+        return []
 
     def plan_signal_ball_elimination(
         self,
@@ -606,12 +607,10 @@ class CombatActions:
     ) -> EliminationPlan:
         """
         识别-决策同帧闭环，返回显式 `EliminationPlan`。
-        识别源由角色 `RoleProfile.vision` 决定，统一入口见 `_observations()`：
-        - `template_only`（默认）：模板优先，模板未配置/未命中退 HSV；
-        - `hsv_aligned` / `auto`：numpy HSV 逐槽投票优先，未命中回退模板。
-          阈值 2026-12-05 在 1280×720 真机标定：红 H≤12 或 ≥167 双区间、
-          黄 15~45、蓝 90~130；HSV 只在小 ROI 内计算并做帧级缓存。
-        霁梦 P2 红黄转蓝为冰花皮肤，模板匹配不上，故显式启用 hsv_aligned。
+        识别策略统一见 `_observations()`：**HSV 优先，有模板就兜底**
+        （阈值 2026-12-05 在 1280×720 真机标定：红 H≤12 或 ≥167 双区间、
+        黄 15~45、蓝 90~130；只在小 ROI 内计算并做帧级缓存）。
+        霁梦 P2 红黄转蓝为冰花皮肤，模板匹配不上，HSV 色相天然免疫。
         :param target_ball: 目标球颜色（red|blue|yellow|any）
         :param style: 策略样式（balanced|target_first|hypercompute）
         :param ball_transform: 形态球色转换映射（如囚影大太刀 blue->red）
