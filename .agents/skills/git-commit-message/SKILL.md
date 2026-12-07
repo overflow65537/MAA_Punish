@@ -11,7 +11,7 @@ Generate commit messages that match this repository's existing style.
 
 ## Invocation
 
-- Invoke manually in Cursor Chat with `/git-commit-message`.
+- 由人主动触发：直接说「按 git-commit-message 生成提交信息」，或让 agent 读取本 skill。是否提供 `/` 斜杠命令取决于所用客户端。
 - Prefer staged changes. If nothing is staged, analyze the current working tree diff.
 - Return only the final commit message unless the user explicitly asks for explanation or alternatives.
 
@@ -80,7 +80,7 @@ If the user explicitly wants a title and body, use:
 
 ## Suggested prompts
 
-- `/git-commit-message`
+- `按 git-commit-message 生成这次提交的标题`
 - `根据当前 staged diff，用 git-commit-message skill 生成提交信息`
 - `按这个仓库的风格写一条 commit message`
 - `根据改动生成中文 Conventional Commit`
