@@ -791,9 +791,18 @@ class RolePicker:
 
     @staticmethod
     def _raw_results(reco: Any) -> list[Any]:
+        """取识别结果项；**优先只认过阈值的** ``filtered_results``。
+
+        不能用 ``all_results`` 当命中清单：它的门槛是框架写死的 0.5（见
+        ``TemplateMatcher.cpp``），与节点 ``threshold`` 无关，而且每个模板只要一个
+        位置都不过 0.5，框架还会把「最接近」的那一项也塞进去。于是一旦某个角色在
+        页面任何一处过阈值，它 0.5~阈值 之间的候选也会挂进 ``all_results``——按
+        ``all_results`` 取卡位就会把别人的卡算成它的卡（2026-12-07 实测：誓焰在超刻
+        的卡上只有 0.592，仍然被当成「誓焰卡」点掉）。
+        """
         if not reco:
             return []
-        for attr in ("all_results", "filtered_results"):
+        for attr in ("filtered_results", "all_results"):
             values = getattr(reco, attr, None)
             if values:
                 return list(values)
@@ -810,7 +819,11 @@ class RolePicker:
         return [item.box for item in self._hit_items(reco)]
 
     def _hit_items(self, reco: Any) -> list[Any]:
-        """真的命中的结果项（带 box / score），判断口径同 ``_hits``。"""
+        """真的命中的结果项（带 box / score），判断口径同 ``_hits``。
+
+        过阈值与否由 ``_raw_results`` 决定（``filtered_results`` 优先），这里只补一条：
+        整体没命中时框架仍可能挂着候选，一律当空。
+        """
         if not reco or not getattr(reco, "hit", False):
             return []
         return [

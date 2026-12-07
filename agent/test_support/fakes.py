@@ -18,6 +18,8 @@ class FakeRecognitionResult:
     hit: bool = False
     best_result: FakeBestResult | None = None
     filtered_results: list[FakeBestResult] = field(default_factory=list)
+    # 框架会把「低于阈值但仍 ≥0.5」的候选也挂进 all_results，测试用它复现误认。
+    all_results: list[FakeBestResult] = field(default_factory=list)
 
 
 @dataclass

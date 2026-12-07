@@ -45,6 +45,7 @@ ROLES = {
 OWNED = (100, 200, 60, 80)
 TRIAL = (100, 100, 60, 80)
 OTHER = (100, 400, 60, 80)
+BOTTOM = (100, 600, 60, 80)
 
 
 def _result(boxes) -> FakeRecognitionResult:
@@ -714,6 +715,77 @@ class TestNoPhantomHits:
         assert result.ok is True
         assert result.name == "露西亚·逆冕"
         assert context.tasker.controller.clicks == [(130, 240)]
+
+
+class _BelowThresholdContext(_PickContext):
+    """复现 2026-12-07 真机现象：角色只在一处过阈值，0.5~阈值 的候选挂在 all_results。
+
+    框架的 ``all_results`` 门槛是写死的 0.5（与节点 threshold 无关），所以一旦某角色
+    在页面任何一处过阈值，它在别人卡上 0.5~阈值 的候选也会被挂出来——按 all_results
+    取卡位就会张冠李戴。
+    """
+
+    def __init__(self, cards, *, phantom_boxes, phantom_score=0.592, **kwargs):
+        super().__init__(cards, **kwargs)
+        # 模板路径 → 只存在于 all_results 的假卡框（分数取真机实测的 0.592）
+        self.phantom_boxes = phantom_boxes
+        self.phantom_score = phantom_score
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if entry != "识别角色":
+            return super().run_recognition(entry, image, pipeline_override)
+        template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+        wanted = set(template) if isinstance(template, (list, tuple)) else {template}
+        real = super().run_recognition(entry, image, pipeline_override)
+        phantoms = [
+            FakeBestResult(box=box, score=self.phantom_score)
+            for tpl, boxes in self.phantom_boxes.items()
+            if tpl in wanted
+            for box in boxes
+        ]
+        if real.hit and phantoms:
+            real.all_results = list(real.filtered_results) + phantoms
+        return real
+
+
+class TestBelowThresholdCandidates:
+    """低于节点阈值的候选不能当卡（否则会点到别人的卡）。"""
+
+    def test_hits_ignore_all_results_candidates(self):
+        picker = RolePicker(
+            _BelowThresholdContext([], phantom_boxes={"t/逆冕.png": [(9, 9, 60, 80)]}),
+            ROLES,
+        )
+        reco = FakeRecognitionResult(
+            hit=True,
+            best_result=FakeBestResult(box=(1, 2, 3, 4)),
+            filtered_results=[FakeBestResult(box=(1, 2, 3, 4))],
+            all_results=[
+                FakeBestResult(box=(1, 2, 3, 4)),
+                FakeBestResult(box=(9, 9, 60, 80)),
+            ],
+        )
+
+        assert picker._hits(reco) == [(1, 2, 3, 4)]
+
+    def test_weight_pick_does_not_click_below_threshold_card(self):
+        """希声权重最高，真命中在 (100,400)；逆冕的卡 (100,600) 只是它的 0.592 候选。"""
+        context = _BelowThresholdContext(
+            [
+                _card("里·超刻", OWNED),
+                _card("赛琳娜·希声", OTHER),
+                _card("露西亚·逆冕", BOTTOM, power=9999),
+            ],
+            phantom_boxes={"t/希声.png": [BOTTOM]},
+            detail_texts=["希声"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is True
+        assert result.name == "赛琳娜·希声"
+        # 只能点希声真正过阈值的框，不能顺着 0.592 候选点到逆冕的卡 (130,640)
+        assert context.tasker.controller.clicks == [(130, 440)]
 
 
 class TestMatrixMode:
