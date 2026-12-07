@@ -393,9 +393,7 @@ class ReadTeamRoster(CustomAction):
                 f"红位（在场上的人）没认出，本场按通用作战起手；队友仍记为 {found}",
             )
 
-        publish_team_roster(
-            context, roster, names=names, source="read", consumed=False
-        )
+        publish_team_roster(context, roster, names=names, source="read")
         _log().info(
             "读取编队完成: %s",
             ", ".join(f"{color}={names[color] or '空'}" for color in TEAM_COLORS),
@@ -496,7 +494,7 @@ class ReadTeamRoster(CustomAction):
                 context,
                 f"矩阵红位（首发）没认出，按通用作战起手；已认出位置 {sorted(chosen)}",
             )
-        publish_team_roster(context, roster, names=names, source="read", consumed=False)
+        publish_team_roster(context, roster, names=names, source="read")
         _log().info(
             "矩阵队伍读取完成: %s",
             ", ".join(f"{slot}={name}" for slot, name in sorted(chosen.items())),

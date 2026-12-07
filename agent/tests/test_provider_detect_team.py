@@ -8,7 +8,6 @@ from action.combat.core.provider import CombatCheck
 from action.combat.core.team import (
     GENERIC_CLS_NAME,
     TEAM_ROSTER_NODE,
-    is_team_roster_consumed,
 )
 
 from test_support.fakes import FakeContext
@@ -37,8 +36,7 @@ def _attach(**overrides) -> dict:
         "B": B_CLS,
         "Y": Y_CLS,
         "names": {"R": R_NAME, "B": B_NAME, "Y": Y_NAME},
-        "source": "select",
-        "consumed": False,
+        "source": "read",
     }
     attach.update(overrides)
     return attach
@@ -67,12 +65,17 @@ class TestDetectTeamFromRoster:
         assert context.recognition_calls == []
         assert context.check_role_calls == []
 
-    def test_marks_roster_consumed_after_use(self):
+    def test_battle_entry_does_not_consume_roster(self):
+        """名单不按场消费：同一区连续挑战（囚笼 3 次）要复用同一份。"""
         context = _context(_attach())
+        check = CombatCheck()
 
-        CombatCheck().detect_team(context, _FakeCombat())
+        first = check.detect_team(context, _FakeCombat())
+        second = check.detect_team(context, _FakeCombat())
 
-        assert is_team_roster_consumed(context) is True
+        assert first is not None and second is not None
+        assert second.R == R_CLS and second.B == B_CLS and second.Y == Y_CLS
+        assert context.node_data[TEAM_ROSTER_NODE]["attach"]["R"] == R_CLS
 
     def test_display_name_falls_back_to_cls_label_without_names(self):
         attach = _attach()
@@ -92,7 +95,6 @@ class TestDetectTeamFromRoster:
                 "Y": "",
                 "names": {"R": R_NAME, "B": "", "Y": ""},
                 "source": "select",
-                "consumed": False,
             }
         )
 
@@ -101,6 +103,42 @@ class TestDetectTeamFromRoster:
         assert snapshot is not None
         assert snapshot.is_solo() is True
         assert snapshot.R == R_CLS
+
+    def test_untouched_default_roster_notifies(self):
+        """节点还停在缺省值（source=generic、没有名字）= 本轮没人写过 → 播报。"""
+        context = _context(
+            {
+                "R": GENERIC_CLS_NAME,
+                "B": "",
+                "Y": "",
+                "names": {"R": "", "B": "", "Y": ""},
+                "source": "generic",
+            }
+        )
+
+        snapshot = CombatCheck().detect_team(context, _FakeCombat())
+
+        assert snapshot is not None
+        assert snapshot.R == GENERIC_CLS_NAME
+        assert context.tasks, "缺省通用作战要播报"
+
+    def test_preset_placeholder_roster_runs_generic_silently(self):
+        """使用预设编队：R/B/Y 都是 GeneralFight，按通用跑但不播报。"""
+        context = _context(
+            {
+                "R": GENERIC_CLS_NAME,
+                "B": GENERIC_CLS_NAME,
+                "Y": GENERIC_CLS_NAME,
+                "names": {"R": "", "B": "", "Y": ""},
+                "source": "preset",
+            }
+        )
+
+        snapshot = CombatCheck().detect_team(context, _FakeCombat())
+
+        assert snapshot is not None
+        assert snapshot.R == GENERIC_CLS_NAME
+        assert context.tasks == []
 
 
 class TestDetectTeamFallback:
@@ -118,14 +156,7 @@ class TestDetectTeamFallback:
 
     def test_empty_roster_falls_back_to_generic(self):
         self._assert_default(
-            _context({"R": "", "B": "", "Y": "", "consumed": False}),
-            _FakeCombat(),
-        )
-
-    def test_consumed_roster_is_treated_as_missing(self):
-        """上一场读过的名单没被重写：本场不能再当成本场数据。"""
-        self._assert_default(
-            _context(_attach(consumed=True)),
+            _context({"R": "", "B": "", "Y": "", "names": {"R": "", "B": "", "Y": ""}}),
             _FakeCombat(),
         )
 

@@ -200,7 +200,6 @@ class TestRunSuccess:
         attach = _attach(context)
         assert attach["names"] == {"R": R_NAME, "Y": Y_NAME, "B": B_NAME}
         assert attach["source"] == "read"
-        assert attach["consumed"] is False
 
     def test_each_card_is_read_with_its_own_roi(self):
         context = _context()
@@ -272,7 +271,6 @@ class TestRunSuccess:
                 "Y": "",
                 "names": {"R": "", "B": "", "Y": ""},
                 "source": "preset",
-                "consumed": True,
             }
         }
 

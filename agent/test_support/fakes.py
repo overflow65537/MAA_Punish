@@ -119,7 +119,7 @@ class FakeContext:
                 continue
             # 真框架对 attach 是「按 key merge」，缺键不会清空旧值（见
             # action/basics/selection/roster.py 的说明）；这里要一模一样，
-            # 否则「只写 consumed 标记」的用例会被假象坑掉。
+            # 否则「只写 attach 里的单个键」的用例会被假象坑掉。
             attach = node_patch.get("attach")
             old_attach = current.get("attach")
             if isinstance(attach, dict) and isinstance(old_attach, dict):

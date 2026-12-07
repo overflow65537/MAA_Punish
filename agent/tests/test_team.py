@@ -8,10 +8,8 @@ from action.combat.core.team import (
     TeamSnapshot,
     default_team_snapshot,
     is_placeholder_cls,
-    is_team_roster_consumed,
     load_team_names_from_context,
     load_team_roster_from_context,
-    mark_team_roster_consumed,
     publish_team_roster,
     role_display_name_to_cls,
 )
@@ -86,7 +84,7 @@ class TestTeamRosterContext:
         attach = context.pipeline_overrides[-1][TEAM_ROSTER_NODE]["attach"]
         assert {color: attach[color] for color in ("R", "B", "Y")} == roster
         assert attach["source"] == "select"
-        assert attach["consumed"] is False
+        assert "consumed" not in attach
         assert load_team_roster_from_context(context) == roster
 
     def test_publish_writes_names_when_given(self):
@@ -109,21 +107,6 @@ class TestTeamRosterContext:
         publish_team_roster(context, {"R": "InverseCrown", "B": "", "Y": ""})
         attach = context.pipeline_overrides[-1][TEAM_ROSTER_NODE]["attach"]
         assert "names" not in attach
-
-    def test_consumed_marker_roundtrip(self):
-        context = FakeContext()
-        publish_team_roster(context, {"R": "InverseCrown", "B": "", "Y": ""})
-        assert is_team_roster_consumed(context) is False
-
-        mark_team_roster_consumed(context)
-
-        assert is_team_roster_consumed(context) is True
-        # 只加标记，不动名单本身（attach 是按 key merge）
-        assert load_team_roster_from_context(context) == {
-            "R": "InverseCrown",
-            "B": "",
-            "Y": "",
-        }
 
     def test_load_returns_none_when_attach_missing(self):
         context = FakeContext()

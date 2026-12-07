@@ -35,13 +35,14 @@ from action.combat.core.notify import notify
 from action.combat.core.role import resolve_cls_label
 from action.combat.core.switch import detect_visible_team_colors
 from action.combat.core.team import (
+    ROSTER_SOURCE_FIELD,
     TEAM_COLORS,
     TeamSnapshot,
     default_team_snapshot,
-    is_team_roster_consumed,
+    is_placeholder_cls,
+    load_team_attach,
     load_team_names_from_context,
     load_team_roster_from_context,
-    mark_team_roster_consumed,
 )
 
 if TYPE_CHECKING:
@@ -201,31 +202,40 @@ class CombatCheck(BaseCombatCheck):
         进战组队：只认战前写进 ``战斗队伍色位`` 的名单，不做任何场上识别。
 
         选人链 / 编队读取链会在「点击作战开始」之前把 R/B/Y 的 cls_name 与角色全名
-        落进节点，这里直接采用——进战阶段零截屏、零模板匹配。名单缺失、空、或已被
-        上一场消费过（``consumed``）时退回节点缺省值：只有 R 位是通用作战，并播报
-        一条警告，这一场专属手法全部不生效。
+        落进节点，这里直接采用——进战阶段零截屏、零模板匹配。
+
+        名单**不在这里消费**：同一区连续挑战（囚笼一个区最多 3 次）复用同一份名单；
+        换队/换区时由「清零队伍色位」（选人开头）把名单清空、再由选人/读取重写。
+        红位为空视为没有名单 → 播报 + 缺省通用作战。
         """
         roster = load_team_roster_from_context(context)
-        consumed = is_team_roster_consumed(context)
-        if roster and not consumed:
+        if roster and roster.get("R"):
             snapshot = TeamSnapshot.from_dict({**roster, "current": "R"})
             if snapshot is not None:
                 names = load_team_names_from_context(context)
                 combat.current_role_name = names.get("R") or resolve_cls_label(
                     snapshot.R
                 )
-                mark_team_roster_consumed(context)
-                # 这是排查用的内部信息，不进用户通知区（真机上一度被当成提示弹出来）
+                # 内部排查信息，不进用户通知区
                 logger.debug(
                     "进战采用战前名单: R=%s B=%s Y=%s",
                     snapshot.R or "空",
                     snapshot.B or "空",
                     snapshot.Y or "空",
                 )
+                # 节点还停在缺省值（source=generic 且没有名字）= 本轮没人写过名单
+                if (
+                    is_placeholder_cls(snapshot.R)
+                    and not names.get("R")
+                    and str(load_team_attach(context).get(ROSTER_SOURCE_FIELD, ""))
+                    == "generic"
+                ):
+                    notify(
+                        context,
+                        "没有读到战前编队，本场按通用作战运行（专属战斗逻辑不生效）",
+                    )
                 return snapshot
             logger.warning("战前名单无法组成队伍，改用缺省队伍: %s", roster)
-        elif roster:
-            logger.debug("战前名单已被上一场消费过（consumed），本场视为没有名单")
 
         notify(context, "没有读到战前编队，本场按通用作战运行（专属战斗逻辑不生效）")
         snapshot = default_team_snapshot()
