@@ -31,17 +31,18 @@ import re
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+from action.combat.core.notify import notify
 from action.combat.core.role import resolve_cls_label
-from action.combat.core.role_detect import detect_current_role
-from action.combat.core.switch import detect_visible_team_colors, scan_action_tick
+from action.combat.core.switch import detect_visible_team_colors
 from action.combat.core.team import (
-    GENERIC_CLS_NAME,
+    ROSTER_SOURCE_FIELD,
     TEAM_COLORS,
     TeamSnapshot,
-    entry_qte_bench_colors,
+    default_team_snapshot,
+    is_placeholder_cls,
+    load_team_attach,
+    load_team_names_from_context,
     load_team_roster_from_context,
-    roster_from_entry_qte,
-    should_infer_team_size_from_qte,
 )
 
 if TYPE_CHECKING:
@@ -53,14 +54,48 @@ logger = logging.getLogger(__name__)
 
 COMBAT_HP_NODE = "检查血量"
 _HP_FRACTION_RE = re.compile(r"(\d+)\s*/\s*(\d+)")
+# 阵亡后血量显示成 0/8455，OCR 经常把斜杠吞掉读成「08455」。节点自身的
+# expected 只放行 N/M，这种读数会被过滤成「未识别」，血量归零退战就永远
+# 触发不了（实测战斗卡死 9 分 48 秒），所以这里单独认一下斜杠丢失的归零读数。
+_HP_ZERO_NO_SLASH_RE = re.compile(r"^\s*0\s*[/|]?\s*(\d{3,})\s*$")
+# 严格节点没命中时，去掉 expected 再看一次 OCR 原文（用宽松 expected 覆盖节点）
+_HP_LOOSE_OVERRIDE: dict[str, Any] = {
+    COMBAT_HP_NODE: {"recognition": {"param": {"expected": r"\d+"}}},
+}
+
+
+def parse_hp_pair(text: str) -> tuple[int | None, int | None]:
+    """从「当前/上限」OCR 文本解析 (当前, 上限)；无法解析的位置返回 None。"""
+    raw = str(text or "")
+    match = _HP_FRACTION_RE.search(raw)
+    if match is not None:
+        return int(match.group(1)), int(match.group(2))
+    # 斜杠丢失的归零读数：0/8455 读成 "08455" / "0 8455" / "0|8455"
+    match = _HP_ZERO_NO_SLASH_RE.match(raw)
+    if match is not None:
+        return 0, int(match.group(1))
+    return None, None
 
 
 def parse_hp_current(text: str) -> int | None:
     """从「当前/上限」OCR 文本解析当前血量；无法解析时返回 None。"""
-    match = _HP_FRACTION_RE.search(text or "")
-    if match is None:
+    return parse_hp_pair(text)[0]
+
+
+def parse_hp_max(text: str) -> int | None:
+    """从「当前/上限」OCR 文本解析血量上限；无法解析时返回 None。"""
+    return parse_hp_pair(text)[1]
+
+
+def _hp_text(result: Any) -> str | None:
+    """取识别结果里的 OCR 文本；未命中或没有文本时返回 None。"""
+    if not (result and getattr(result, "hit", False)):
         return None
-    return int(match.group(1))
+    best = getattr(result, "best_result", None)
+    text = getattr(best, "text", None) if best is not None else None
+    if not text:
+        return None
+    return str(text)
 
 
 class BaseCombatCheck(ABC):
@@ -77,28 +112,38 @@ class BaseCombatCheck(ABC):
     def in_combat(self, context: Context, combat: CombatTask) -> bool:
         """是否识别到战斗 UI（如闪避键）。动画遮挡导致短暂未命中时，框架不会立刻退战。"""
 
-    def read_current_hp(self, context: Context, combat: CombatTask) -> int | None:
-        """读取节点「检查血量」的当前值；未识别或无法解析时返回 None。"""
+    def read_hp_pair(
+        self, context: Context, combat: CombatTask
+    ) -> tuple[int | None, int | None]:
+        """
+        一次 OCR 读回（当前血量, 血量上限）；识别不到时对应位置为 None。
+
+        血量上限换人就会变，框架用它当「场上换人了」的唯一信号，所以两个数一起取，
+        不要再为上限多截一帧、多跑一次识别。
+        """
         image = self._get_frame(context, combat)
         result = context.run_recognition(COMBAT_HP_NODE, image)
-        if not (result and result.hit and result.best_result is not None):
-            return None
-        text = getattr(result.best_result, "text", None)
-        if not text:
-            return None
-        return parse_hp_current(str(text))
+        text = _hp_text(result)
+        if text is None:
+            # 严格节点可能把「0/8455 读成 08455」过滤掉了，用宽松 expected 再看一眼
+            text = _hp_text(
+                context.run_recognition(COMBAT_HP_NODE, image, _HP_LOOSE_OVERRIDE)
+            )
+        if text is None:
+            return None, None
+        return parse_hp_pair(text)
+
+    def read_current_hp(self, context: Context, combat: CombatTask) -> int | None:
+        """读取节点「检查血量」的当前值；未识别或无法解析时返回 None。"""
+        current, _ = self.read_hp_pair(context, combat)
+        return current
 
     def in_outer_interface(self, context: Context, combat: CombatTask) -> bool:
         """是否处于战斗外界面（结算、菜单、大地图等）。仅在 in_combat 未命中时调用。"""
         return False
 
     def detect_team(self, context: Context, combat: CombatTask) -> TeamSnapshot | None:
-        """
-        进战识别：场上第一人固定为红位。
-
-        先看选人名单：但凡有一个专属战斗逻辑，直接采用该名单。
-        名单全是通用作战（或没有名单）时，先识别场上角色，再按黄/蓝 QTE 判断人数。
-        """
+        """进战组队：读战前写入的队伍色位，不做场上识别。默认无队伍。"""
         return None
 
     def detect_qte_colors(self, context: Context, combat: CombatTask) -> list[str]:
@@ -154,57 +199,45 @@ class CombatCheck(BaseCombatCheck):
 
     def detect_team(self, context: Context, combat: CombatTask) -> TeamSnapshot | None:
         """
-        进战识别：场上第一人固定为红位。
+        进战组队：只认战前写进 ``战斗队伍色位`` 的名单，不做任何场上识别。
 
-        先看选人名单：但凡有一个专属战斗逻辑，直接采用该名单。
-        名单全是通用作战（或没有名单）时，先识别场上角色，再截一帧看黄/蓝 QTE 定人数。
+        选人链 / 编队读取链会在「点击作战开始」之前把 R/B/Y 的 cls_name 与角色全名
+        落进节点，这里直接采用——进战阶段零截屏、零模板匹配。
+
+        名单**不在这里消费**：同一区连续挑战（囚笼一个区最多 3 次）复用同一份名单；
+        换队/换区时由「清零队伍色位」（选人开头）把名单清空、再由选人/读取重写。
+        红位为空视为没有名单 → 播报 + 缺省通用作战。
         """
-        published = load_team_roster_from_context(context)
-        if not should_infer_team_size_from_qte(published):
-            snapshot = TeamSnapshot.from_dict({**(published or {}), "current": "R"})
-            if snapshot is None:
-                fallback = (published or {}).get("R") or GENERIC_CLS_NAME
-                logger.warning("选人名单无法组成队伍，按单人队: %s", published)
-                return TeamSnapshot.solo(fallback)
-            combat.current_role_name = resolve_cls_label(snapshot.R)
-            logger.debug("进战采用选人名单，跳过 QTE 人数判断")
-            return snapshot
+        roster = load_team_roster_from_context(context)
+        if roster and roster.get("R"):
+            snapshot = TeamSnapshot.from_dict({**roster, "current": "R"})
+            if snapshot is not None:
+                names = load_team_names_from_context(context)
+                combat.current_role_name = names.get("R") or resolve_cls_label(
+                    snapshot.R
+                )
+                # 内部排查信息，不进用户通知区
+                logger.debug(
+                    "进战采用战前名单: R=%s B=%s Y=%s",
+                    snapshot.R or "空",
+                    snapshot.B or "空",
+                    snapshot.Y or "空",
+                )
+                # 节点还停在缺省值（source=generic 且没有名字）= 本轮没人写过名单
+                if (
+                    is_placeholder_cls(snapshot.R)
+                    and not names.get("R")
+                    and str(load_team_attach(context).get(ROSTER_SOURCE_FIELD, ""))
+                    == "generic"
+                ):
+                    notify(
+                        context,
+                        "没有读到战前编队，本场按通用作战运行（专属战斗逻辑不生效）",
+                    )
+                return snapshot
+            logger.warning("战前名单无法组成队伍，改用缺省队伍: %s", roster)
 
-        image = self._get_frame(context, combat)
-        prefer: list[str] = []
-        if published:
-            for color in TEAM_COLORS:
-                cls_name = str(published.get(color) or "").strip()
-                if cls_name and cls_name not in prefer:
-                    prefer.append(cls_name)
-        display_name, field_cls = detect_current_role(
-            context,
-            image,
-            prefer_cls=prefer,
-            on_tick=lambda: scan_action_tick(context),
-        )
-        combat.current_role_name = display_name
-
-        combat.frame = None
-        image = self._get_frame(context, combat)
-        visible_qte = detect_visible_team_colors(context, image)
-
-        roster = roster_from_entry_qte(field_cls, visible_qte, published)
-        bench = entry_qte_bench_colors(visible_qte)
-        if len(bench) >= 2:
-            team_type = "三人队"
-        elif len(bench) == 1:
-            team_type = "两人队"
-        else:
-            team_type = "单人队"
-        logger.debug(
-            "进战 QTE 检查: 可见=%s → %s",
-            ",".join(bench) or "无",
-            team_type,
-        )
-
-        snapshot = TeamSnapshot.from_dict({**roster, "current": "R"})
-        if snapshot is None:
-            return TeamSnapshot.solo(roster.get("R") or field_cls or GENERIC_CLS_NAME)
-
+        notify(context, "没有读到战前编队，本场按通用作战运行（专属战斗逻辑不生效）")
+        snapshot = default_team_snapshot()
+        combat.current_role_name = resolve_cls_label(snapshot.R)
         return snapshot

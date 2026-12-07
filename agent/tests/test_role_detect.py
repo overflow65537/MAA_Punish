@@ -136,8 +136,28 @@ class TestDetectCurrentRole:
         names = [name for name, _info in ordered_role_entries(prefer_cls=["GeneralFight"])]
         assert names == ["通用·测试", "专属·测试"]
 
+    def test_restrict_cls_limits_scan_to_roster(self, monkeypatch):
+        """死亡换人只认编队内 cls：restrict 之外的一条模板都不许扫。"""
+        two_dedicated = {
+            **MINI_ROLE_ACTIONS,
+            "专属·丁": {"name": "丁", "cls_name": "Oblivion", "attack_template": ["d.png"]},
+        }
+        monkeypatch.setattr(role_detect, "ROLE_ACTIONS", two_dedicated)
+        context = FakeContext(check_role_results=[make_hit()])
+        display, cls_name = detect_current_role(
+            context, b"img", restrict_cls=["Oblivion"]
+        )
+        assert (display, cls_name) == ("丁", "Oblivion")
+        assert len(context.check_role_calls) == 1
+        templates = context.check_role_calls[0]["pipeline_override"]["检查角色"][
+            "recognition"
+        ]["param"]["template"]
+        assert templates == ["d.png"]
+
 
 class TestIsSwitchArrived:
+    """到位判定只认目标 cls 自己的模板，不再扫全表。"""
+
     def setup_method(self, method):
         self._original = role_detect.ROLE_ACTIONS
 
@@ -150,15 +170,17 @@ class TestIsSwitchArrived:
         assert is_switch_arrived(context, b"img", "Spectre") is True
         assert len(context.check_role_calls) == 1
 
-    def test_general_fight_arrives_when_dedicated_on_field(self, monkeypatch):
+    def test_generic_target_has_no_template_and_never_scans(self, monkeypatch):
+        """泛用目标没有 attack_template：比不出来就交给 QTE 消失判定，不扫全表。"""
         monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
-        context = FakeContext(check_role_results=[make_hit()])
-        assert is_switch_arrived(context, b"img", "GeneralFight") is True
-
-    def test_general_fight_not_arrived_when_unknown(self, monkeypatch):
-        monkeypatch.setattr(role_detect, "ROLE_ACTIONS", MINI_ROLE_ACTIONS)
-        context = FakeContext(check_role_results=[make_miss(), make_miss()])
+        context = FakeContext(check_role_results=[make_hit(), make_hit()])
         assert is_switch_arrived(context, b"img", "GeneralFight") is False
+        assert context.check_role_calls == []
+
+    def test_empty_target_is_not_arrived(self):
+        context = FakeContext(check_role_results=[make_hit()])
+        assert is_switch_arrived(context, b"img", "") is False
+        assert context.check_role_calls == []
 
 
 class TestIsDodgeButtonVisible:

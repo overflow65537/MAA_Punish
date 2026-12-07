@@ -179,16 +179,25 @@ def ordered_role_entries(
     prefer_cls: Sequence[str] | None = None,
     skip_cls: Sequence[str] | None = None,
     dedicated_only: bool = False,
+    restrict_cls: Sequence[str] | None = None,
 ) -> list[tuple[str, dict]]:
     """
     角色模板扫描顺序：prefer_cls 先于其余专属，再通用。
 
-    skip_cls 整段跳过（例如本 tick 已对当前角色做过 is_cls_on_field）。
+    skip_cls 整段跳过（例如本次已对当前角色做过 is_cls_on_field）。
     dedicated_only 只保留专属 cls（有独立战斗逻辑的角色）—— 泛用角色打法与通用作战
     完全一致，扫它们只会让扫描条数翻倍，没有任何收益。
+    restrict_cls 只在这些 cls 里认（死亡换人时只认编队内角色），给了就绝不越界。
     """
     dedicated, generic = _partition_role_entries()
     catalog = dedicated if dedicated_only else dedicated + generic
+    if restrict_cls is not None:
+        allow = set(_unique_cls(restrict_cls))
+        catalog = [
+            (name, info)
+            for name, info in catalog
+            if str(info.get("cls_name", _GENERIC_CLS)) in allow
+        ]
     skip = set(_unique_cls(skip_cls))
     prefer = [cls_name for cls_name in _unique_cls(prefer_cls) if cls_name not in skip]
 
@@ -225,6 +234,7 @@ def detect_current_role(
     prefer_cls: Sequence[str] | None = None,
     skip_cls: Sequence[str] | None = None,
     dedicated_only: bool = True,
+    restrict_cls: Sequence[str] | None = None,
 ) -> tuple[str, str]:
     """
     按 attack_template 模板匹配当前上场角色。
@@ -232,12 +242,16 @@ def detect_current_role(
     默认只扫专属 cls（有独立战斗逻辑的角色）：泛用角色打法与通用作战完全一样，扫它们
     没有任何收益，只会让扫描条数从 22 条涨到 39 条、把每个 tick 拖长一倍。
     prefer_cls 会插到扫描队列最前（上次识别 / 队友），skip_cls 跳过已查过的 cls。
+    restrict_cls 把候选限制在给定 cls（死亡换人只查编队内角色，≤3 条模板就扫完）。
     on_tick 会在每次模板匹配前调用（如盲发普攻，避免识别空转）。
 
     :return: (展示名, cls_name)
     """
     for role_name, role_info in ordered_role_entries(
-        prefer_cls=prefer_cls, skip_cls=skip_cls, dedicated_only=dedicated_only
+        prefer_cls=prefer_cls,
+        skip_cls=skip_cls,
+        dedicated_only=dedicated_only,
+        restrict_cls=restrict_cls,
     ):
         if on_tick is not None:
             on_tick()
@@ -249,24 +263,13 @@ def detect_current_role(
     return "未知", _GENERIC_CLS
 
 
-def is_switch_arrived(context: Context, image: Any, roster_cls: str) -> bool:
+def is_switch_arrived(context: Context, image: Any, target_cls: str) -> bool:
     """
-    切人到位判定。
+    切人到位判定：只匹配目标 cls 的 attack_template，未命中视为未到位。
 
-    专属 cls：仅匹配目标 attack_template，未命中视为未到位（不切全 roster）。
-    roster 为 GeneralFight：全量 detect_current_role，场上为任意专属角色即视为到位。
+    泛用目标（GeneralFight 等没有 attack_template 的 cls）比不出「切没切过去」，
+    调用方走 QTE 消失判定（switch._switch_generic_target），不要在这里乱扫全表。
     """
-    if roster_cls and roster_cls != _GENERIC_CLS:
-        return is_cls_on_field(context, image, roster_cls)
-
-    if roster_cls and is_cls_on_field(context, image, roster_cls):
-        return True
-
-    display_name, detected_cls = detect_current_role(context, image)
-    if display_name == "未知":
+    if not target_cls:
         return False
-
-    if roster_cls == _GENERIC_CLS and detected_cls != _GENERIC_CLS:
-        return True
-
-    return detected_cls == roster_cls
+    return is_cls_on_field(context, image, target_cls)

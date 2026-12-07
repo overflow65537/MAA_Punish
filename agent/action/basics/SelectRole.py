@@ -11,7 +11,7 @@
 参数取值 **attach 优先、custom_action_param 兜底**（与旧 RoleSelection 一致）。
 ``element`` 不给时按角色 metadata 的元素分自动推导，选人时先切到该属性的 tab。
 
-成功后把实际点中的名字写回本节点的 ``attach.picked``，供 ``WriteTeamSlot`` 落账时读取，
+成功后把实际点中的名字写回本节点的 ``attach.picked``，供计划队伍等环节读取，
 这样"点中的是谁"只有一处事实来源。
 
 ``cage: true``（囚笼）时只做一件事：把预检**顺带读到的**次数回写缓存（实测值）。
@@ -31,6 +31,7 @@ from action.basics.selection.params import normalize_pick, resolve_params
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
+    WEIGHT_PICK,
     PickRequest,
     PickResult,
     RolePicker,
@@ -88,9 +89,9 @@ class SelectRole(CustomAction):
             return CustomAction.RunResult(success=False)
 
         element = str(params.get("element") or "").strip()
-        # 只有"按名字找卡"才切元素 tab；@max_power / @mastery_unfinished 是扫全表挑一张，
-        # 切 tab 会把候选筛掉（肉鸽/矩阵的池子本来就该在"全部"里挑）。
-        if not element and target not in (MAX_POWER, MASTERY_UNFINISHED):
+        # 只有"按名字找卡"才切元素 tab；@weight / @max_power / @mastery_unfinished 是
+        # 扫全表挑一张，切 tab 会把候选筛掉（肉鸽/矩阵的池子本来就该在"全部"里挑）。
+        if not element and target not in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
             element = derive_element(ROLE_ACTIONS.get(base_name(target)))
 
         request = PickRequest(

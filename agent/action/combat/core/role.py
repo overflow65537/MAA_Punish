@@ -26,7 +26,6 @@ MAA_Punish 战斗角色策略基类
 
 from __future__ import annotations
 
-import time
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -92,10 +91,13 @@ class BaseRole:
         self.action._role = self
 
     def perform(self) -> None:
+        """一次 tick：需要换人就换人，否则跑本角色的手法。
+
+        场上认人不再挂在这里——框架只在血量上限变化时对一次身份（见
+        core/field.py 的 FieldTracker），每 tick 不扫模板、也不每 tick 校验。
+        """
         if self.phase == self.SWITCH_PHASE:
             self.combat.request_role_switch(self)
-            return
-        if self.combat.refresh_field_role(self):
             return
         self.do_perform()
 

@@ -86,7 +86,9 @@
                                 "R": "",
                                 "Y": "",
                                 "B": ""
-                            }
+                            },
+                            // 清空 = 没人写过：战斗侧据此退回通用作战
+                            "source": ""
                         }
                     },
                     // 新一轮：计划标记复位（手动「选择人物」模式不会跑 计划队伍，
@@ -200,23 +202,14 @@
     },
     "写色位_R": {
         // 编入是否成功不靠"点了按钮"，靠"已经回到编队页"：选人页没有「作战开始」，
-        // 编队页才有。识别不到就说明还停在选人页 → 不写账（R14），R 位直接失败。
+        // 编队页才有。识别不到就说明还停在选人页 → R 位直接失败。
+        // 名单不在这里写：战前统一由「读取编队」写进「战斗队伍色位」。
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "R",
-                    "source": "选人_R"
-                }
             }
         },
         "next": [
@@ -339,16 +332,6 @@
                 ]
             }
         },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "Y",
-                    "source": "选人_Y"
-                }
-            }
-        },
         "next": [
             "打开蓝位_选人"
         ]
@@ -467,16 +450,6 @@
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "B",
-                    "source": "选人_B"
-                }
             }
         },
         "next": [
@@ -712,6 +685,8 @@
 
     // ── 扫描（采集 box，写 box_cache.json） ───────────────────────
     // 不切 tab、不读战力；按列表顺序给每个元素单独编号。
+    // 只有缓存过期/为空才会走到这里（`检查box缓存` 命中），所以下面这条 focus
+    // 一个刷新周期只提醒一次：告诉用户正在重建缓存、别去动游戏，不然翻页会错位。
     "扫描角色": {
         "recognition": {
             "type": "DirectHit"
@@ -729,6 +704,9 @@
             // 扫完不往回滑：紧接着的选人第一步就是点属性 tab，列表会被重置。
             // 往回滑只会白等 N × 0.8 秒。
             "restore_top": false
+        },
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.扫描角色"
         },
         "next": [
             "计划队伍"
@@ -793,16 +771,6 @@
                 "all_of": [
                     "作战开始识别"
                 ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "WriteTeamSlot",
-                "custom_action_param": {
-                    "slot": "R",
-                    "source": "选择角色程序"
-                }
             }
         },
         "next": [

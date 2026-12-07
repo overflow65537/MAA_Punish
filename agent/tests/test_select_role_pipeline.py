@@ -100,13 +100,13 @@ class TestReferences:
 
 class TestSelectChain:
     @pytest.mark.parametrize("slot", ["R", "Y", "B"])
-    def test_write_slot_requires_battle_prep_page(self, nodes, slot):
-        """写色位要等"回到编队页"才执行：识别不到就不写账（R14）。"""
+    def test_write_slot_only_verifies_battle_prep_page(self, nodes, slot):
+        """写色位节点只做"回到编队页"的复核，不再往「战斗队伍色位」写账。"""
         node = nodes[f"写色位_{slot}"]
 
         assert node["recognition"]["type"] == "And"
         assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
-        assert node["action"]["param"]["custom_action"] == "WriteTeamSlot"
+        assert "action" not in node
 
     @pytest.mark.parametrize(("slot", "expected"), [("R", None), ("Y", "返回_为下一位"), ("B", "返回_收尾")])
     def test_confirm_failure_exits(self, nodes, slot, expected):
@@ -155,6 +155,7 @@ class TestSelectChain:
 
         assert node["recognition"]["type"] == "And"
         assert node["recognition"]["param"]["all_of"] == ["作战开始识别"]
+        assert "action" not in node
 
     def test_team_roster_is_cleared_before_slots(self, nodes):
         """账本在每轮选人开头清零，否则上一轮的 Y/B 会残留（R15 / N6）。"""
@@ -166,6 +167,7 @@ class TestSelectChain:
             "Y": "",
             "B": "",
             "names": {"R": "", "Y": "", "B": ""},
+            "source": "",
         }
         assert params["计划队伍"]["attach"] == {"planned": False}
         assert nodes["清除队伍"]["next"] == ["清零队伍色位"]
@@ -222,11 +224,15 @@ class TestCageChannel:
             assert "选择角色程序" not in params, f"{name} 还在写旧节点"
 
     def test_legacy_node_has_no_cage_or_element(self, nodes):
-        """旧节点只留给肉鸽 1/2/4 当 @max_power 入口，不该再承载 cage/element。"""
+        """旧节点只留给肉鸽 1/2/4 当 @weight 入口，不该再承载 cage/element。"""
         attach = nodes["选择角色程序"]["attach"]
 
         assert "cage" not in attach
         assert "need_element" not in attach
+
+    def test_legacy_node_picks_by_weight(self, nodes):
+        """肉鸽先按角色权重（代数）挑人，不是按战力最大值。"""
+        assert nodes["选择角色程序"]["attach"]["pick"] == "@weight"
 
 
 class TestStaminaFallback:
@@ -326,6 +332,25 @@ class TestScanAndPlan:
         assert attach["read_cage"] is False  # 由选人节点的 cage 兜底
         assert attach["restore_top"] is False
         assert attach["max_pages"] >= 1
+
+    def test_scan_node_reminds_once_with_localized_focus(self, nodes):
+        """首次扫 / 缓存过期重扫时提醒一次：提醒只跟着扫描节点走。"""
+        assert nodes["扫描角色"]["focus"] == {
+            "Node.Recognition.Succeeded": "$focus.扫描角色"
+        }
+        # 检查节点只负责判断，提醒挂在真正扫描的节点上，免得一次重扫弹两条。
+        assert "focus" not in nodes["检查box缓存"]
+
+        missing = [
+            lang
+            for lang in ("zh_cn", "zh_tw", "ja_jp", "en_us")
+            if not str(
+                json.loads(
+                    (REPO_ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
+                ).get("focus.扫描角色", "")
+            ).strip()
+        ]
+        assert missing == [], f"这些语言缺 focus.扫描角色 文案: {missing}"
 
     def test_plan_node_defaults(self, nodes):
         attach = nodes["计划队伍"]["attach"]

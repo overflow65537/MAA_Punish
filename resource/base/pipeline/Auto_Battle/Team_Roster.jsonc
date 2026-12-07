@@ -1,0 +1,106 @@
+{
+    "读取编队": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    305,
+                    620,
+                    125,
+                    45
+                ],
+                "expected": [
+                    "更换"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ReadTeamRoster"
+            }
+        },
+        "rate_limit": 3000,
+        "post_delay": 300,
+        "next": [
+            "点击作战开始",
+            "点击作战开始_速通_执行",
+            "作战开始_拟战场域_执行",
+            "开始作战_拟真围剿_执行"
+        ]
+    },
+    "识别角色名": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "",
+                "replace": [
+                    [
+                        "雾",
+                        "霁"
+                    ]
+                ]
+            }
+        }
+    },
+    "识别队长位置": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    560,
+                    512,
+                    200,
+                    40
+                ],
+                "expected": [
+                    "选择"
+                ]
+            }
+        }
+    },
+    "关闭编队窗口": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1202,
+                    71
+                ]
+            }
+        }
+    },
+    "识别角色模板": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    205,
+                    217,
+                    82,
+                    341
+                ],
+                "template": [],
+                "threshold": [
+                    0.5
+                ],
+                "green_mask": true,
+                "order_by": "Score"
+            }
+        }
+    }
+}

@@ -319,6 +319,9 @@ class TestStrategyDoesNotSwitchTab:
     def test_max_power_stays_in_all_tab(self, monkeypatch):
         assert self._run(monkeypatch, "@max_power") == ""
 
+    def test_weight_stays_in_all_tab(self, monkeypatch):
+        assert self._run(monkeypatch, "@weight") == ""
+
     def test_mastery_stays_in_all_tab(self, monkeypatch):
         assert self._run(monkeypatch, "@mastery_unfinished") == ""
 
