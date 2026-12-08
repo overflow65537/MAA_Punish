@@ -5,8 +5,9 @@
 
 两个细节：
 
-1. 必须把 ``LoggerComponent`` 实例缓存住。它的 ``__del__`` 会关闭并摘掉 handler，
-   只留 logger 的话，实例被 GC 之后日志就哑了。
+1. 按名字缓存 ``LoggerComponent`` 实例，避免每次取 logger 都新建实例、重复清理过期日志。
+   （早先 ``__del__`` 会摘掉共享 logger 上的 handler，实例被 GC 后日志就哑了；
+   现在 handler 由 ``LoggerComponent`` 按 logger 复用、不随实例回收摘除。）
 2. 单测里（pytest 会设置 ``PYTEST_CURRENT_TEST``）直接返回普通 logger，
    避免测试往 ``debug/`` 里写文件、也避免 MAA 正开着时文件被占用。
 """
