@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import time
 from collections import deque
+
+import numpy as np
 from typing import TYPE_CHECKING, Any
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
@@ -149,6 +151,20 @@ class CombatTask:
     # 血条闪烁：最近 EXPLORE_AFTER_S 秒血条出现比例低于该值就去找怪；
     # 血条连续消失超过 BAR_LOST_CLEAR_S 才清空掉血记录
     EXPLORE_VIS_RATIO = 0.25
+    # 「前往目标点」：左上角出现该提示时，找场景里的 NOTICE 标记朝它走（找不到再螺旋探索）
+    GOAL_TEXT_NODE = "前往目标点"
+    GOAL_MARKER_NODE = "目标点标记"
+    GOAL_CHECK_INTERVAL_S = 1.0
+    GOAL_CENTER_X = 640
+    GOAL_ALIGN_PX = 90  # 标记偏离画面中线超过这么多就先左右平移
+    GOAL_STRAFE_MAX_S = 1.0
+    GOAL_FORWARD_S = 2.0
+    # 全屏模板匹配 18 档要 3~5 s：只搜地面以上；找到后下次只在上次位置附近找
+    GOAL_SEARCH_ROI = (0, 40, 1280, 480)
+    GOAL_TRACK_RADIUS = 160
+    # 模板命中后的颜色校验：框内白色边框、橙色图案至少占这么多
+    GOAL_MIN_WHITE = 0.08
+    GOAL_MIN_ORANGE = 0.03
     BAR_LOST_CLEAR_S = 1.5
     # 排查用：战斗中每 FRAME_DUMP_INTERVAL_S 秒存一张小图到 debug/combat_frames（保留最近 N 张）
     FRAME_DUMP_ENABLED = False  # 排查时改为 True
@@ -250,6 +266,9 @@ class CombatTask:
         self._combo_checked_at = 0.0
         self._unstick_walk_end = 0.0
         self._frame_dump_at = 0.0
+        self._goal_checked_at = 0.0
+        self._goal_visible = False
+        self._goal_last_pos: tuple[int, int] | None = None
         self._combo_ever_seen = False
         self._unstick_leg = 0
         self._walk_found_enemy = False
@@ -939,6 +958,89 @@ class CombatTask:
             return False
         return True
 
+    def _goal_text_visible(self, now: float) -> bool:
+        """左上角是否显示「前往目标点」（每 GOAL_CHECK_INTERVAL_S 秒 OCR 一次）。"""
+        if now - self._goal_checked_at < self.GOAL_CHECK_INTERVAL_S or self.frame is None:
+            return self._goal_visible
+        self._goal_checked_at = now
+        try:
+            detail = self.context.run_recognition(self.GOAL_TEXT_NODE, self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("「前往目标点」OCR 失败")
+            return False
+        visible = bool(detail and detail.hit)
+        if visible and not self._goal_visible:
+            self.logger.info("出现「前往目标点」，找 NOTICE 标记前往")
+        self._goal_visible = visible
+        return visible
+
+    def _find_goal_marker(self, frame: Any) -> tuple[int, int] | None:
+        """模板匹配 NOTICE 标记 + 颜色校验，返回标记中心（管线坐标）。"""
+        last = self._goal_last_pos
+        rois = []
+        if last is not None:  # 先在上次位置附近找（小范围，快）
+            r = self.GOAL_TRACK_RADIUS
+            x0, y0 = max(0, last[0] - r), max(0, last[1] - r)
+            rois.append([x0, y0, min(1280, last[0] + r) - x0, min(720, last[1] + r) - y0])
+        rois.append(list(self.GOAL_SEARCH_ROI))
+        detail = None
+        for roi in rois:
+            try:
+                detail = self.context.run_recognition(
+                    self.GOAL_MARKER_NODE,
+                    frame,
+                    {self.GOAL_MARKER_NODE: {"recognition": {"param": {"roi": roi}}}},
+                )
+            except Exception:  # noqa: BLE001
+                self.logger.exception("目标点标记识别失败")
+                return None
+            if detail and detail.hit and detail.best_result is not None:
+                break
+        if not detail or not detail.hit or detail.best_result is None:
+            self._goal_last_pos = None
+            return None
+        x, y, w, h = (int(v) for v in detail.best_result.box)
+        roi = np.asarray(frame)[y : y + h, x : x + w, :3].astype(np.int16)
+        if roi.size == 0:
+            return None
+        b, g, r = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
+        mn, mx = roi.min(axis=2), roi.max(axis=2)
+        white = float(((mn > 185) & ((mx - mn) < 50)).mean())
+        orange = float(((r > 165) & (g < 155) & (b < 135) & ((r - g) > 55)).mean())
+        if white < self.GOAL_MIN_WHITE or orange < self.GOAL_MIN_ORANGE:
+            self.logger.debug(
+                "目标点模板命中但颜色不符（白 %.2f 橙 %.2f），忽略", white, orange
+            )
+            self._goal_last_pos = None
+            return None
+        self._goal_last_pos = (x + w // 2, y + h // 2)
+        return self._goal_last_pos
+
+    def _goal_step(self) -> bool | None:
+        """朝 NOTICE 标记走一步：偏左 / 右先平移对正，再往前走。
+        找不到标记返回 None（调用方退回螺旋探索）。"""
+        target = self._find_goal_marker(self.frame)
+        if target is None:
+            return None  # 标记不在画面里（如在身后）：退回螺旋探索（每段会先按锁定）
+        cx, cy = target
+        dx = cx - self.GOAL_CENTER_X
+        if abs(dx) > self.GOAL_ALIGN_PX:
+            label = "左" if dx < 0 else "右"
+            duration = min(self.GOAL_STRAFE_MAX_S, max(0.3, abs(dx) / 400.0))
+        else:
+            label, duration = "前", self.GOAL_FORWARD_S
+        self.logger.debug(
+            "前往目标点: 标记在 (%d,%d)，向%s走 %.1fs", cx, cy, label, duration
+        )
+        press_node, release_node = self._direction_nodes(label)
+        self._walk_found_enemy = False
+        if not self._walk(press_node, release_node, duration, stop_on_enemy=True):
+            return False
+        if self._walk_found_enemy:
+            self.logger.info("前往目标点途中发现敌人，停下战斗")
+            self._last_enemy_seen = time.monotonic()
+        return True
+
     def _maybe_unstick(self, now: float) -> bool:
         """
         有血条但打不到 / 打不动（隔墙锁到对面的怪、只有剑气零星命中、Boss 脱战回血）：
@@ -1226,7 +1328,9 @@ class CombatTask:
         visible = self.frame is not None and self._enemy_visible(self.frame)
         vis = self._vis_hist
         vis.append((now, visible))
-        while vis and now - vis[0][0] > self.EXPLORE_AFTER_S:
+        # 多留几秒：每 tick 耗时长的角色（1~2 s 一轮）只留 EXPLORE_AFTER_S 的话，
+        # 最早一条永远凑不够窗口长度，探索就永远不会触发
+        while len(vis) > 1 and now - vis[1][0] >= self.EXPLORE_AFTER_S:
             vis.popleft()
         if visible:
             if self._explore_leg:
@@ -1241,6 +1345,11 @@ class CombatTask:
             self._unstick_leg = 0
         if not self.combat_ui_visible or self._combat_started_at == 0.0:
             return False
+        if now - self._last_enemy_seen >= 0.5 and self._goal_text_visible(now):
+            # 游戏已提示「前往目标点」= 这波清完了：不用等连击消失和观察窗口，直接出发
+            step = self._goal_step()
+            if step is not None:
+                return step
         self._update_combo(now)  # 没有顶部血条时也看「连击」（旁边的怪可能只是没被锁定）
         if self._recently_hit(now, self.EXPLORE_AFTER_S):
             return False  # 还在打中东西：附近有怪，继续正常战斗
@@ -1249,7 +1358,7 @@ class CombatTask:
         if now - self._last_enemy_seen < 1.0:
             return False  # 刚刚还看得到，等等看
         # 血条最近 EXPLORE_AFTER_S 秒出现比例太低（没有 / 时有时无）→ 去找怪
-        if not vis or now - vis[0][0] < self.EXPLORE_AFTER_S - 0.6:
+        if not vis or now - vis[0][0] < self.EXPLORE_AFTER_S:
             return False
         ratio = sum(1 for _, v in vis if v) / len(vis)
         if ratio >= self.EXPLORE_VIS_RATIO:
