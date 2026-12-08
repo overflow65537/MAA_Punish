@@ -800,13 +800,20 @@ class CombatTask:
         只有「附近没有活着的敌人」或「最近 KEY_PROMPT_NOHIT_S 秒一下都没打中」
         （如 Boss 躲到门后打不到）时才互动。
         """
+        if self._recently_hit(now, self.KEY_PROMPT_NOHIT_S):
+            # 最近还在打中东西：附近有怪（可能只是没被锁定，顶部没有血条）
+            return False
         if frame is not None and not self._enemy_visible(frame):
             if now - self._last_enemy_seen >= self.KEY_PROMPT_CLEAR_S:
-                return True  # 没有活着的敌人（或只剩空血槽）
+                return True  # 没有活着的敌人（或只剩空血槽），也没在打中东西
         if self._combo_ever_seen:
-            return now - self._last_combo_seen >= self.KEY_PROMPT_NOHIT_S
+            return True  # 有血条但 KEY_PROMPT_NOHIT_S 秒没打中（如 Boss 躲到门后）
         # 从没见过「连击」（无法判断有没有打中）：已经在绕路说明打不到，允许互动
         return self._unstick_leg > 0
+
+    def _recently_hit(self, now: float, within: float) -> bool:
+        """最近 within 秒内看到过「连击」= 正在打中东西，附近肯定有怪。"""
+        return self._combo_ever_seen and now - self._last_combo_seen < within
 
     def _read_key_prompt_text(self, prompt: KeyPrompt) -> str:
         """OCR 读图标正下方的按键文字（如 LeftCtrl+Q）；读不出返回空串。"""
@@ -1234,6 +1241,9 @@ class CombatTask:
             self._unstick_leg = 0
         if not self.combat_ui_visible or self._combat_started_at == 0.0:
             return False
+        self._update_combo(now)  # 没有顶部血条时也看「连击」（旁边的怪可能只是没被锁定）
+        if self._recently_hit(now, self.EXPLORE_AFTER_S):
+            return False  # 还在打中东西：附近有怪，继续正常战斗
         if now - self._combat_started_at < self.EXPLORE_START_GRACE_S:
             return False
         if now - self._last_enemy_seen < 1.0:
