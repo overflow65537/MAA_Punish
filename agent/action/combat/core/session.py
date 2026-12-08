@@ -1096,7 +1096,13 @@ class CombatTask:
         )
         press_node, release_node = self._direction_nodes(label)
         self._walk_found_enemy = False
-        if not self._walk(press_node, release_node, self.ARROW_STEP_S, stop_on_enemy=True):
+        if not self._walk(
+            press_node,
+            release_node,
+            self.ARROW_STEP_S,
+            stop_on_enemy=True,
+            stop_on_goal_gone=True,
+        ):
             return False
         if self._walk_found_enemy:
             self.logger.info("前往目标点途中发现敌人，停下战斗")
@@ -1127,6 +1133,24 @@ class CombatTask:
             self._last_enemy_seen = time.monotonic()
         return True
 
+    def _goal_text_on(self, frame: Any) -> bool:
+        """这一帧左上角是否显示「前往目标点」；OCR 出错按「还在」处理（不误停）。"""
+        try:
+            detail = self.context.run_recognition(self.GOAL_TEXT_NODE, frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("「前往目标点」OCR 失败")
+            return True
+        return bool(detail and detail.hit)
+
+    def _goal_arrived(self, now: float) -> None:
+        if self._goal_visible:
+            self.logger.info("「前往目标点」提示消失，已到达目标点，停止前往")
+        self._goal_visible = False
+        self._goal_checked_at = now
+        self._goal_last_move = None
+        self._goal_last_pos = None
+        self._goal_misses = 0
+
     def _goal_text_visible(self, now: float) -> bool:
         """左上角是否显示「前往目标点」（每 GOAL_CHECK_INTERVAL_S 秒 OCR 一次）。"""
         if now - self._goal_checked_at < self.GOAL_CHECK_INTERVAL_S or self.frame is None:
@@ -1138,6 +1162,9 @@ class CombatTask:
             self.logger.exception("「前往目标点」OCR 失败")
             return False
         visible = bool(detail and detail.hit)
+        if not visible and self._goal_visible:
+            self._goal_arrived(now)
+            return False
         if visible and not self._goal_visible:
             self.logger.info("出现「前往目标点」，找 NOTICE 标记前往")
             self._goal_misses = 0
@@ -1229,7 +1256,9 @@ class CombatTask:
             )
         press_node, release_node = self._direction_nodes(label)
         self._walk_found_enemy = False
-        if not self._walk(press_node, release_node, duration, stop_on_enemy=True):
+        if not self._walk(
+            press_node, release_node, duration, stop_on_enemy=True, stop_on_goal_gone=True
+        ):
             return False
         if self._walk_found_enemy:
             self.logger.info("前往目标点途中发现敌人，停下战斗")
@@ -1475,7 +1504,13 @@ class CombatTask:
         raise KeyError(label)
 
     def _walk(
-        self, press_node: str, release_node: str, duration: float, *, stop_on_enemy: bool
+        self,
+        press_node: str,
+        release_node: str,
+        duration: float,
+        *,
+        stop_on_enemy: bool,
+        stop_on_goal_gone: bool = False,
     ) -> bool:
         """按住方向键走 duration 秒；stop_on_enemy 时看到敌人血条就提前停。
         方向节点不可用（如 ADB）时停用走位并返回 False。"""
@@ -1506,6 +1541,10 @@ class CombatTask:
                     break
                 if stop_on_enemy and self._enemy_visible(frame):
                     self._walk_found_enemy = True
+                    break
+                if stop_on_goal_gone and not self._goal_text_on(frame):
+                    # 到达目标点：左侧「前往目标点」消失，立刻停下，不再往前冲
+                    self._goal_arrived(time.monotonic())
                     break
             return True
         finally:
