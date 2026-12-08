@@ -4,7 +4,7 @@
 
 - 读名字沿用旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次；
 - 三张卡横排 = 左蓝(B) / 中红(R) / 右黄(Y)，缺位留空；
-- 只补空位/``GeneralFight`` 占位位，**不覆盖选人链写过的专属角色**；
+- 读取编队是权威：读到角色名就写入，哪怕与旧值不同（肉鸽局内换人靠这条跟上）；
 - 一个都没认出 / 认不到「更换」 → 不改名单，只告警（框架退回缺省值/通用作战）；
 - 任何异常都不许往上抛：读不到编队是正常结局，不能把任务链打断。
 """
@@ -241,8 +241,8 @@ class TestRunSuccess:
         assert context.tasker.controller.clicks == [(56, 636)]
         assert CLOSE_NODE in context.tasks
 
-    def test_does_not_overwrite_selection_result(self):
-        """选人链写过的专属角色 + names 不被 OCR 覆盖。"""
+    def test_overwrites_stale_value_with_read(self):
+        """读取编队是权威：读到别的角色就覆盖旧值（肉鸽局内换人靠这条跟上）。"""
         context = _context((B_NAME, R_NAME, Y_NAME))
         context.node_data[TEAM_ROSTER_NODE] = {
             "attach": {
@@ -255,9 +255,9 @@ class TestRunSuccess:
 
         _run(context)
 
-        assert _slots(context)["R"] == "Oblivion"
-        assert _attach(context)["names"]["R"] == "露娜·终焉"
-        # 空位仍然由 OCR 补上
+        assert _slots(context)["R"] == R_CLS
+        assert _attach(context)["names"]["R"] == R_NAME
+        # 空位仍然由读取补上
         assert _slots(context)["B"] == B_CLS
         assert _slots(context)["Y"] == Y_CLS
 
@@ -370,14 +370,15 @@ class TestRunNeverRaises:
 class TestMergeWithExisting:
     def test_empty_node_takes_read_values(self):
         context = FakeContext()
-        roster, names, kept = merge_with_existing(
+        roster, names, changed = merge_with_existing(
             context, {"R": R_NAME, "B": B_NAME, "Y": Y_NAME}
         )
         assert roster == {"R": R_CLS, "B": B_CLS, "Y": Y_CLS}
         assert names == {"R": R_NAME, "B": B_NAME, "Y": Y_NAME}
-        assert kept == []
+        assert changed == []
 
-    def test_dedicated_slot_is_kept_and_reported(self):
+    def test_dedicated_slot_is_overwritten_and_reported(self):
+        """旧值专属角色被读到的新角色覆盖，并报告变化。"""
         context = FakeContext(
             node_data={
                 TEAM_ROSTER_NODE: {
@@ -390,13 +391,13 @@ class TestMergeWithExisting:
                 }
             }
         )
-        roster, names, kept = merge_with_existing(
+        roster, names, changed = merge_with_existing(
             context, {"R": R_NAME, "B": B_NAME, "Y": ""}
         )
-        assert roster["R"] == "Oblivion"
-        assert names["R"] == "露娜·终焉"
+        assert roster["R"] == R_CLS
+        assert names["R"] == R_NAME
         assert roster["B"] == B_CLS
-        assert kept == ["R"]
+        assert changed == ["R"]
 
     def test_unread_slot_keeps_old_value(self):
         context = FakeContext(
@@ -513,7 +514,8 @@ class TestSlotsMode:
         assert TEAM_ROSTER_NODE not in context.node_data
         assert context.tasks, "一个都没认出来要播报"
 
-    def test_existing_selection_result_is_kept(self, monkeypatch):
+    def test_existing_value_is_overwritten_by_read(self, monkeypatch):
+        """矩阵页读到的新角色同样覆盖旧值（读取编队权威）。"""
         context = _slot_context([make_miss(), make_miss()])
         context.node_data[TEAM_ROSTER_NODE] = {
             "attach": {
@@ -523,7 +525,7 @@ class TestSlotsMode:
                 "names": {"R": "露西亚·逆冕", "B": "", "Y": ""},
             }
         }
-        # 让第一行命中 誓焰，但 R 位已经有选人结果 → 不覆盖
+        # 第一行命中誓焰 → R 位从 逆冕 改成 誓焰
         context.result_seq[TEMPLATE_NODE] = [
             make_hit((207, 217, 82, 82)),
             make_miss(),
@@ -531,8 +533,8 @@ class TestSlotsMode:
 
         _run_slots(monkeypatch, context)
 
-        assert _slots(context)["R"] == "InverseCrown"
-        assert _attach(context)["names"]["R"] == "露西亚·逆冕"
+        assert _slots(context)["R"] == "Pyroath"
+        assert _attach(context)["names"]["R"] == "露西亚·誓焰"
 
     def test_score_below_threshold_is_rejected(self, monkeypatch):
         context = _slot_context(

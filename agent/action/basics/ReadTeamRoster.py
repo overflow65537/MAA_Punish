@@ -35,8 +35,11 @@
 
 1. **宁可认不出，绝不猜错**：名字只用来挑战斗手法，猜错等于用错手法，比退化成通用
    作战更糟。只接受「角色库全名精确」「短名精确」「唯一包含」三种命中，多义算认不出。
-2. **只补空位，不覆盖选人结果**：已经写着专属 cls 且带名字的色位保持原样——选人链
-   比 OCR 可靠；只填空位和 ``GeneralFight`` 占位位。
+2. **读取编队就是权威**：这一位读到角色名就写入，哪怕与上次不同——肉鸽局内换人、
+   编队被改都靠它跟上；只有没读到名字时才保留旧值，绝不清空。
+   （旧规则是「已有专属 cls 的色位一律保留，选人链比 OCR 可信」，但选人链根本不
+   写编队——它只写 ``选择角色程序.attach.picked``；那条规则实际保护的是本函数上一次
+   写进去的旧值，后果是局内换人后 OCR 读到新角色也被丢掉。）
 3. **只能失败，不能断链**：异常一律吞掉，任务照常往下点作战开始，最坏结果只是没读到
    （战斗框架按缺省值退回通用作战并播报）。
 """
@@ -56,7 +59,6 @@ from action.combat.core.notify import notify
 from action.combat.core.team import (
     GENERIC_CLS_NAME,
     TEAM_COLORS,
-    is_placeholder_cls,
     load_team_attach,
     load_team_names_from_context,
     publish_team_roster,
@@ -196,19 +198,24 @@ def merge_with_existing(
     context: Context, read_slots: dict[str, str]
 ) -> tuple[dict[str, str], dict[str, str], list[str]]:
     """
-    把 OCR 读到的色位合并进现有 attach。
+    把读取编队读到的色位合并进现有 attach。
 
-    :return: (roster, names, kept_colors)
-        kept_colors = 因为「已经是专属角色 + 有名字」而没被 OCR 覆盖的色位。
+    :return: (roster, names, changed_colors)
+        changed_colors = 读到的角色与旧值不同、被改写的色位（旧值为空的首次填充不算）。
 
-    规则：已有专属 cls 的色位一律保留（选人链比 OCR 可信）；空位与 ``GeneralFight``
-    占位位用 OCR 结果补。某位没读到名字时保留原有值，不会被读空。
+    **读取编队就是权威**（2026-12-08 定）：这一位读到角色名就写入，哪怕与上次不同；
+    没读到名字才保留旧值，绝不清空。
+
+    旧规则「已有专属 cls 的色位一律保留（选人链比 OCR 可信）」已废弃：选人链根本不写
+    编队（只写 ``选择角色程序.attach.picked``），那条规则实际保护的是本函数上一次写
+    进去的旧值——实测肉鸽局内换人后，18:50/18:54 两次都读到「比安卡·深痕」0.9996，
+    仍被丢掉按旧值「拉弥亚·深谣」跑，深谣的阶段判据全程 miss，整场不消球。
     """
     attach = load_team_attach(context)
     old_names = load_team_names_from_context(context)
     roster: dict[str, str] = {}
     names: dict[str, str] = {}
-    kept: list[str] = []
+    changed: list[str] = []
 
     for color in TEAM_COLORS:
         old_cls = str(attach.get(color, "")).strip()
@@ -216,17 +223,17 @@ def merge_with_existing(
         read_name = str(read_slots.get(color, "") or "").strip()
         read_cls = role_display_name_to_cls(read_name) if read_name else ""
 
-        if old_cls and not is_placeholder_cls(old_cls):
-            roster[color] = old_cls
-            names[color] = old_name
-            if read_cls and read_cls != old_cls:
-                kept.append(color)
+        if read_cls:
+            if old_cls and old_cls != read_cls:
+                changed.append(color)
+            roster[color] = read_cls
+            names[color] = read_name
             continue
 
-        roster[color] = read_cls or old_cls
-        names[color] = read_name or old_name
+        roster[color] = old_cls
+        names[color] = old_name
 
-    return roster, names, kept
+    return roster, names, changed
 
 
 # -- slots 模式（矩阵队伍调整页）参数与归类 ---------------------------
@@ -379,10 +386,11 @@ class ReadTeamRoster(CustomAction):
             self._warn(context, "读取编队失败：窗口里没认出任何角色，本场按节点现值（通用作战）")
             return CustomAction.RunResult(success=True)
 
-        roster, names, kept = merge_with_existing(context, slots)
-        if kept:
+        roster, names, changed = merge_with_existing(context, slots)
+        if changed:
             _log().info(
-                "读取编队: 色位 %s 已是选人结果，保持不覆盖", ",".join(sorted(kept))
+                "读取编队: 色位 %s 与上次不同，按读取编队为准更新",
+                ",".join(sorted(changed)),
             )
         if not roster.get("R"):
             # 红位 = 中间那张卡 = 进战时在场上的人，认不出他就不知道开谁的手法。
@@ -483,10 +491,11 @@ class ReadTeamRoster(CustomAction):
                 continue
             chosen.setdefault(slot, role_key)
 
-        roster, names, kept = merge_with_existing(context, chosen)
-        if kept:
+        roster, names, changed = merge_with_existing(context, chosen)
+        if changed:
             _log().info(
-                "读取编队: 色位 %s 已是选人结果，保持不覆盖", ",".join(sorted(kept))
+                "矩阵队伍: 色位 %s 与上次不同，按读取编队为准更新",
+                ",".join(sorted(changed)),
             )
         if not roster.get("R"):
             roster["R"] = GENERIC_CLS_NAME
