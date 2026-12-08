@@ -57,6 +57,18 @@ class LoggerComponent:
     - **只摘自己挂的 handler**：宿主（CFA/MFW）会在同一 logger 上挂自己的日志桥接，
       重建与 :meth:`close` 都不得动它们。需要释放文件时显式调用 :meth:`close`，
       它也只释放本组件的。
+
+    日志的去处（本项目约定）：
+
+    - ``debug/custom_YYYYMMDD.log``：本组件的 FileHandler 全量收，DEBUG 也收；
+    - stdout：本组件的 StreamHandler，控制台，以及 subprocess 模式下宿主的 agent 管道
+      （宿主只转发带 ``| INFO |`` 这类标记的行，Python 日志形如
+      ``2026-12-08 22:22:07,815 - INFO - ...``，因此不会进 UI）；
+    - CFA/MFW 的 UI 日志面板：只有嵌入式模式会桥接，且只认**模块级** ``logger`` / ``log``
+      上 INFO 及以上的记录，挂在实例上（``self.logger``）的不在桥接范围。
+
+    所以「只留本地、不上 UI」的细节写 ``logger.debug(...)``，要给人看的写
+    ``logger.info(...)``。
     """
 
     def __init__(self, name: str):
