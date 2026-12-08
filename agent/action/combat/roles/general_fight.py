@@ -24,7 +24,6 @@
 
     idle ──► farm（攒球 → 按色消球 → 大招就绪进 ult）
               ├── 能量满 ──► ult（use_skill_until_empty）──► idle
-              ├── 低血 ──► 长按闪避应急 ──► farm
               └── QTE 开启且允许切人 ──► switch（默认关闭，直接回 idle）
 
 换人开关默认关闭，因此 farm 是这个工具最常用的运行形态；QTE 只作可选增益。
@@ -46,7 +45,6 @@ class GeneralFight(BaseRole):
     _FARM_INTERVAL_MS = 250
     _IDLE_ATTACKS = 3
     _IDLE_INTERVAL_MS = 400
-    _LOW_HP_DODGE_MS = 600
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -60,15 +58,6 @@ class GeneralFight(BaseRole):
     def _snapshot(self):
         """本 tick 的感知快照；专属角色尚未接入时返回 None 走旧路径。"""
         return getattr(self.combat, "snapshot", None)
-
-    def _low_hp_recover(self) -> bool:
-        snapshot = self._snapshot()
-        hp = snapshot.hp_percent if snapshot is not None else self.action.get_hp_percent()
-        if 0 < hp <= self.profile.low_hp_percent:
-            self.action.logger.info("通用战斗: 低血 %d%%，长按闪避应急", hp)
-            self.action.long_press_dodge(self._LOW_HP_DODGE_MS)
-            return True
-        return False
 
     def _farm_ball(self) -> None:
         """按当前球色序列决策；无三消且球未堆满时继续节奏普攻。"""
@@ -129,9 +118,6 @@ class GeneralFight(BaseRole):
         if energy_ready:
             self.action.logger.info("通用战斗: 大招就绪")
             self.phase = "ult"
-            return
-
-        if self._low_hp_recover():
             return
 
         self._farm_ball()

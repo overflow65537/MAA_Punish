@@ -27,7 +27,6 @@ MAA_Punish 通用战斗对象
 from maa.context import Context
 from maa.define import (
     AndRecognitionResult,
-    ColorMatchResult,
     OCRResult,
     TemplateMatchResult,
 )
@@ -676,7 +675,6 @@ class CombatActions:
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
             energy_value=energy_bar_value(image),
-            hp_percent=self.get_hp_percent(image),
             current_color=getattr(role, "color", "R"),
             current_cls=getattr(role, "cls_name", ""),
         )
@@ -791,20 +789,3 @@ class CombatActions:
 
         self.logger.info("未识别到信号球数量")
         return 0
-
-    def get_hp_percent(self, image: Any | None = None) -> int:
-        """
-        获取当前血量百分比。传入 image 时复用同一帧。
-        :return: int，血量百分比（0~100）
-        """
-        if image is None:
-            image = self._get_image()
-        result = self.context.run_recognition("检查血量百分比", image)
-
-        if result and result.hit and isinstance(result.best_result, ColorMatchResult):
-            hp_pixels = int(result.best_result.count)
-            hp_percent = int((hp_pixels / 429) * 100)
-            self.logger.info(f"当前血量百分比: {hp_percent}%")
-            return min(max(hp_percent, 0), 100)
-        else:
-            return 0

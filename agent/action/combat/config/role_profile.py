@@ -17,7 +17,6 @@ class RoleProfile:
     ball_strategy: str = "balanced"  # balanced/target_first/hypercompute（Step 3）
     qte_enabled: bool = False  # 换人开关默认关闭，QTE 只作可选增益
     ball_threshold: int = 7  # 球数达到该值才主动凑连消球
-    low_hp_percent: int = 30  # 低血应急闪避阈值
     ball_transform: dict[str, str] = field(default_factory=dict)  # 形态→色池/转换
     special_balls: tuple[str, ...] = ()  # 魔魂/影袭/残光等独立识别分支
     # 【已废弃】识别策略 2026-12-07 定稿为「HSV 优先、有模板兜底」，

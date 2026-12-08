@@ -24,7 +24,6 @@ class BattleSnapshot:
     ball_count: int = 0
     energy_ready: bool = False
     energy_value: int = 0
-    hp_percent: int = 100
     qte_colors: tuple[str, ...] = ()
     current_color: str = "R"
     current_cls: str = ""
