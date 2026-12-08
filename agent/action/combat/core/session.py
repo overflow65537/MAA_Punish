@@ -26,6 +26,7 @@ MAA_Punish 战斗循环
 
 from __future__ import annotations
 
+import re
 import time
 from collections import deque
 
@@ -151,6 +152,16 @@ class CombatTask:
     # 血条闪烁：最近 EXPLORE_AFTER_S 秒血条出现比例低于该值就去找怪；
     # 血条连续消失超过 BAR_LOST_CLEAR_S 才清空掉血记录
     EXPLORE_VIS_RATIO = 0.25
+    # 「找门关卡」：刚进副本时中部会闪一下「靠近传送门，交互传送」，之后不再出现。
+    # 识别到就记下（类级，跨战斗保留），清怪后的探索每段走得更远、覆盖整个场地；
+    # 右上角计时 < LEVEL_START_MAX_S 视为刚进新副本，先清掉上一个副本的标记。
+    LEVEL_TIMER_NODE = "关卡计时"
+    DOOR_HINT_NODE = "找门关卡提示"
+    DOOR_HINT_WINDOW_S = 15.0
+    LEVEL_START_MAX_S = 10
+    DOOR_EXPLORE_LEG_BASE_S = 2.0
+    DOOR_EXPLORE_LEG_MAX_S = 8.0
+    door_level = False  # 类级：当前副本是否为找门关卡
     # 「前往目标点」：左上角出现该提示时，找场景里的 NOTICE 标记朝它走（找不到再螺旋探索）
     GOAL_TEXT_NODE = "前往目标点"
     GOAL_MARKER_NODE = "目标点标记"
@@ -269,6 +280,9 @@ class CombatTask:
         self._goal_checked_at = 0.0
         self._goal_visible = False
         self._goal_last_pos: tuple[int, int] | None = None
+        self._level_hint_until = 0.0
+        self._level_hint_checked_at = 0.0
+        self._level_timer_read = False
         self._combo_ever_seen = False
         self._unstick_leg = 0
         self._walk_found_enemy = False
@@ -305,6 +319,8 @@ class CombatTask:
         self._exploring = False
         self._key_prompt_attempts = 0
         self._key_prompt_next_at = 0.0
+        self._level_hint_until = self._combat_started_at + self.DOOR_HINT_WINDOW_S
+        self._level_timer_read = False
         self._bar_hist.clear()
         self._low_loss_since = None
         self._good_losses: deque[int] = deque(maxlen=15)
@@ -330,6 +346,7 @@ class CombatTask:
 
                 self._capture_frame()
                 self._dump_frame()
+                self._update_level_hints()
                 self._update_retreat()
                 exit_reason = self._check_combat_presence()
                 if exit_reason:
@@ -958,6 +975,50 @@ class CombatTask:
             return False
         return True
 
+    def _update_level_hints(self) -> None:
+        """进战后 DOOR_HINT_WINDOW_S 秒内每秒看一次：右上角计时（判断是否刚进新副本）
+        和中部「靠近传送门」提示（判断找门关卡）。"""
+        now = time.monotonic()
+        if self.frame is None or now >= self._level_hint_until:
+            return
+        if now - self._level_hint_checked_at < 1.0:
+            return
+        self._level_hint_checked_at = now
+        if not self._level_timer_read:
+            secs = self._read_level_timer()
+            if secs is not None:
+                self._level_timer_read = True
+                if secs < self.LEVEL_START_MAX_S and CombatTask.door_level:
+                    self.logger.info("右上角计时 %ds，进入新副本，清除找门关卡标记", secs)
+                    CombatTask.door_level = False
+        if CombatTask.door_level:
+            return
+        try:
+            detail = self.context.run_recognition(self.DOOR_HINT_NODE, self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("找门关卡提示 OCR 失败")
+            return
+        if detail and detail.hit:
+            CombatTask.door_level = True
+            self.logger.info("识别到「靠近传送门」：本副本为找门关卡，清怪后扩大探索范围")
+
+    def _read_level_timer(self) -> int | None:
+        """读右上角计时（mm:ss）→ 秒；读不出返回 None。OCR 偶尔拆成「02:」「:04」两段。"""
+        try:
+            detail = self.context.run_recognition(self.LEVEL_TIMER_NODE, self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("关卡计时 OCR 失败")
+            return None
+        if not detail or not detail.hit:
+            return None
+        results = getattr(detail, "filtered_results", None) or getattr(detail, "all_results", None) or []
+        parts = sorted(results, key=lambda r: r.box[0])
+        text = "".join(str(getattr(r, "text", "")) for r in parts).replace("::", ":")
+        m = re.search(r"(\d{1,2}):(\d{2})", text)
+        if not m:
+            return None
+        return int(m.group(1)) * 60 + int(m.group(2))
+
     def _goal_text_visible(self, now: float) -> bool:
         """左上角是否显示「前往目标点」（每 GOAL_CHECK_INTERVAL_S 秒 OCR 一次）。"""
         if now - self._goal_checked_at < self.GOAL_CHECK_INTERVAL_S or self.frame is None:
@@ -999,7 +1060,11 @@ class CombatTask:
         if not detail or not detail.hit or detail.best_result is None:
             self._goal_last_pos = None
             return None
-        x, y, w, h = (int(v) for v in detail.best_result.box)
+        try:
+            x, y, w, h = (int(v) for v in detail.best_result.box)
+        except (TypeError, ValueError):  # 识别结果异常：当作没找到，不中断战斗
+            self._goal_last_pos = None
+            return None
         roi = np.asarray(frame)[y : y + h, x : x + w, :3].astype(np.int16)
         if roi.size == 0:
             return None
@@ -1384,15 +1449,17 @@ class CombatTask:
         label, press_node, release_node = self.EXPLORE_DIRECTIONS[
             leg % len(self.EXPLORE_DIRECTIONS)
         ]
-        duration = min(
-            self.EXPLORE_LEG_BASE_S * (leg // 2 + 1), self.EXPLORE_LEG_MAX_S
-        )
+        if CombatTask.door_level:  # 找门关卡：门可能在场地另一头，每段走得更远
+            base, cap = self.DOOR_EXPLORE_LEG_BASE_S, self.DOOR_EXPLORE_LEG_MAX_S
+        else:
+            base, cap = self.EXPLORE_LEG_BASE_S, self.EXPLORE_LEG_MAX_S
+        duration = min(base * (leg // 2 + 1), cap)
         # 螺旋走到上限后从头再来，避免一直贴着墙走
-        if self.EXPLORE_LEG_BASE_S * (leg // 2 + 1) > self.EXPLORE_LEG_MAX_S * 1.5:
+        if base * (leg // 2 + 1) > cap * 1.5:
             self._explore_leg = 0
             leg = 0
             label, press_node, release_node = self.EXPLORE_DIRECTIONS[0]
-            duration = self.EXPLORE_LEG_BASE_S
+            duration = base
 
         self.logger.debug("探索走位: 向%s走 %.1fs (第 %d 段)", label, duration, leg + 1)
         self._walk_found_enemy = False
