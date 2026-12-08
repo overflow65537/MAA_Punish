@@ -8,22 +8,59 @@ RETENTION_DAYS = 3
 LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 
 
+def _today() -> str:
+    return datetime.now().strftime("%Y%m%d")
+
+
 class LoggerComponent:
-    """提供统一的自定义日志记录器配置与过期日志清理功能。"""
+    """提供统一的自定义日志记录器配置与过期日志清理功能。
+
+    handler 挂在 ``logging.getLogger(f"agent.{name}")`` 这个**全局共享**的 logger 上，
+    同名模块的所有实例共用。因此：
+
+    - 已为当天配置好就直接复用，不再每次新建实例都摘掉重挂；跨天时换成当天的文件；
+    - 不在 ``__del__`` 里摘 handler：每场战斗都会新建 CombatTask / CombatActions 等
+      对象，旧实例在新一场打到一半时被 GC，若在这里摘掉 handler，新战斗的日志会全部丢失。
+      需要释放文件时显式调用 :meth:`close`。
+    """
 
     def __init__(self, name: str):
         self.logger = self._setup_logger(name)
         self._clear_old_logs()
 
-    def __del__(self):
-        self.close()
-
     def _setup_logger(self, name: str) -> logging.Logger:
         logger = logging.getLogger(f"agent.{name}")
         logger.setLevel(logging.DEBUG)
-        for handler in logger.handlers[:]:
-            logger.removeHandler(handler)
         logger.propagate = False
+
+        log_file_path = os.path.abspath(
+            os.path.join(LOG_DIR, f"custom_{_today()}.log")
+        )
+        file_handlers = [
+            h for h in logger.handlers if isinstance(h, logging.FileHandler)
+        ]
+        stream_handlers = [
+            h
+            for h in logger.handlers
+            if isinstance(h, logging.StreamHandler)
+            and not isinstance(h, logging.FileHandler)
+        ]
+        if (
+            len(stream_handlers) == 1
+            and stream_handlers[0].stream is sys.stdout
+            and len(file_handlers) == 1
+            and file_handlers[0].baseFilename == log_file_path
+        ):
+            # 已为当天、当前 stdout 配置好：复用，不重复挂 / 摘
+            # （stdout 被宿主替换过、或跨天了，就走下面重建）
+            return logger
+
+        for handler in logger.handlers[:]:
+            try:
+                handler.close()
+            except Exception:
+                pass
+            logger.removeHandler(handler)
 
         stream_handler = logging.StreamHandler(stream=sys.stdout)
         stream_handler.setLevel(logging.DEBUG)
@@ -34,8 +71,6 @@ class LoggerComponent:
         # 只读挂载等情况下退化成 console-only，不能让日志初始化把任务或单测打挂。
         try:
             os.makedirs(LOG_DIR, exist_ok=True)
-            timestamp = datetime.now().strftime("%Y%m%d")
-            log_file_path = os.path.join(LOG_DIR, f"custom_{timestamp}.log")
             file_handler = logging.FileHandler(
                 log_file_path, mode="a", encoding="utf-8"
             )
