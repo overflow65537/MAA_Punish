@@ -11,6 +11,10 @@ LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 # 宿主（CFA/MFW 的日志桥接）或别的模块挂在同一 logger 上的 handler 一律不碰。
 _OWNED_ATTR = "_logger_component_owned"
 
+# 过期日志清理每个进程每个目录每天只做一次：LoggerComponent 会在每场战斗里新建，
+# 每来一个实例都 os.walk 一遍 debug/ 没有意义。
+_cleaned_days: dict[str, str] = {}
+
 
 def _today() -> str:
     return datetime.now().strftime("%Y%m%d")
@@ -112,6 +116,12 @@ class LoggerComponent:
         return logger
 
     def _clear_old_logs(self):
+        log_dir_key = os.path.abspath(LOG_DIR)
+        today = _today()
+        if _cleaned_days.get(log_dir_key) == today:
+            return
+        _cleaned_days[log_dir_key] = today
+
         if not os.path.isdir(LOG_DIR):
             return
 

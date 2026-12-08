@@ -199,3 +199,29 @@ def test_close_keeps_foreign_handlers_and_recovers(log_dir):
     for handler in logger.handlers:
         handler.flush()
     assert "重建后仍要写文件" in _read_log(log_dir[0])
+
+
+def test_old_logs_cleaned_once_per_day(log_dir, monkeypatch):
+    """过期清理每个目录每天只跑一次，避免每场战斗都 os.walk 一遍 debug/。"""
+    path, names = log_dir
+    names.append("test.clean")
+    path.mkdir(parents=True, exist_ok=True)
+    stale = path / "custom_20200101.log"
+    stale.write_text("stale\n", encoding="utf-8")
+
+    calls: list[str] = []
+    real_walk = logger_component.os.walk
+
+    def counting_walk(*args, **kwargs):
+        calls.append(str(args[0]))
+        return real_walk(*args, **kwargs)
+
+    monkeypatch.setattr(logger_component.os, "walk", counting_walk)
+    monkeypatch.setattr(logger_component, "_cleaned_days", {})
+
+    LoggerComponent("test.clean")
+    assert len(calls) == 1
+    assert not stale.exists()
+
+    LoggerComponent("test.clean")
+    assert len(calls) == 1, "同一天第二次构造不应再扫目录"
