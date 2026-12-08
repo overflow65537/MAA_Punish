@@ -26,6 +26,7 @@ MAA_Punish 战斗循环
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections import deque
@@ -162,6 +163,16 @@ class CombatTask:
     DOOR_EXPLORE_LEG_BASE_S = 2.0
     DOOR_EXPLORE_LEG_MAX_S = 8.0
     door_level = False  # 类级：当前副本是否为找门关卡
+    # 脚底圆圈外侧的白色箭头指向（未锁定 / 画面外的）敌人。没有顶部血条时每秒最多找一次，
+    # 看到就朝箭头方向走、不再螺旋乱走。箭头会隔墙指向门另一边的怪，所以：
+    # 不用它拦进门；朝它连续走超过 ARROW_MAX_CHASE_S 仍没锁到敌人，就不再跟、改回螺旋探索。
+    ARROW_NODE = "敌人方向箭头"
+    ARROW_CHECK_INTERVAL_S = 1.0
+    ARROW_MEMORY_S = 2.0
+    ARROW_FOOT = (640, 630)  # 角色脚下参考点（管线坐标）
+    ARROW_RX, ARROW_RY = 123, 64  # 脚底椭圆半轴，用来把箭头位置换算成角度
+    ARROW_STEP_S = 1.0
+    ARROW_MAX_CHASE_S = 4.0
     # 「前往目标点」：左上角出现该提示时，找场景里的 NOTICE 标记朝它走（找不到再螺旋探索）
     GOAL_TEXT_NODE = "前往目标点"
     GOAL_MARKER_NODE = "目标点标记"
@@ -288,6 +299,10 @@ class CombatTask:
         self._goal_misses = 0
         self._goal_last_move: tuple[str, float] | None = None
         self._level_hint_until = 0.0
+        self._arrow_checked_at = 0.0
+        self._last_arrow_seen = -1e9
+        self._arrow_angle: float | None = None
+        self._arrow_chase_s = 0.0
         self._level_hint_checked_at = 0.0
         self._level_timer_read = False
         self._combo_ever_seen = False
@@ -1026,6 +1041,72 @@ class CombatTask:
             return None
         return int(m.group(1)) * 60 + int(m.group(2))
 
+    def _update_arrow(self, now: float) -> None:
+        """每 ARROW_CHECK_INTERVAL_S 秒找一次脚底的敌人方向箭头，记下时间和角度。"""
+        if now - self._arrow_checked_at < self.ARROW_CHECK_INTERVAL_S or self.frame is None:
+            return
+        self._arrow_checked_at = now
+        try:
+            detail = self.context.run_recognition(self.ARROW_NODE, self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("敌人方向箭头识别失败")
+            return
+        if not detail or not detail.hit or detail.best_result is None:
+            return
+        try:
+            x, y, w, h = (int(v) for v in detail.best_result.box)
+        except (TypeError, ValueError):
+            return
+        fx, fy = self.ARROW_FOOT
+        cx, cy = x + w / 2.0, y + h / 2.0
+        # 地面椭圆：上 = 前方，下 = 身后，左右 = 左右；角度 0° 为右，逆时针
+        angle = math.degrees(
+            math.atan2(-(cy - fy) / self.ARROW_RY, (cx - fx) / self.ARROW_RX)
+        ) % 360.0
+        if now - self._last_arrow_seen >= self.ARROW_MEMORY_S:
+            # 已放弃跟随（多半在墙 / 门另一边）后不再刷 info 日志
+            log = self.logger.info if self._arrow_chase_s < self.ARROW_MAX_CHASE_S else self.logger.debug
+            log("脚底出现敌人方向箭头（约 %.0f°），朝该方向找怪", angle)
+        self._last_arrow_seen = now
+        self._arrow_angle = angle
+
+    def _arrow_recent(self, now: float) -> bool:
+        return now - self._last_arrow_seen < self.ARROW_MEMORY_S
+
+    @staticmethod
+    def _arrow_direction(angle: float) -> str:
+        if angle >= 315 or angle < 45:
+            return "右"
+        if angle < 135:
+            return "前"
+        if angle < 225:
+            return "左"
+        return "后"
+
+    def _arrow_step(self) -> bool:
+        """朝箭头指的方向走一小段（先锁定：敌人在范围内会直接锁上）。"""
+        self._run_move_node("锁定视角")
+        time.sleep(0.15)
+        if self._enemy_visible(self._capture_frame()):
+            self._last_enemy_seen = time.monotonic()
+            return True
+        angle = self._arrow_angle if self._arrow_angle is not None else 90.0
+        label = self._arrow_direction(angle)
+        self._arrow_chase_s += self.ARROW_STEP_S
+        if self._arrow_chase_s >= self.ARROW_MAX_CHASE_S:
+            self.logger.info(
+                "朝箭头走了 %.0fs 仍没锁到敌人（可能在墙 / 门另一边），改回螺旋探索",
+                self._arrow_chase_s,
+            )
+        self.logger.debug("朝敌人方向箭头（%.0f°）向%s走 %.1fs", angle, label, self.ARROW_STEP_S)
+        press_node, release_node = self._direction_nodes(label)
+        self._walk_found_enemy = False
+        if not self._walk(press_node, release_node, self.ARROW_STEP_S, stop_on_enemy=True):
+            return False
+        if self._walk_found_enemy:
+            self._last_enemy_seen = time.monotonic()
+        return True
+
     def _goal_text_visible(self, now: float) -> bool:
         """左上角是否显示「前往目标点」（每 GOAL_CHECK_INTERVAL_S 秒 OCR 一次）。"""
         if now - self._goal_checked_at < self.GOAL_CHECK_INTERVAL_S or self.frame is None:
@@ -1431,6 +1512,7 @@ class CombatTask:
             if self._explore_leg:
                 self.logger.info("发现敌人，结束探索走位")
             self._last_enemy_seen = now
+            self._arrow_chase_s = 0.0
             self._explore_leg = 0
             return self._maybe_unstick(now)
         if now - self._last_enemy_seen >= self.BAR_LOST_CLEAR_S:
@@ -1452,6 +1534,10 @@ class CombatTask:
             return False
         if now - self._last_enemy_seen < 1.0:
             return False  # 刚刚还看得到，等等看
+        if not self._goal_visible:
+            self._update_arrow(now)
+            if self._arrow_recent(now) and self._arrow_chase_s < self.ARROW_MAX_CHASE_S:
+                return self._arrow_step()
         # 血条最近 EXPLORE_AFTER_S 秒出现比例太低（没有 / 时有时无）→ 去找怪
         if not vis or now - vis[0][0] < self.EXPLORE_AFTER_S:
             return False
