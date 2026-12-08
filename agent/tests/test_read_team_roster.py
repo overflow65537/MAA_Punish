@@ -45,8 +45,6 @@ BUTTON_NODE = "读取编队"
 ROLE_NODE = "识别角色名"
 LEADER_NODE = "识别队长位置"
 CLOSE_NODE = "关闭编队窗口"
-# 选人链写身份用的节点（attach.picked）
-PICKED_NODE = "选择角色程序_矩阵循生"
 
 R_NAME, R_CLS = "露西亚·逆冕", "InverseCrown"
 Y_NAME, Y_CLS = "神威·不落日", "Aeternion"
@@ -353,20 +351,6 @@ class TestRunNeverRaises:
         ):
             assert constant in nodes, f"Team_Roster.jsonc 里没有节点 {constant}"
 
-    def test_template_node_keeps_score_order(self):
-        """`best_result` = sorted(filtered)[result_index]：节点不写 order_by 就按坐标取。
-
-        这条守护 override 不再重复写 order_by 的假设——节点自己必须是 Score，否则
-        「最高分」会悄悄变成「最上面那个」。
-        """
-        import action.basics.ReadTeamRoster as module
-
-        nodes = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")
-        param = nodes[module.TEMPLATE_NODE]["recognition"]["param"]
-        assert param["order_by"] == "Score"
-        assert not param.get("index") or param["index"] == 0
-        assert param["threshold"] == [0.7]
-
     def test_screencap_exception_is_swallowed(self):
         class BoomController:
             def post_screencap(self):
@@ -464,12 +448,8 @@ def _slot_argv(params: dict | None = None):
     return SimpleNamespace(custom_action_param=json.dumps(payload, ensure_ascii=False))
 
 
-def _slot_context(best, picked: str | None = "露西亚·誓焰") -> FakeContext:
-    """slots 模式的上下文：一次模板识别 + 选人链已经写好的 ``attach.picked``。"""
-    context = FakeContext(result_seq={TEMPLATE_NODE: [best]})
-    if picked is not None:
-        context.node_data[PICKED_NODE] = {"attach": {"picked": picked}}
-    return context
+def _slot_context(results) -> FakeContext:
+    return FakeContext(result_seq={TEMPLATE_NODE: list(results)})
 
 
 def _run_slots(monkeypatch, context: FakeContext, params: dict | None = None):
@@ -480,14 +460,10 @@ def _run_slots(monkeypatch, context: FakeContext, params: dict | None = None):
 
 
 class TestSlotsMode:
-    """矩阵「队伍调整」页：只确认页面，身份取选人链的 attach.picked。
-
-    这一页的头像和「矩阵_」卡面模板不是同一幅画（同一角色实测卡面 0.99、这页
-    0.50~0.56），所以模板匹配只回答"有没有头像位"，不再拿它认人。
-    """
-
     def test_reads_first_row_as_red(self, monkeypatch):
-        context = _slot_context(make_hit((207, 217, 82, 82)))
+        context = _slot_context(
+            [make_hit((207, 217, 82, 82)), make_miss()]  # 只有第一行有人
+        )
 
         result = _run_slots(monkeypatch, context)
 
@@ -496,76 +472,51 @@ class TestSlotsMode:
         assert _attach(context)["names"]["R"] == "露西亚·誓焰"
         assert _attach(context)["source"] == "read"
 
-    def test_identity_comes_from_picker_not_from_template(self, monkeypatch):
-        """模板 best 落在第一行，但身份是选人链给的骇影 → 不能写成誓焰。"""
-        context = _slot_context(make_hit((207, 217, 82, 82)), picked="布偶熊·骇影")
+    def test_only_roles_with_matrix_templates_are_scanned(self, monkeypatch):
+        context = _slot_context([make_miss(), make_miss()])
 
         _run_slots(monkeypatch, context)
 
-        assert _slots(context)["R"] == "Spectre"
-        assert _attach(context)["names"]["R"] == "布偶熊·骇影"
-
-    def test_all_matrix_templates_in_one_recognition(self, monkeypatch):
-        """全部模板一次性识别，直接取框架的 best_result（不再逐角色跑 + 比分）。"""
-        context = _slot_context(make_hit((207, 217, 82, 82)))
-
-        _run_slots(monkeypatch, context)
-
-        calls = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE]
-        assert len(calls) == 1
-        param = calls[0]["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]
-        assert param["roi"] == [205, 217, 82, 341]
         # 三个 mini 角色里只有前两个带 矩阵_ 模板
-        assert param["template"] == [
-            "人物索引/露西亚/誓焰/矩阵_誓焰.png",
-            "人物索引/布偶熊/骇影/矩阵_骇影.png",
+        calls = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE]
+        assert len(calls) == 2
+        rois = [
+            tuple(c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["roi"])
+            for c in calls
         ]
-        assert param["green_mask"] is True
-        assert len(param["threshold"]) == 2
+        assert rois == [(205, 217, 82, 341), (205, 217, 82, 341)]
+        templates = [
+            c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["template"]
+            for c in calls
+        ]
+        assert templates[0] == ["人物索引/露西亚/誓焰/矩阵_誓焰.png"]
+        assert templates[1] == ["人物索引/布偶熊/骇影/矩阵_骇影.png"]
 
     def test_second_row_maps_to_blue(self, monkeypatch):
-        context = _slot_context(make_hit((207, 343, 82, 82)), picked="布偶熊·骇影")
+        context = _slot_context(
+            [make_miss(), make_hit((207, 343, 82, 82))]
+        )
 
         _run_slots(monkeypatch, context)
 
-        # 第二行命中 → B 位；R 位没人 → 占位通用 + 播报
+        # 第二行命中骇影 → B 位；R 位没人 → 占位通用 + 播报
         assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "Spectre", "Y": ""}
         assert context.tasks, "红位没认出来要播报"
 
-    def test_no_hit_on_page_keeps_node_values(self, monkeypatch):
-        context = _slot_context(make_miss())
+    def test_hit_outside_any_row_is_ignored(self, monkeypatch):
+        context = _slot_context(
+            [make_hit((207, 900, 82, 82)), make_miss()]
+        )
 
         result = _run_slots(monkeypatch, context)
 
         assert result.success is True
         assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "一个都没认出来要播报"
 
-    def test_hit_outside_any_row_falls_back_to_red(self, monkeypatch):
-        context = _slot_context(make_hit((207, 900, 82, 82)))
-
-        _run_slots(monkeypatch, context)
-
-        assert _slots(context)["R"] == "Pyroath"
-
-    def test_missing_picked_keeps_values_and_warns(self, monkeypatch):
-        context = _slot_context(make_hit((207, 217, 82, 82)), picked=None)
-
-        result = _run_slots(monkeypatch, context)
-
-        assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
-        assert context.tasks, "选人链没给身份要播报"
-
-    def test_trial_suffix_is_stripped_for_cls(self, monkeypatch):
-        context = _slot_context(make_hit((207, 217, 82, 82)), picked="露西亚·誓焰[试用]")
-
-        _run_slots(monkeypatch, context)
-
-        assert _slots(context)["R"] == "Pyroath"
-        assert _attach(context)["names"]["R"] == "露西亚·誓焰[试用]"
-
-    def test_existing_value_is_overwritten_by_picked(self, monkeypatch):
-        context = _slot_context(make_hit((207, 217, 82, 82)))
+    def test_existing_value_is_overwritten_by_read(self, monkeypatch):
+        """矩阵页读到的新角色同样覆盖旧值（读取编队权威）。"""
+        context = _slot_context([make_miss(), make_miss()])
         context.node_data[TEAM_ROSTER_NODE] = {
             "attach": {
                 "R": "InverseCrown",
@@ -574,14 +525,57 @@ class TestSlotsMode:
                 "names": {"R": "露西亚·逆冕", "B": "", "Y": ""},
             }
         }
+        # 第一行命中誓焰 → R 位从 逆冕 改成 誓焰
+        context.result_seq[TEMPLATE_NODE] = [
+            make_hit((207, 217, 82, 82)),
+            make_miss(),
+        ]
 
         _run_slots(monkeypatch, context)
 
         assert _slots(context)["R"] == "Pyroath"
         assert _attach(context)["names"]["R"] == "露西亚·誓焰"
 
+    def test_score_below_threshold_is_rejected(self, monkeypatch):
+        context = _slot_context(
+            [make_hit((207, 217, 82, 82), score=0.31), make_miss()]
+        )
+
+        result = _run_slots(monkeypatch, context, {"threshold": 0.5})
+
+        assert result.success is True
+        assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "分数不够要播报"
+
+    def test_close_scores_are_rejected(self, monkeypatch):
+        context = _slot_context(
+            [
+                make_hit((207, 217, 82, 82), score=0.62),
+                make_hit((207, 343, 82, 82), score=0.61),
+            ]
+        )
+
+        result = _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
+
+        assert result.success is True
+        assert TEAM_ROSTER_NODE not in context.node_data
+        assert context.tasks, "最高分和次优太接近要播报"
+
+    def test_score_picked_by_margin(self, monkeypatch):
+        context = _slot_context(
+            [
+                make_hit((207, 217, 82, 82), score=0.62),
+                make_miss(),
+            ]
+        )
+
+        _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
+
+        # 只有一个人命中，次优为 0 → 正常写入
+        assert _slots(context)["R"] == "Pyroath"
+
     def test_custom_rows_and_roi_are_passed_through(self, monkeypatch):
-        context = _slot_context(make_hit((207, 25, 82, 82)))
+        context = _slot_context([make_miss(), make_miss()])
         params = {
             "mode": "slots",
             "roi": [10, 20, 30, 40],
@@ -591,10 +585,8 @@ class TestSlotsMode:
 
         _run_slots(monkeypatch, context, params)
 
-        call = next(
-            c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE
-        )
+        call = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE][0]
         param = call["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]
         assert param["roi"] == [10, 20, 30, 40]
-        assert param["threshold"] == [0.9, 0.9]
+        assert param["threshold"] == [0.9]
         assert param["green_mask"] is True
