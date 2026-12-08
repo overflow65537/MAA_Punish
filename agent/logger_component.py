@@ -7,9 +7,38 @@ LOG_DIR = "debug"
 RETENTION_DAYS = 3
 LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 
+# 本组件挂上的 handler 带这个标记：重建与 close 只动带标记的，
+# 宿主（CFA/MFW 的日志桥接）或别的模块挂在同一 logger 上的 handler 一律不碰。
+_OWNED_ATTR = "_logger_component_owned"
+
 
 def _today() -> str:
     return datetime.now().strftime("%Y%m%d")
+
+
+def _stream_target():
+    """日志要写的输出流。
+
+    ``sys.stdout`` 为 None（无控制台的打包进程）时 ``logging.StreamHandler`` 会退到
+    ``sys.stderr``；这里显式对齐同一个目标，复用判定才不会永远不命中。
+    """
+    return sys.stdout if sys.stdout is not None else sys.stderr
+
+
+def _is_owned(handler: logging.Handler) -> bool:
+    return getattr(handler, _OWNED_ATTR, False)
+
+
+def _drop_owned_handlers(logger: logging.Logger) -> None:
+    """摘掉本组件自己挂的 handler，保留同名 logger 上其它使用者的 handler。"""
+    for handler in logger.handlers[:]:
+        if not _is_owned(handler):
+            continue
+        try:
+            handler.close()
+        except Exception:
+            pass
+        logger.removeHandler(handler)
 
 
 class LoggerComponent:
@@ -21,7 +50,9 @@ class LoggerComponent:
     - 已为当天配置好就直接复用，不再每次新建实例都摘掉重挂；跨天时换成当天的文件；
     - 不在 ``__del__`` 里摘 handler：每场战斗都会新建 CombatTask / CombatActions 等
       对象，旧实例在新一场打到一半时被 GC，若在这里摘掉 handler，新战斗的日志会全部丢失。
-      需要释放文件时显式调用 :meth:`close`。
+    - **只摘自己挂的 handler**：宿主（CFA/MFW）会在同一 logger 上挂自己的日志桥接，
+      重建与 :meth:`close` 都不得动它们。需要释放文件时显式调用 :meth:`close`，
+      它也只释放本组件的。
     """
 
     def __init__(self, name: str):
@@ -33,38 +64,34 @@ class LoggerComponent:
         logger.setLevel(logging.DEBUG)
         logger.propagate = False
 
+        stream_target = _stream_target()
         log_file_path = os.path.abspath(
             os.path.join(LOG_DIR, f"custom_{_today()}.log")
         )
-        file_handlers = [
-            h for h in logger.handlers if isinstance(h, logging.FileHandler)
-        ]
+        owned = [h for h in logger.handlers if _is_owned(h)]
+        file_handlers = [h for h in owned if isinstance(h, logging.FileHandler)]
         stream_handlers = [
             h
-            for h in logger.handlers
+            for h in owned
             if isinstance(h, logging.StreamHandler)
             and not isinstance(h, logging.FileHandler)
         ]
         if (
             len(stream_handlers) == 1
-            and stream_handlers[0].stream is sys.stdout
+            and stream_handlers[0].stream is stream_target
             and len(file_handlers) == 1
             and file_handlers[0].baseFilename == log_file_path
         ):
-            # 已为当天、当前 stdout 配置好：复用，不重复挂 / 摘
-            # （stdout 被宿主替换过、或跨天了，就走下面重建）
+            # 已为当天、当前输出流配置好：复用，不重复挂 / 摘
+            # （输出流被宿主换过、或跨天了，就走下面重建）
             return logger
 
-        for handler in logger.handlers[:]:
-            try:
-                handler.close()
-            except Exception:
-                pass
-            logger.removeHandler(handler)
+        _drop_owned_handlers(logger)
 
-        stream_handler = logging.StreamHandler(stream=sys.stdout)
+        stream_handler = logging.StreamHandler(stream=stream_target)
         stream_handler.setLevel(logging.DEBUG)
         stream_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        setattr(stream_handler, _OWNED_ATTR, True)
         logger.addHandler(stream_handler)
 
         # 日志文件只是附加产物：目录不可建、文件被其它进程占用（Windows 上很常见）、
@@ -80,6 +107,7 @@ class LoggerComponent:
 
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        setattr(file_handler, _OWNED_ATTR, True)
         logger.addHandler(file_handler)
         return logger
 
@@ -110,12 +138,7 @@ class LoggerComponent:
                         self.logger.info(f"已删除过期日志文件: {file_path}")
 
     def close(self):
+        """释放本组件挂的 handler，不影响同名 logger 上其它使用者的 handler。"""
         if not getattr(self, "logger", None):
             return
-        for handler in self.logger.handlers[:]:
-            try:
-                handler.close()
-            except Exception:
-                pass
-            finally:
-                self.logger.removeHandler(handler)
+        _drop_owned_handlers(self.logger)
