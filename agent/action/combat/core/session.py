@@ -167,15 +167,20 @@ class CombatTask:
     GOAL_MARKER_NODE = "目标点标记"
     GOAL_CHECK_INTERVAL_S = 1.0
     GOAL_CENTER_X = 640
-    GOAL_ALIGN_PX = 90  # 标记偏离画面中线超过这么多就先左右平移
-    GOAL_STRAFE_MAX_S = 1.0
+    GOAL_ALIGN_PX = 120  # 标记偏离画面中线超过这么多就先左右平移
+    # 平移小步微调：离标记越近同样时长在画面上移得越多，0.3 s 起步会来回摆
+    GOAL_STRAFE_MAX_S = 0.4
+    GOAL_STRAFE_MIN_S = 0.12
+    GOAL_STRAFE_PX_PER_S = 900.0
+    # 偶尔识别不到标记时先沿刚才的方向继续走，连续这么多次找不到才退回螺旋探索
+    GOAL_MISS_TOLERANCE = 3
     GOAL_FORWARD_S = 2.0
     # 全屏模板匹配 18 档要 3~5 s：只搜地面以上；找到后下次只在上次位置附近找
     GOAL_SEARCH_ROI = (0, 40, 1280, 480)
     GOAL_TRACK_RADIUS = 160
     # 模板命中后的颜色校验：框内白色边框、橙色图案至少占这么多
     GOAL_MIN_WHITE = 0.08
-    GOAL_MIN_ORANGE = 0.03
+    GOAL_MIN_ORANGE = 0.015  # 远处小标记橙色只占 0.02~0.03；纯色背景误判为 0
     BAR_LOST_CLEAR_S = 1.5
     # 排查用：战斗中每 FRAME_DUMP_INTERVAL_S 秒存一张小图到 debug/combat_frames（保留最近 N 张）
     FRAME_DUMP_ENABLED = False  # 排查时改为 True
@@ -280,6 +285,8 @@ class CombatTask:
         self._goal_checked_at = 0.0
         self._goal_visible = False
         self._goal_last_pos: tuple[int, int] | None = None
+        self._goal_misses = 0
+        self._goal_last_move: tuple[str, float] | None = None
         self._level_hint_until = 0.0
         self._level_hint_checked_at = 0.0
         self._level_timer_read = False
@@ -1032,6 +1039,9 @@ class CombatTask:
         visible = bool(detail and detail.hit)
         if visible and not self._goal_visible:
             self.logger.info("出现「前往目标点」，找 NOTICE 标记前往")
+            self._goal_misses = 0
+            self._goal_last_move = None
+            self._goal_last_pos = None
         self._goal_visible = visible
         return visible
 
@@ -1086,17 +1096,36 @@ class CombatTask:
         找不到标记返回 None（调用方退回螺旋探索）。"""
         target = self._find_goal_marker(self.frame)
         if target is None:
-            return None  # 标记不在画面里（如在身后）：退回螺旋探索（每段会先按锁定）
-        cx, cy = target
-        dx = cx - self.GOAL_CENTER_X
-        if abs(dx) > self.GOAL_ALIGN_PX:
-            label = "左" if dx < 0 else "右"
-            duration = min(self.GOAL_STRAFE_MAX_S, max(0.3, abs(dx) / 400.0))
+            self._goal_misses += 1
+            last = self._goal_last_move
+            if last is None or self._goal_misses > self.GOAL_MISS_TOLERANCE:
+                # 标记不在画面里（如在身后）或连续丢失：退回螺旋探索
+                self._goal_last_move = None
+                return None
+            # 刚刚还看得到（可能走近后标记出了画面 / 单帧没认出）：沿刚才的方向再走一步
+            label, duration = last
+            self.logger.debug(
+                "前往目标点: 暂时没认出标记（第 %d 次），沿刚才方向向%s走 %.1fs",
+                self._goal_misses,
+                label,
+                duration,
+            )
         else:
-            label, duration = "前", self.GOAL_FORWARD_S
-        self.logger.debug(
-            "前往目标点: 标记在 (%d,%d)，向%s走 %.1fs", cx, cy, label, duration
-        )
+            self._goal_misses = 0
+            cx, cy = target
+            dx = cx - self.GOAL_CENTER_X
+            if abs(dx) > self.GOAL_ALIGN_PX:
+                label = "左" if dx < 0 else "右"
+                duration = min(
+                    self.GOAL_STRAFE_MAX_S,
+                    max(self.GOAL_STRAFE_MIN_S, abs(dx) / self.GOAL_STRAFE_PX_PER_S),
+                )
+            else:
+                label, duration = "前", self.GOAL_FORWARD_S
+            self._goal_last_move = (label, duration if label == "前" else 0.6)
+            self.logger.debug(
+                "前往目标点: 标记在 (%d,%d)，向%s走 %.2fs", cx, cy, label, duration
+            )
         press_node, release_node = self._direction_nodes(label)
         self._walk_found_enemy = False
         if not self._walk(press_node, release_node, duration, stop_on_enemy=True):
@@ -1363,7 +1392,8 @@ class CombatTask:
             while time.monotonic() < deadline:
                 if self._should_stop():
                     break
-                time.sleep(self.EXPLORE_POLL_S)
+                # 最后一段只睡剩余时间，短步（如 0.12 s 微调）不会被拉长到轮询间隔
+                time.sleep(min(self.EXPLORE_POLL_S, max(0.0, deadline - time.monotonic())))
                 frame = self._capture_frame()
                 if (
                     self.KEY_PROMPT_ENABLED
@@ -1436,9 +1466,11 @@ class CombatTask:
                 ratio * 100,
             )
 
-        # 先锁定：远处还有敌人时镜头会转过去，接下来「前进」就是朝敌人走
-        self._run_move_node("锁定视角")
-        time.sleep(0.2)
+        # 先锁定：远处还有敌人时镜头会转过去，接下来「前进」就是朝敌人走。
+        # 「前往目标点」期间不锁定：没敌人时按锁定会重置镜头，导致标记在画面上整体跳动
+        if not self._goal_visible:
+            self._run_move_node("锁定视角")
+            time.sleep(0.2)
         if self._enemy_visible(self._capture_frame()):
             self.logger.info("锁定后发现敌人，结束探索走位")
             self._last_enemy_seen = time.monotonic()
