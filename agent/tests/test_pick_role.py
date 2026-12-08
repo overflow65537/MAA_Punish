@@ -42,6 +42,19 @@ ROLES = {
     },
 }
 
+MATRIX_ROLES = {
+    "里·超刻": {
+        "name": "超刻",
+        "template": ["人物索引/里/超刻/矩阵_超刻.png"],
+        "metadata": {"fire": 100},
+    },
+    "露西亚·逆冕": {
+        "name": "逆冕",
+        "template": ["人物索引/露西亚/逆冕/矩阵_逆冕.png"],
+        "metadata": {"ice": 100},
+    },
+}
+
 OWNED = (100, 200, 60, 80)
 TRIAL = (100, 100, 60, 80)
 OTHER = (100, 400, 60, 80)
@@ -84,7 +97,20 @@ class _PickContext(FakeContext):
             template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
             wanted = set(template) if isinstance(template, (list, tuple)) else {template}
             hits = [c for c in self.cards if wanted & set(c["template"])]
-            return _result([FakeBestResult(box=c["box"]) for c in hits])
+            # loose=True 的卡只出现在 all_results（框架 0.5 收集线以上、节点阈值以下）
+            solid = [
+                FakeBestResult(box=c["box"], score=c.get("score", 0.9))
+                for c in hits
+                if not c.get("loose")
+            ]
+            loose = [
+                FakeBestResult(box=c["box"], score=c.get("score", 0.6))
+                for c in hits
+                if c.get("loose")
+            ]
+            result = _result(solid)
+            result.all_results = solid + loose
+            return result
         if entry == "识别试用角色":
             roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
             hit = any(c["trial"] and tuple(c["box"]) == roi for c in self.cards)
@@ -910,3 +936,150 @@ class TestMatrixFallback:
         )
 
         assert result.ok is True
+
+class _CrossRoleContext(_PickContext):
+    """超刻的本体过阈值；超刻模板在逆冕的试用卡上还挂着一条 0.62 的串味候选。"""
+
+    def __init__(self, cards, *, junk_score: float = 0.62, **kwargs):
+        super().__init__(cards, **kwargs)
+        self.junk_score = junk_score
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if entry == "识别角色":
+            template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
+            if tuple(template) == ("t/超刻.png",):
+                hit = FakeBestResult(box=OWNED, score=0.93)
+                return FakeRecognitionResult(
+                    hit=True,
+                    best_result=hit,
+                    filtered_results=[hit],
+                    all_results=[hit, FakeBestResult(box=TRIAL, score=self.junk_score)],
+                )
+        return super().run_recognition(entry, image, pipeline_override)
+
+
+class TestTrialPairOnOnePage:
+    """同一角色本体和试用在同一页：两张卡都要认出来，不能只留一个。"""
+
+    def test_page_cards_returns_body_and_trial(self):
+        context = _PickContext(
+            [
+                _card("里·超刻", OWNED, score=0.93),
+                _card("里·超刻", TRIAL, trial=True, score=0.62, loose=True),
+            ]
+        )
+
+        cards = RolePicker(context, ROLES)._page_cards(None)
+
+        assert [name for name, _box in cards] == ["里·超刻[试用]", "里·超刻"]
+        assert [box for _name, box in cards] == [TRIAL, OWNED]
+
+    def test_weight_pick_sees_both_cards(self):
+        """权重挑卡时两张卡是两个独立候选，比战力不会被"只剩一张"带偏。"""
+        context = _PickContext(
+            [
+                _card("里·超刻", OWNED, score=0.93, power=2600),
+                _card("里·超刻", TRIAL, trial=True, score=0.62, loose=True, power=3300),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest(WEIGHT_PICK, max_pages=1))
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 140)]  # 试用的卡（战力更高）
+
+    def test_trial_target_picks_below_threshold_card(self):
+        context = _PickContext(
+            [
+                _card("里·超刻", OWNED, score=0.93),
+                _card("里·超刻", TRIAL, trial=True, score=0.62, loose=True),
+            ],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("里·超刻[试用]", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_lone_trial_card_is_found(self):
+        """本页只有试用卡（分数也在阈值以下）：也要能按名字选到。"""
+        context = _PickContext(
+            [_card("里·超刻", TRIAL, trial=True, score=0.64, loose=True)],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("里·超刻[试用]", max_pages=1)
+        )
+
+        assert result.ok is True
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_body_target_does_not_accept_low_score_trial(self):
+        """找本体时低分候选不当数：只能靠真命中，别顺手选了试用。"""
+        context = _PickContext(
+            [_card("里·超刻", TRIAL, trial=True, score=0.64, loose=True)],
+            detail_texts=["超刻"],
+        )
+
+        result = RolePicker(context, ROLES).pick(PickRequest("里·超刻", max_pages=1))
+
+        assert result.ok is False
+        assert context.tasker.controller.clicks == []
+
+    def test_other_role_card_is_not_taken_as_trial(self):
+        """别的角色的试用卡不能算成本角色的试用卡（同位置已被它自己认出）。"""
+        context = _CrossRoleContext(
+            [
+                _card("里·超刻", OWNED, score=0.93),
+                _card("露西亚·逆冕", TRIAL, trial=True, score=0.91),
+            ]
+        )
+
+        cards = RolePicker(context, ROLES)._page_cards(None)
+
+        assert [name for name, _box in cards] == ["露西亚·逆冕[试用]", "里·超刻"]
+    def test_cross_role_junk_does_not_become_a_trial_card(self):
+        """串味候选（本角色模板挂在别人试用卡上的低分框）不能算成本角色的试用卡。"""
+        context = _CrossRoleContext(
+            [
+                _card("里·超刻", OWNED, score=0.93),
+                _card("露西亚·逆冕", TRIAL, trial=True, score=0.66, loose=True),
+            ],
+            junk_score=0.62,
+        )
+
+        cards = RolePicker(context, ROLES)._page_cards(None)
+
+        # 逆冕的试用卡分数更高、归属逆冕，而逆冕本页没有本体 → 谁都不该认这张
+        assert [name for name, _box in cards] == ["里·超刻"]
+
+    def test_matrix_page_does_not_invent_trial_cards(self):
+        """矩阵界面没有详情面板，点完核对不了身份：不补低分试用卡。"""
+        context = _PickContext(
+            [
+                {
+                    "name": "里·超刻",
+                    "box": OWNED,
+                    "template": MATRIX_ROLES["里·超刻"]["template"],
+                    "trial": False,
+                    "score": 0.93,
+                },
+                {
+                    "name": "里·超刻",
+                    "box": TRIAL,
+                    "template": MATRIX_ROLES["里·超刻"]["template"],
+                    "trial": True,
+                    "score": 0.62,
+                    "loose": True,
+                },
+            ]
+        )
+
+        cards = RolePicker(context, MATRIX_ROLES)._page_cards(None, matrix=True)
+
+        assert [name for name, _box in cards] == ["里·超刻"]

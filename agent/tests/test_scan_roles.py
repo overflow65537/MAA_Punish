@@ -59,7 +59,20 @@ class _ScanContext(FakeContext):
         if entry == "识别角色":
             template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
             hits = [c for c in page if c["template"] == template]
-            return _result([FakeBestResult(box=c["box"]) for c in hits])
+            # loose=True 的卡只挂在 all_results（框架 0.5 收集线以上、节点阈值以下）
+            solid = [
+                FakeBestResult(box=c["box"], score=c.get("score", 0.9))
+                for c in hits
+                if not c.get("loose")
+            ]
+            loose = [
+                FakeBestResult(box=c["box"], score=c.get("score", 0.6))
+                for c in hits
+                if c.get("loose")
+            ]
+            result = _result(solid)
+            result.all_results = solid + loose
+            return result
         if entry == "识别试用角色":
             roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
             hit = any(c.get("trial") and tuple(c["box"]) == roi for c in page)
@@ -76,7 +89,7 @@ class _ScanContext(FakeContext):
         return _result([])
 
 
-def _card(name, box, *, trial=False, cage=None):
+def _card(name, box, *, trial=False, cage=None, **extra):
     card = {
         "name": name,
         "box": box,
@@ -85,6 +98,7 @@ def _card(name, box, *, trial=False, cage=None):
     }
     if cage is not None:
         card["cage"] = cage
+    card.update(extra)
     return card
 
 
@@ -430,3 +444,53 @@ class TestBelowThresholdCandidates:
 
         assert result.cards == 1
         assert result.cache.cards("ice")[0].cage == 2
+
+class TestTrialCardRecovery:
+    """同一角色本体和试用在同一页：两张卡都要进缓存，不能只剩一个。"""
+
+    def test_below_threshold_trial_card_is_recorded(self):
+        context = _ScanContext(
+            [
+                [
+                    _card("露西亚·逆冕", ICE, score=0.93),
+                    _card("露西亚·逆冕", ICE_TRIAL, trial=True, score=0.62, loose=True),
+                ]
+            ],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert [c.name for c in result.cache.cards("ice")] == [
+            "露西亚·逆冕",
+            "露西亚·逆冕[试用]",
+        ]
+        assert result.cards == 2
+
+    def test_below_threshold_box_without_badge_is_not_a_card(self):
+        """没有试用角标的低分框还是噪声，别凭空多记一张卡。"""
+        context = _ScanContext(
+            [
+                [
+                    _card("露西亚·逆冕", ICE, score=0.93),
+                    _card("布偶熊·骇影", DARK, score=0.61, loose=True),
+                ]
+            ],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert [c.name for c in result.cache.cards("ice")] == ["露西亚·逆冕"]
+        assert result.cache.cards("dark") == []
+    def test_two_hits_of_the_same_role_on_one_page_are_recorded_once(self):
+        """同一角色同页两处过阈值命中（模板抖动）只记一条，缓存条数与统计口径对齐。"""
+        context = _ScanContext(
+            [[_card("露西亚·逆冕", ICE), _card("露西亚·逆冕", (100, 500, 60, 80))]],
+            end_hit=True,
+        )
+
+        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
+
+        assert [c.name for c in result.cache.cards("ice")] == ["露西亚·逆冕"]
+        assert result.cards == 1

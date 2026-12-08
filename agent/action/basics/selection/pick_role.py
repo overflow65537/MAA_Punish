@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from action.basics.selection.cage_bar import measure_cage
+from action.basics.selection.page_cards import probe_roles, resolve_cards, xywh
 from action.basics.selection.power import read_power
 from action.basics.selection.types import (
     ELEMENTS,
@@ -29,7 +30,6 @@ from action.basics.selection.types import (
 )
 
 ROLE_NODE = "识别角色"
-TRIAL_NODE = "识别试用角色"
 POWER_NODE = "识别战斗参数"
 POWER_VALUE_NODE = "识别战力"
 POWER_PATTERN = "^[1-9]\\d{2,5}$"
@@ -111,17 +111,6 @@ class PickResult:
     ok: bool
     name: str = ""
     observed: dict[str, int] | None = None
-
-
-def xywh(box: Any) -> tuple[int, int, int, int]:
-    """把 Rect / 元组统一成 (x, y, w, h)。"""
-    if hasattr(box, "x"):
-        return (int(box.x), int(box.y), int(box.w), int(box.h))
-    values = tuple(int(v) for v in box)[:4]
-    if len(values) != 4:
-        raise ValueError(f"无法解析 box: {box}")
-    return values  # type: ignore[return-value]
-
 
 
 def _as_int(value: Any, default: int = 0) -> int:
@@ -287,33 +276,45 @@ class RolePicker:
         require_name: bool = True,
         match_trial: bool = True,
     ) -> PickResult:
-        role = self.roles.get(base_name(request.target))
+        """按名字找这一张卡；本体 / 试用按 ``[试用]`` 后缀区分。
+
+        找试用卡时多一步：试用角标会把卡面分数压到节点阈值以下（只剩框架 0.5 收集线
+        以上的候选），只认 ``filtered_results`` 就永远找不到它。``resolve_cards`` 会在
+        ``recover_trial`` 时按角标把这张卡认回来——点下去还有详情面板兜底，认错也只是
+        多点一次而不是选错人。
+        """
+        role_key = base_name(request.target)
+        role = self.roles.get(role_key)
         if not role:
             self.logger.error("PickRole: 角色表里没有 %s", request.target)
             return PickResult(False)
-        templates = templates_for(role, request.matrix)
-        if not templates:
+        if not templates_for(role, request.matrix):
             self.logger.error(
                 "PickRole: %s 没有%s模板", request.target, "矩阵" if request.matrix else "普通"
             )
             return PickResult(False)
-        reco = self.context.run_recognition(
-            entry=ROLE_NODE,
-            image=image,
-            pipeline_override={
-                ROLE_NODE: {"recognition": {"param": {"template": templates}}}
-            },
+        want_trial = TRIAL_SUFFIX in request.target
+        cards = resolve_cards(
+            self.context,
+            probe_roles(self.context, {role_key: role}, image, matrix=request.matrix),
+            image,
+            logger=self.logger,
+            # 找本体时那一档候选用不上，省掉角标识别；点完读不到详情面板时也不补
+            # （身份核对不了，宁可不选）
+            recover_trial=match_trial and want_trial and require_name,
+            # 单角色搜索不靠"本体在同页"配对：本页可能只有这张试用卡
+            require_pair=False,
         )
-        want_trial = "[试用]" in request.target
-        for box in self._hits(reco):
-            trial = self._has_trial_badge(image, box)
-            if match_trial and trial != want_trial:
+        for card in cards:
+            if match_trial and card.trial != want_trial:
                 continue
-            if trial and not request.allow_trial:
+            if card.trial and not request.allow_trial:
                 continue
-            if request.cage and not self._cage_available(image, box, request.target):
+            if request.cage and not self._cage_available(
+                image, card.box, request.target
+            ):
                 continue
-            if self._try_click(box, request.target, require_name=require_name):
+            if self._try_click(card.box, request.target, require_name=require_name):
                 return PickResult(True, request.target)
         return PickResult(False)
 
@@ -401,8 +402,11 @@ class RolePicker:
 
         战力项只用来分开"同一角色的本体 / 试用"这种同代数同属性的情况——它的上限
         （满战力 ~700）远小于一代差（2300），跨角色比较时不会翻盘。
+
+        ``role_key`` 可能带 ``[试用]`` 后缀：先剥后缀再查角色表，否则试用卡的代数会读成
+        0，权重只剩战力项——同一角色的本体和试用就比不出高下了。
         """
-        metadata = (self.roles.get(role_key) or {}).get("metadata")
+        metadata = (self.roles.get(base_name(role_key)) or {}).get("metadata")
         if not isinstance(metadata, Mapping):
             metadata = {}
         generation = _as_int(metadata.get("generation"))
@@ -490,39 +494,21 @@ class RolePicker:
         试用标记单独认一次（``识别试用角色``），名字带上 ``[试用]`` 后缀：本体和试用
         在挑卡阶段就是**两个独立候选**，只有组队时才不允许同时占两格。
 
-        已知限制（2026-12-08 明确先不做）：Maa 的 ``best_result`` 只回一张卡，其余命中
-        在 ``all_results`` 里；同一角色在这一页既有本体又有试用时，这里只会取到一个。
-        真要修就按"best + ``all_results`` 里第一个不重叠的框"配对，配对前先按位置
-        去重（同一张卡会被多个模板各命中一次，框只差几像素），第二框的分数按框架
-        自己的 0.5 收集线卡（0.5~节点阈值的真命中只出现在 ``all_results``）。
+        同一角色的本体和试用可能同时在这一页：试用卡是同一张立绘压了角标，实测分数
+        会掉到节点阈值以下（只在框架 0.5 收集线以上的 ``all_results`` 里）。
+        ``page_cards.resolve_cards`` 会按试用角标把它认回来，所以这里一页能同时给出
+        本体和试用两张卡——丢的正是其中一张的时候，靠这个补。
         """
-        best: dict[tuple[int, int], tuple[float, str, tuple[int, int, int, int]]] = {}
-        for role_key, role in self.roles.items():
-            templates = templates_for(role, matrix)
-            if not templates:
-                continue
-            reco = self.context.run_recognition(
-                entry=ROLE_NODE,
-                image=image,
-                # order_by / result_index 走节点默认（Score / 0），best_result 才是最高分
-                pipeline_override={
-                    ROLE_NODE: {"recognition": {"param": {"template": templates}}}
-                },
-            )
-            for item in self._hit_items(reco):
-                x, y, w, h = xywh(item.box)
-                score = float(getattr(item, "score", 0.0) or 0.0)
-                name = role_key
-                if self._has_trial_badge(image, item.box):
-                    name = f"{role_key}{TRIAL_SUFFIX}"
-                key = (round(x / 12), round(y / 12))
-                kept_cell = best.get(key)
-                if kept_cell is None or score > kept_cell[0]:
-                    best[key] = (score, name, (x, y, w, h))
-        return sorted(
-            ((name, box) for _score, name, box in best.values()),
-            key=lambda card: (card[1][1], card[1][0]),
+        probes = probe_roles(self.context, self.roles, image, matrix=matrix)
+        cards = resolve_cards(
+            self.context,
+            probes,
+            image,
+            logger=self.logger,
+            # 矩阵界面没有详情面板，点完核对不了身份：宁可少认一张卡
+            recover_trial=not matrix,
         )
+        return [(card.name, card.box) for card in cards]
 
     def _page_boxes(
         self, image: Any, matrix: bool = False
@@ -626,14 +612,6 @@ class RolePicker:
             },
         )
         return bool(value and value.hit)
-
-    def _has_trial_badge(self, image: Any, box: Any) -> bool:
-        reco = self.context.run_recognition(
-            entry=TRIAL_NODE,
-            image=image,
-            pipeline_override={TRIAL_NODE: {"recognition": {"param": {"roi": xywh(box)}}}},
-        )
-        return bool(reco and reco.hit)
 
     def _at_list_end(self, image: Any) -> bool:
         reco = self.context.run_recognition(entry=END_NODE, image=image)

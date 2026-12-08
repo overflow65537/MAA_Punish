@@ -20,16 +20,16 @@ from typing import Any, Mapping
 
 from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.cache import DEFAULT_CAGE, BoxCache
-from action.basics.selection.power import read_power
-from action.basics.selection.types import (
-    Card,
-    base_name,
-    element_of,
-    templates_for,
+from action.basics.selection.page_cards import (
+    PageCard,
+    probe_roles,
+    resolve_cards,
+    xywh,
 )
+from action.basics.selection.power import read_power
+from action.basics.selection.types import Card, element_of
 
 ROLE_NODE = "识别角色"
-TRIAL_NODE = "识别试用角色"
 END_UNLOCKED_NODE = "检查到未解锁角色"
 END_NOT_OWNED_NODE = "检查人物是否拥有"
 
@@ -99,32 +99,44 @@ class RoleScanner:
                 break
             started = time.time()
             image = self._screencap()
-            hits = self._read_page(image, pending, request.matrix)
+            cards = self._read_page(image, pending, request.matrix)
             pages += 1
-            new_hits = [
-                item for item in hits if (base_name(item[0]), item[1]) not in seen
-            ]
-            for role_name, trial, box in new_hits:
-                seen.add((base_name(role_name), trial))
-                # 见过这个角色就不必再匹配它的模板了
-                pending.pop(base_name(role_name), None)
-                role = self.roles.get(base_name(role_name)) or {}
-                element = element_of(role)
-                if not element:
-                    self.logger.debug("ScanRoles: %s 没有元素信息，跳过", role_name)
+            new_hits: list[PageCard] = []
+            for card in cards:
+                # 同页同一张卡被多个模板/抖动命中时只记一条，并把统计口径对齐缓存条数
+                if (card.role, card.trial) in seen:
                     continue
-                display = f"{role_name}[试用]" if trial else role_name
+                if any(
+                    (other.role, other.trial) == (card.role, card.trial)
+                    for other in new_hits
+                ):
+                    continue
+                new_hits.append(card)
+            for card in new_hits:
+                seen.add((card.role, card.trial))
+                # 见过这个角色就不必再匹配它的模板了
+                pending.pop(card.role, None)
+                element = element_of(self.roles.get(card.role) or {})
+                if not element:
+                    self.logger.debug("ScanRoles: %s 没有元素信息，跳过", card.name)
+                    continue
                 cage = (
-                    self._read_cage(image, box) if request.read_cage else DEFAULT_CAGE
+                    self._read_cage(image, card.box)
+                    if request.read_cage
+                    else DEFAULT_CAGE
                 )
-                power = read_power(self.context, image, box) if request.read_power else None
+                power = (
+                    read_power(self.context, image, card.box)
+                    if request.read_power
+                    else None
+                )
                 cache.elements.setdefault(element, []).append(
-                    Card(name=display, cage=cage, power=power)
+                    Card(name=card.name, cage=cage, power=power)
                 )
             self.logger.info(
                 "ScanRoles: 第 %d 页，认出 %d 张，新增 %d 张，待匹配模板 %d 个，耗时 %.1fs",
                 pages,
-                len(hits),
+                len(cards),
                 len(new_hits),
                 len(pending),
                 time.time() - started,
@@ -172,38 +184,24 @@ class RoleScanner:
         image: Any,
         roles: Mapping[str, Mapping[str, Any]],
         matrix: bool = False,
-    ) -> list[tuple[str, bool, Any]]:
-        """认出当前页的角色卡，按屏幕从上到下排序。
+    ) -> list[PageCard]:
+        """认出当前页的卡，按屏幕从上到下排序。
 
         ``roles`` 只传**还没见过**的角色模板：见一个就把它从待匹配集合里拿掉，
         后面几页就不用再跑它的模板了（39 个模板 × 13 页 → 大约减半）。
-        代价是同一角色的「试用」副本如果出现在后面的页会漏掉——记账只用本体，
-        可以接受。
+        代价是同一角色的另一张副本（本体 / 试用）如果出现在后面的页会漏掉——见过的
+        角色就把模板摘了，可以接受。
+
+        同一页里本体和试用同时出现时两张都要记：试用卡分数常常掉到节点阈值以下
+        （只在框架 0.5 收集线以上的 ``all_results`` 里），``page_cards.resolve_cards``
+        会按试用角标把它认回来——丢的正是其中一张的时候，靠这个补。
         """
-        found: dict[tuple[str, bool], tuple[int, int, Any]] = {}
-        for role_name, role in roles.items():
-            reco = self.context.run_recognition(
-                entry=ROLE_NODE,
-                image=image,
-                pipeline_override={
-                    ROLE_NODE: {
-                        "recognition": {"param": {"template": templates_for(role, matrix)}}
-                    }
-                },
-            )
-            for box in self._hits(reco):
-                x, y, w, h = _xywh(box)
-                trial = self._has_trial_badge(image, box)
-                key = (role_name, trial)
-                # 同一页多次命中（模板抖动）只留最靠上的一条
-                if key not in found or y < found[key][0]:
-                    found[key] = (y, x, box)
-        ordered = sorted(found.items(), key=lambda item: (item[1][0], item[1][1]))
-        return [(name, trial, box) for (name, trial), (_, _, box) in ordered]
+        probes = probe_roles(self.context, roles, image, matrix=matrix)
+        return resolve_cards(self.context, probes, image, logger=self.logger)
 
     def _read_cage(self, image: Any, box: Any) -> int:
         """量卡片下方的次数条；读不到/不可用都回落到默认满次数。"""
-        reading = measure_cage(image, _xywh(box))
+        reading = measure_cage(image, xywh(box))
         if not reading.known or reading.unavailable:
             self.logger.debug(
                 "ScanRoles: 次数条读不到或不可用（known=%s unavailable=%s），按默认 %d 处理",
@@ -213,14 +211,6 @@ class RoleScanner:
             )
             return DEFAULT_CAGE
         return int(reading.count or 0)
-
-    def _has_trial_badge(self, image: Any, box: Any) -> bool:
-        reco = self.context.run_recognition(
-            entry=TRIAL_NODE,
-            image=image,
-            pipeline_override={TRIAL_NODE: {"recognition": {"param": {"roi": _xywh(box)}}}},
-        )
-        return bool(reco and reco.hit)
 
     def _at_end(self, image: Any) -> bool:
         for node in (END_UNLOCKED_NODE, END_NOT_OWNED_NODE):
@@ -259,30 +249,4 @@ class RoleScanner:
         tasker = getattr(self.context, "tasker", None)
         return bool(getattr(tasker, "stopping", False))
 
-    @staticmethod
-    def _hits(reco: Any) -> list[Any]:
-        """只认真的命中；``filtered_results`` 优先（过阈值的才算命中）。
 
-        不能拿 ``all_results`` 当命中清单：它的门槛是框架写死的 0.5，与节点
-        ``threshold`` 无关，而且每个模板若一个位置都不过 0.5，框架还会把「最接近」
-        的那一项塞进去——一旦某模板在页面任何一处过阈值，它在别的卡上 0.5~阈值 的
-        候选也会被当成卡（口径同 ``pick_role.RolePicker._raw_results``）。
-        """
-        if not reco or not getattr(reco, "hit", False):
-            return []
-        for attr in ("filtered_results", "all_results"):
-            values = getattr(reco, attr, None)
-            if values:
-                return [item.box for item in values if getattr(item, "box", None) is not None]
-        best = getattr(reco, "best_result", None)
-        box = getattr(best, "box", None)
-        return [box] if box is not None else []
-
-
-def _xywh(box: Any) -> tuple[int, int, int, int]:
-    if hasattr(box, "x"):
-        return (int(box.x), int(box.y), int(box.w), int(box.h))
-    values = tuple(int(v) for v in box)[:4]
-    if len(values) != 4:
-        raise ValueError(f"无法解析 box: {box}")
-    return values  # type: ignore[return-value]
