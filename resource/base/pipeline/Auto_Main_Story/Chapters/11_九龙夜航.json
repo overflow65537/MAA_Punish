@@ -1257,8 +1257,157 @@
             "type": "Click"
         },
         "next": [
-            "11_隐藏关卡_11-1"
+            "11_隐藏关卡_滑到开头_1"
         ]
+    },
+    "11_隐藏关卡_滑到开头_1": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    220,
+                    250
+                ],
+                "end": [
+                    1180,
+                    250
+                ],
+                "duration": 1000
+            }
+        },
+        "next": [
+            "11_隐藏关卡_滑到开头_2"
+        ]
+    },
+    "11_隐藏关卡_滑到开头_2": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    220,
+                    250
+                ],
+                "end": [
+                    1180,
+                    250
+                ],
+                "duration": 1000
+            }
+        },
+        "next": [
+            "11_隐藏关卡_滑到开头_3"
+        ]
+    },
+    "11_隐藏关卡_滑到开头_3": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    220,
+                    250
+                ],
+                "end": [
+                    1180,
+                    250
+                ],
+                "duration": 1000
+            }
+        },
+        "next": [
+            "11_隐藏关卡_11-0"
+        ]
+    },
+    "11_隐藏关卡_11-0": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
+                ],
+                "expected": "^11-0(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "11_隐藏关卡_11-0_哨兵",
+            "11_隐藏关卡_11-0"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "11_隐藏关卡_11-0_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]播放剧情",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]战斗准备_速通",
+            "[JumpBack]退出战斗",
+            "11_隐藏关卡_11-1"
+        ],
+        "timeout": 60000
     },
     "11_隐藏关卡_11-1": {
         "post_wait_freezes": {
@@ -1273,28 +1422,15 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "11_关卡底色",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "11_关卡底色",
-                                "roi_offset": [
-                                    -4,
-                                    -4,
-                                    8,
-                                    8
-                                ],
-                                "only_rec": true,
-                                "expected": "^11-1(?!\\d)"
-                            }
-                        }
-                    }
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
                 ],
-                "box_index": 1
+                "expected": "^11-1(?!\\d)"
             }
         },
         "action": {
@@ -1369,28 +1505,15 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "11_关卡底色",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "11_关卡底色",
-                                "roi_offset": [
-                                    -4,
-                                    -4,
-                                    8,
-                                    8
-                                ],
-                                "only_rec": true,
-                                "expected": "^11-2(?!\\d)"
-                            }
-                        }
-                    }
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
                 ],
-                "box_index": 1
+                "expected": "^11-2(?!\\d)"
             }
         },
         "action": {
@@ -1465,28 +1588,15 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "11_关卡底色",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "11_关卡底色",
-                                "roi_offset": [
-                                    -4,
-                                    -4,
-                                    8,
-                                    8
-                                ],
-                                "only_rec": true,
-                                "expected": "^11-3(?!\\d)"
-                            }
-                        }
-                    }
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
                 ],
-                "box_index": 1
+                "expected": "^11-3(?!\\d)"
             }
         },
         "action": {
@@ -1561,28 +1671,15 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "11_关卡底色",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "11_关卡底色",
-                                "roi_offset": [
-                                    -4,
-                                    -4,
-                                    8,
-                                    8
-                                ],
-                                "only_rec": true,
-                                "expected": "^11-4(?!\\d)"
-                            }
-                        }
-                    }
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
                 ],
-                "box_index": 1
+                "expected": "^11-4(?!\\d)"
             }
         },
         "action": {
@@ -1657,28 +1754,15 @@
         },
         "pre_delay": 0,
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "11_关卡底色",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "11_关卡底色",
-                                "roi_offset": [
-                                    -4,
-                                    -4,
-                                    8,
-                                    8
-                                ],
-                                "only_rec": true,
-                                "expected": "^11-5(?!\\d)"
-                            }
-                        }
-                    }
+                "roi": [
+                    0,
+                    270,
+                    1280,
+                    60
                 ],
-                "box_index": 1
+                "expected": "^11-5(?!\\d)"
             }
         },
         "action": {
