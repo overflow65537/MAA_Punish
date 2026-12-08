@@ -1083,6 +1083,26 @@ class CombatTask:
             return "左"
         return "后"
 
+    def _goal_arrow_step(self) -> bool:
+        """前往目标点、但画面里看不到 NOTICE 标记时，朝脚底箭头走一小段。
+        不按锁定（会重置镜头），也不受 ARROW_MAX_CHASE_S 限制（这时箭头指的是目标点）。"""
+        angle = self._arrow_angle if self._arrow_angle is not None else 90.0
+        label = self._arrow_direction(angle)
+        self.logger.debug(
+            "前往目标点: 画面里没有标记，朝脚底箭头（%.0f°）向%s走 %.1fs",
+            angle,
+            label,
+            self.ARROW_STEP_S,
+        )
+        press_node, release_node = self._direction_nodes(label)
+        self._walk_found_enemy = False
+        if not self._walk(press_node, release_node, self.ARROW_STEP_S, stop_on_enemy=True):
+            return False
+        if self._walk_found_enemy:
+            self.logger.info("前往目标点途中发现敌人，停下战斗")
+            self._last_enemy_seen = time.monotonic()
+        return True
+
     def _arrow_step(self) -> bool:
         """朝箭头指的方向走一小段（先锁定：敌人在范围内会直接锁上）。"""
         self._run_move_node("锁定视角")
@@ -1527,6 +1547,10 @@ class CombatTask:
             step = self._goal_step()
             if step is not None:
                 return step
+            # 标记不在画面里（在身后 / 侧面）：脚底箭头这时指向目标点，朝它走
+            self._update_arrow(now)
+            if self._arrow_recent(now):
+                return self._goal_arrow_step()
         self._update_combo(now)  # 没有顶部血条时也看「连击」（旁边的怪可能只是没被锁定）
         if self._recently_hit(now, self.EXPLORE_AFTER_S):
             return False  # 还在打中东西：附近有怪，继续正常战斗
