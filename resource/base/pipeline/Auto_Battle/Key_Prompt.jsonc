@@ -1,0 +1,38 @@
+{
+    // 战斗中「按键提示」（如肉鸽「陆3-长耳兔」弹出的天蓝色圆形图标，下方标注 LeftCtrl+Q）
+    // 图标位置由 agent/action/combat/actions/key_prompt_vision.py 找，roi / target 运行时覆盖
+    "按键提示文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    90,
+                    20
+                ],
+                // 只认按键文字（含修饰键或 +），排除伤害数字等；only_rec=false 实测更准（0.98 vs 0.85）
+                "expected": [
+                    "[Cc]tr|[Ss]hift|[Aa]lt|\\+"
+                ],
+                "only_rec": false
+            }
+        }
+    },
+    // 兜底：直接点图标（ADB 端的主要处理方式）
+    "点击按键提示": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    640,
+                    360,
+                    1,
+                    1
+                ]
+            }
+        }
+    }
+}

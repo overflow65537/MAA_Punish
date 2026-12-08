@@ -27,9 +27,12 @@ MAA_Punish 战斗循环
 from __future__ import annotations
 
 import time
+from collections import deque
 from typing import TYPE_CHECKING, Any
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
+from action.combat.actions.enemy_bar_vision import enemy_bar_levels, enemy_bar_visible
+from action.combat.actions.key_prompt_vision import KeyPrompt, find_key_prompt
 from action.combat.core.field import FieldTracker
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import (
@@ -83,6 +86,84 @@ class CombatTask:
     RETREAT_HOLD_S = 1.0
     RETREAT_PRESS_NODE = "按下后退"  # 低代码动作：ADB 为 TouchDown / Win32 为 KeyDown S
     RETREAT_RELEASE_NODE = "松开后退"  # 低代码动作：ADB 为 TouchUp / Win32 为 KeyUp S
+
+    # 按键提示：场景里弹出天蓝色圆形图标 + 按键文字（如 LeftCtrl+Q）时按对应组合键；
+    # 按了仍在就换 Ctrl 的左键键码再试，最后直接点图标。
+    KEY_PROMPT_ENABLED = True
+    KEY_PROMPT_RETRY_S = 0.8
+    KEY_PROMPT_DEFAULT = "LeftCtrl+Q"
+    # 门的提示打怪途中也会弹：没有活着的敌人 KEY_PROMPT_CLEAR_S 秒，
+    # 或 KEY_PROMPT_NOHIT_S 秒没打中（没出现「连击」）才互动
+    KEY_PROMPT_CLEAR_S = 1.5
+    KEY_PROMPT_NOHIT_S = 4.0  # OCR 读不出时按这个（目前唯一见过的提示）
+    KEY_PROMPT_OCR_NODE = "按键提示文字"
+    KEY_PROMPT_DOWN_NODE = "按键提示_按下"
+    KEY_PROMPT_UP_NODE = "按键提示_松开"
+    KEY_PROMPT_CLICK_KEY_NODE = "按键提示_点按"
+    KEY_PROMPT_CLICK_NODE = "点击按键提示"
+    # 修饰键名 → (VK 通用码, VK 左键码)
+    _MODIFIER_VK = {"CTRL": (17, 162), "SHIFT": (16, 160), "ALT": (18, 164)}
+    _NAMED_VK = {"SPACE": 32, "TAB": 9, "ENTER": 13, "ESC": 27}
+
+    # 探索走位：顶部敌人血条连续 EXPLORE_AFTER_S 秒不见（清完一波、下一波要走到场地
+    # 中间才刷）时，停止原地普攻，先按锁定（远处有敌人会把镜头转过去），再按
+    # 「前→右→后→左」方形螺旋走动，每走一段边走边看，血条一出现立刻停下回到战斗。
+    EXPLORE_ENABLED = True
+    EXPLORE_AFTER_S = 4.0
+    EMPTY_BAR_PX = 5  # 白 + 黄低于这个值视为空血条（不算敌人）
+    EXPLORE_START_GRACE_S = 8.0  # 刚进战给敌人刷出的时间
+    EXPLORE_LEG_BASE_S = 1.2  # 螺旋每段时长 = 基数 × (1,1,2,2,3,3,4,4…)
+    EXPLORE_LEG_MAX_S = 5.0
+    EXPLORE_POLL_S = 0.25
+    # (按下节点, 松开节点)：Win32 为 W/D/S/A 键；ADB 端未定义这些节点时自动停用
+    EXPLORE_DIRECTIONS: tuple[tuple[str, str, str], ...] = (
+        ("前", "按下前进", "松开前进"),
+        ("右", "按下右移", "松开右移"),
+        ("后", "按下后退", "松开后退"),
+        ("左", "按下左移", "松开左移"),
+    )
+    # 打不到人（隔墙锁定、只有剑气等远程零星命中）：看最近 UNSTICK_WINDOW_S 秒
+    # 敌人血条掉了多少，少于「本场最好 × UNSTICK_REL_LOSS」或 UNSTICK_MIN_LOSS_PX
+    # （满条约 475 px）就绕路。每段先锁定（镜头对准目标），按 (方向, 秒) 走。
+    UNSTICK_WINDOW_S = 8.0
+    UNSTICK_MIN_LOSS_PX = 8
+    UNSTICK_REL_LOSS = 0.25
+    UNSTICK_CONFIRM_S = 4.0  # 首次绕路前，掉血慢要再持续这么久
+    # 回血检测（Boss 脱战 / 没被有效攻击时会把血回满）：白色血量比回看窗口最低点高出
+    # UNSTICK_HEAL_PX 即为回血；最低点 ≤ UNSTICK_LAYER_EMPTY_PX 时算打穿一层，不算回血
+    UNSTICK_HEAL_PX = 30
+    UNSTICK_LAYER_EMPTY_PX = 40
+    UNSTICK_HEAL_LOOKBACK_S = 10.0
+    UNSTICK_HEAL_MEMORY_S = 20.0
+    # 进战后头几秒不判断（敌人刚出现时血条有从空涨满的动画）
+    UNSTICK_START_GRACE_S = 8.0
+    # 单次读数白条暴涨超过这么多 = 换了目标（打死一个怪、锁定跳到下一个满血的），
+    # 清空记录重来；真正的回血是分多次慢慢涨的
+    UNSTICK_SWITCH_JUMP_PX = 120
+    UNSTICK_SWITCH_SETTLE_S = 1.5
+    # 「连击」判断：有血条但这么久没看到左侧「连击」= 一下都没打中（打空气 / 打墙）
+    COMBO_NODE = "连击计数"
+    COMBO_CHECK_INTERVAL_S = 1.0
+    UNSTICK_NOHIT_S = 6.0
+    UNSTICK_NOHIT_NEXT_S = 5.0  # 已在绕路时，下一段的等待
+    # 血条闪烁：最近 EXPLORE_AFTER_S 秒血条出现比例低于该值就去找怪；
+    # 血条连续消失超过 BAR_LOST_CLEAR_S 才清空掉血记录
+    EXPLORE_VIS_RATIO = 0.25
+    BAR_LOST_CLEAR_S = 1.5
+    # 排查用：战斗中每 FRAME_DUMP_INTERVAL_S 秒存一张小图到 debug/combat_frames（保留最近 N 张）
+    FRAME_DUMP_ENABLED = False  # 排查时改为 True
+    FRAME_DUMP_INTERVAL_S = 2.0
+    FRAME_DUMP_KEEP = 150
+    UNSTICK_PATTERN: tuple[tuple[str, float], ...] = (
+        ("左", 1.5),
+        ("前", 1.5),
+        ("右", 3.0),
+        ("前", 1.5),
+        ("左", 4.5),
+        ("前", 2.0),
+        ("右", 6.0),
+        ("后", 2.0),
+    )
 
     def __init__(
         self,
@@ -155,6 +236,28 @@ class CombatTask:
         self._retreat_pressing = False
         self._retreat_release_at = 0.0
         self._retreat_next_press_at = 0.0
+        self._key_prompt_attempts = 0
+        self._key_prompt_next_at = 0.0
+        self._key_prompt_deferred = False
+        self._bar_hist: deque[tuple[float, int, int]] = deque()
+        self._good_losses: deque[int] = deque(maxlen=15)
+        self._unstick_log_at = 0.0
+        self._low_loss_since: float | None = None
+        self._last_heal_at = -1e9
+        self._vis_hist: deque[tuple[float, bool]] = deque()
+        self._target_since = 0.0
+        self._last_combo_seen = 0.0
+        self._combo_checked_at = 0.0
+        self._unstick_walk_end = 0.0
+        self._frame_dump_at = 0.0
+        self._combo_ever_seen = False
+        self._unstick_leg = 0
+        self._walk_found_enemy = False
+        self._walk_found_prompt = False
+        self._explore_disabled = False
+        self._explore_leg = 0
+        self._last_enemy_seen = 0.0
+        self._exploring = False
 
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
@@ -178,6 +281,22 @@ class CombatTask:
         self.logger.info("进入战斗")
         self._combat_started_at = time.monotonic()
         self.telemetry.reset(now=self._combat_started_at)
+        self._explore_leg = 0
+        self._last_enemy_seen = 0.0
+        self._exploring = False
+        self._key_prompt_attempts = 0
+        self._key_prompt_next_at = 0.0
+        self._bar_hist.clear()
+        self._low_loss_since = None
+        self._good_losses: deque[int] = deque(maxlen=15)
+        self._unstick_log_at = 0.0
+        self._last_heal_at = -1e9
+        self._vis_hist.clear()
+        self._target_since = 0.0
+        self._last_combo_seen = 0.0
+        self._combo_checked_at = 0.0
+        self._unstick_walk_end = 0.0
+        self._unstick_leg = 0
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -191,6 +310,7 @@ class CombatTask:
                     break
 
                 self._capture_frame()
+                self._dump_frame()
                 self._update_retreat()
                 exit_reason = self._check_combat_presence()
                 if exit_reason:
@@ -200,7 +320,9 @@ class CombatTask:
                 # 每 tick 只采样一次血量（当前/上限），上限没变就绝不认人；
                 # 上限变了（自己换人 / 角色阵亡后游戏自动换人）才对一次身份。
                 self.field.sample_hp()
-                if not self.field.process():
+                if self._handle_key_prompt():
+                    pass  # 本 tick 用于处理按键提示
+                elif not self.field.process() and not self._maybe_explore():
                     self._refresh_snapshot()
                     self.perform()
                     self.snapshot = None  # 快照只在当前 tick 有效
@@ -613,6 +735,561 @@ class CombatTask:
         self.logger.info("战斗结束: %s", reason)
         self.logger.info("战斗遥测: %s", self.telemetry.format_summary())
 
+    # ── 按键提示：识别天蓝色圆形图标，读按键文字并按下（动作在低代码里按平台定义） ──
+
+    def _handle_key_prompt(self) -> bool:
+        """有按键提示就处理；True 表示本 tick 已用于处理提示（调用方跳过 perform）。"""
+        if not self.KEY_PROMPT_ENABLED or self.frame is None:
+            return False
+        if not self.combat_ui_visible:
+            return False
+        try:
+            prompt = find_key_prompt(self.frame)
+        except Exception:  # noqa: BLE001 - 感知失败不影响战斗
+            self.logger.exception("按键提示检测失败")
+            return False
+        if prompt is None:
+            if self._key_prompt_attempts:
+                self.logger.info(
+                    "按键提示已消失（共尝试 %d 次）", self._key_prompt_attempts
+                )
+            self._key_prompt_attempts = 0
+            self._key_prompt_next_at = 0.0
+            self._key_prompt_deferred = False
+            return False
+
+        now = time.monotonic()
+        if not self._key_prompt_allowed(now, self.frame):
+            if not self._key_prompt_deferred:
+                self._key_prompt_deferred = True
+                self.logger.info("出现按键提示（门 / 机关），但还在打怪，先打完再互动")
+            return False  # 正常战斗
+        if self._key_prompt_deferred:
+            self._key_prompt_deferred = False
+            self.logger.info("附近没有在打的敌人了，处理按键提示")
+        if now < self._key_prompt_next_at:
+            return True  # 刚按过，等游戏反应，不普攻打断
+        self._key_prompt_next_at = now + self.KEY_PROMPT_RETRY_S
+        attempt = self._key_prompt_attempts
+        self._key_prompt_attempts += 1
+
+        text = self._read_key_prompt_text(prompt)
+        # 小字 OCR 不总可靠：解析不出就按默认组合键（目前见过的都是 LeftCtrl+Q）
+        combo = self._parse_key_combo(text) if text else None
+        if combo is None:
+            combo = self._parse_key_combo(self.KEY_PROMPT_DEFAULT)
+        self.logger.info(
+            "识别到按键提示 @(%d,%d) 文字=%r → 第 %d 次处理",
+            prompt.cx,
+            prompt.cy,
+            text,
+            attempt + 1,
+        )
+
+        # 第 1、2 次用通用 VK（Ctrl=17），第 3、4 次用左键 VK（LCtrl=162），
+        # 之后每次先按键再点图标
+        use_left_vk = attempt in (2, 3)
+        pressed = combo is not None and self._press_combo(combo, use_left_vk)
+        if not pressed or attempt >= 4:
+            self._click_key_prompt(prompt)
+        return True
+
+    def _key_prompt_allowed(self, now: float, frame: Any) -> bool:
+        """
+        门的互动提示在打怪途中靠近门也会弹出，提前按会把没打完的怪丢下直接传送。
+        只有「附近没有活着的敌人」或「最近 KEY_PROMPT_NOHIT_S 秒一下都没打中」
+        （如 Boss 躲到门后打不到）时才互动。
+        """
+        if frame is not None and not self._enemy_visible(frame):
+            if now - self._last_enemy_seen >= self.KEY_PROMPT_CLEAR_S:
+                return True  # 没有活着的敌人（或只剩空血槽）
+        if self._combo_ever_seen:
+            return now - self._last_combo_seen >= self.KEY_PROMPT_NOHIT_S
+        # 从没见过「连击」（无法判断有没有打中）：已经在绕路说明打不到，允许互动
+        return self._unstick_leg > 0
+
+    def _read_key_prompt_text(self, prompt: KeyPrompt) -> str:
+        """OCR 读图标正下方的按键文字（如 LeftCtrl+Q）；读不出返回空串。"""
+        # 实测标签紧贴圆盘下沿：y 从 cy+radius-2 起、高 22 时识别最稳
+        roi = [
+            max(prompt.cx - 48, 0),
+            min(prompt.cy + prompt.radius - 2, 698),
+            96,
+            22,
+        ]
+        try:
+            detail = self.context.run_recognition(
+                self.KEY_PROMPT_OCR_NODE,
+                self.frame,
+                {self.KEY_PROMPT_OCR_NODE: {"recognition": {"param": {"roi": roi}}}},
+            )
+        except Exception:  # noqa: BLE001
+            self.logger.exception("按键提示 OCR 失败")
+            return ""
+        if not detail or not detail.hit or detail.best_result is None:
+            return ""
+        return str(getattr(detail.best_result, "text", "") or "")
+
+    @classmethod
+    def _parse_key_combo(cls, text: str) -> tuple[list[str], int] | None:
+        """
+        「LeftCtrl+Q」→ (["CTRL"], 81)。OCR 常把 l 认成 I / 1，先规整再解析；
+        解析不出主键（如鼠标提示）返回 None。
+        """
+        norm = (
+            text.upper()
+            .replace(" ", "")
+            .replace("CTRI", "CTRL")
+            .replace("CTR1", "CTRL")
+            .replace("CTRL|", "CTRL")
+            .replace("＋", "+")
+        )
+        modifiers: list[str] = []
+        main_vk: int | None = None
+        for token in filter(None, norm.split("+")):
+            matched = next((m for m in cls._MODIFIER_VK if m in token), None)
+            if matched:
+                modifiers.append(matched)
+                continue
+            named = next((v for k, v in cls._NAMED_VK.items() if k in token), None)
+            if named is not None:
+                main_vk = named
+            elif len(token) == 1 and token.isalnum():
+                # 实测 OCR 偶尔把 Q 认成 O / 0
+                main_vk = ord("Q") if token in ("O", "0") else ord(token)
+        if main_vk is None:
+            return None
+        return modifiers, main_vk
+
+    def _press_combo(self, combo: tuple[list[str], int], use_left_vk: bool) -> bool:
+        modifiers, main_vk = combo
+        held: list[int] = []
+        ok = True
+        try:
+            for mod in modifiers:
+                vk = self._MODIFIER_VK[mod][1 if use_left_vk else 0]
+                self.context.override_pipeline(
+                    {self.KEY_PROMPT_DOWN_NODE: {"action": {"param": {"key": vk}}}}
+                )
+                if not self._run_move_node(self.KEY_PROMPT_DOWN_NODE):
+                    ok = False
+                    break
+                held.append(vk)
+            if ok:
+                time.sleep(0.05)
+                self.context.override_pipeline(
+                    {self.KEY_PROMPT_CLICK_KEY_NODE: {"action": {"param": {"key": main_vk}}}}
+                )
+                ok = self._run_move_node(self.KEY_PROMPT_CLICK_KEY_NODE)
+                time.sleep(0.05)
+        finally:
+            for vk in reversed(held):
+                self.context.override_pipeline(
+                    {self.KEY_PROMPT_UP_NODE: {"action": {"param": {"key": vk}}}}
+                )
+                self._run_move_node(self.KEY_PROMPT_UP_NODE)
+        self.frame = None
+        if ok:
+            self.logger.info(
+                "按下组合键: %s+%s",
+                "+".join(modifiers) or "-",
+                chr(main_vk) if 48 <= main_vk <= 90 else main_vk,
+            )
+        return ok
+
+    def _click_key_prompt(self, prompt: KeyPrompt) -> None:
+        self.context.override_pipeline(
+            {
+                self.KEY_PROMPT_CLICK_NODE: {
+                    "action": {"param": {"target": [prompt.cx, prompt.cy, 1, 1]}}
+                }
+            }
+        )
+        if self._run_move_node(self.KEY_PROMPT_CLICK_NODE):
+            self.logger.info("点击按键提示图标 @(%d,%d)", prompt.cx, prompt.cy)
+        self.frame = None
+
+    # ── 探索走位：附近没敌人时走动找怪 / 触发下一波（动作在低代码里按平台定义） ──
+
+    def _enemy_visible(self, image: Any) -> bool:
+        """有「活着的」敌人血条。只剩空血槽（白 + 黄 < EMPTY_BAR_PX，如 Boss 躲进门里
+        无敌时）不算敌人，否则会一直推迟找门 / 找怪、原地打空气。"""
+        try:
+            levels = enemy_bar_levels(image)
+            return levels is not None and levels[0] + levels[1] >= self.EMPTY_BAR_PX
+        except Exception:  # noqa: BLE001 - 感知失败按「有敌人」处理，不乱走
+            self.logger.exception("敌人血条检测失败")
+            return True
+
+    def _run_move_node(self, node: str) -> bool:
+        """运行移动节点；节点缺失或执行失败返回 False。"""
+        try:
+            detail = self.context.run_action(node)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("走位动作失败: %s", node)
+            return False
+        if detail is None or getattr(detail, "success", True) is False:
+            return False
+        return True
+
+    def _maybe_unstick(self, now: float) -> bool:
+        """
+        有血条但打不到 / 打不动（隔墙锁到对面的怪、只有剑气零星命中、Boss 脱战回血）：
+        1. 回血：白色血量从中间位置涨回去（不是打穿一层后从 0 回满）→ 说明没在有效输出，
+           立即绕路（不等确认）。
+        2. 掉血慢：最近 UNSTICK_WINDOW_S 秒（白 + 黄）掉得少于「本场正常输出基准
+           × UNSTICK_REL_LOSS」或 UNSTICK_MIN_LOSS_PX，再持续 UNSTICK_CONFIRM_S 就绕路。
+        绕路：锁定后按 UNSTICK_PATTERN 走一段，走完清空记录重新判断；最近
+        UNSTICK_HEAL_MEMORY_S 秒内回过血就不把段数归零，让绕路幅度逐段加大。
+        True 表示本 tick 已用于走位。
+        """
+        try:
+            levels = enemy_bar_levels(self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("敌人血条长度读取失败")
+            return False
+        if levels is None:
+            return False
+        hist = self._bar_hist
+        if now - self._combat_started_at < self.UNSTICK_START_GRACE_S:
+            # 进战缓冲期：血条有从空涨满的动画，读数不进记录（否则缓冲一结束就被当成回血）
+            self._update_combo(now)
+            return False
+        if hist and levels[0] - hist[-1][1] >= self.UNSTICK_SWITCH_JUMP_PX:
+            # 白条一次暴涨 = 换了目标 / 打穿一层，不是回血：清空重来
+            self.logger.debug(
+                "敌人血条 %d→%d px 暴涨，视为换目标，重新计算", hist[-1][1], levels[0]
+            )
+            hist.clear()
+            self._target_since = now
+            self._low_loss_since = None
+        hist.append((now, levels[0], levels[1]))
+        while hist and now - hist[0][0] > self.UNSTICK_HEAL_LOOKBACK_S:
+            hist.popleft()
+        self._update_combo(now)
+        if not self.combat_ui_visible:
+            return False
+        if now - self._combat_started_at < self.UNSTICK_START_GRACE_S:
+            return False
+        if now - self._target_since < self.UNSTICK_SWITCH_SETTLE_S:
+            return False
+
+        # 一下都没打中：有血条但 UNSTICK_NOHIT_S 秒没看到「连击」
+        nohit_wait = self.UNSTICK_NOHIT_NEXT_S if self._unstick_leg else self.UNSTICK_NOHIT_S
+        nohit_ref = max(
+            self._last_combo_seen,
+            self._combat_started_at + self.UNSTICK_START_GRACE_S,
+            self._unstick_walk_end,
+        )
+        # 本次运行至少见过一次「连击」才启用（游戏隐藏了连击计数 / OCR 认不出时不乱走）
+        if self._combo_ever_seen and now - nohit_ref >= nohit_wait:
+            if self._unstick_leg == 0:
+                self.logger.info(
+                    "有敌人血条但 %.0fs 没看到「连击」（一下都没打中），可能在打空气 / 打墙，开始绕路",
+                    now - nohit_ref,
+                )
+            return self._unstick_step()
+
+        healed = self._detect_heal(hist)
+        if healed is not None:
+            low, cur = healed
+            self._last_heal_at = now
+            self.logger.info(
+                "敌人回血 %d→%d px（不是打穿一层），可能隔墙 / 离太远没打到，开始绕路",
+                low,
+                cur,
+            )
+            return self._unstick_step()
+
+        window = [x for x in hist if now - x[0] <= self.UNSTICK_WINDOW_S + 0.5]
+        if now - hist[0][0] < self.UNSTICK_WINDOW_S or len(window) < 6:
+            return False  # 窗口还没攒满
+        loss = self._window_loss(window)
+        recently_healed = now - self._last_heal_at < self.UNSTICK_HEAL_MEMORY_S
+        if loss is None:  # 打穿了一层血，肯定打得到
+            if not recently_healed:
+                self._unstick_leg = 0
+            self._low_loss_since = None
+            return False
+        # 基准 = 本场正常输出窗口掉血量的中位数（不用最大值，避免大招爆发把门槛抬太高）
+        good = self._good_losses
+        baseline = sorted(good)[len(good) // 2] if len(good) >= 3 else 0
+        need = max(self.UNSTICK_MIN_LOSS_PX, self.UNSTICK_REL_LOSS * baseline)
+        # 窗口每 tick 滑动、相邻读数高度重复：日志和基准样本都每 2 秒最多记一次
+        sample = now - self._unstick_log_at >= 2.0
+        if sample:
+            self._unstick_log_at = now
+            self.logger.debug(
+                "近 %.0fs 敌人血条掉了 %d px（正常输出基准 %d px，低于 %.0f px 判为打不到）",
+                self.UNSTICK_WINDOW_S,
+                loss,
+                baseline,
+                need,
+            )
+        if loss >= need:
+            self._low_loss_since = None
+            if sample and loss >= self.UNSTICK_MIN_LOSS_PX and not recently_healed:
+                good.append(loss)
+            if self._unstick_leg and not recently_healed:
+                self.logger.info(
+                    "近 %.0fs 掉血 %s px 且没再回血，打得到了，结束绕路",
+                    self.UNSTICK_WINDOW_S,
+                    loss,
+                )
+                self._unstick_leg = 0
+            return False
+        if self._unstick_leg == 0:
+            # 首次绕路前再确认 UNSTICK_CONFIRM_S：大招动画、Boss 短暂无敌等会停几秒掉血
+            if self._low_loss_since is None:
+                self._low_loss_since = now
+            if now - self._low_loss_since < self.UNSTICK_CONFIRM_S:
+                return False
+            self.logger.info(
+                "近 %.0fs 敌人血条只掉了 %s px（需 ≥%.0f），可能隔墙打不到，开始绕路",
+                self.UNSTICK_WINDOW_S,
+                loss,
+                need,
+            )
+        return self._unstick_step()
+
+    def _unstick_step(self) -> bool:
+        """锁定后按 UNSTICK_PATTERN 走下一段；走完清空记录重新判断。"""
+        leg = self._unstick_leg
+        label, duration = self.UNSTICK_PATTERN[leg % len(self.UNSTICK_PATTERN)]
+        press_node, release_node = self._direction_nodes(label)
+        # 锁定让镜头对准目标，「前」就是朝它走，「左 / 右」是绕着它走
+        self._run_move_node("锁定视角")
+        time.sleep(0.15)
+        self.logger.debug("绕路: 向%s走 %.1fs (第 %d 段)", label, duration, leg + 1)
+        if not self._walk(press_node, release_node, duration, stop_on_enemy=False):
+            return False
+        if self._walk_found_prompt:
+            self.logger.info("绕路途中出现按键提示（门 / 机关），停下处理")
+        self._unstick_leg = leg + 1
+        self._bar_hist.clear()
+        self._low_loss_since = None
+        self._unstick_walk_end = time.monotonic()
+        return True
+
+    def _update_combo(self, now: float) -> None:
+        """每 COMBO_CHECK_INTERVAL_S 秒 OCR 一次左侧「连击」，看到就记下时间。"""
+        if now - self._combo_checked_at < self.COMBO_CHECK_INTERVAL_S or self.frame is None:
+            return
+        self._combo_checked_at = now
+        try:
+            detail = self.context.run_recognition(self.COMBO_NODE, self.frame)
+        except Exception:  # noqa: BLE001
+            self.logger.exception("连击 OCR 失败")
+            return
+        if detail and detail.hit:
+            if not self._combo_ever_seen:
+                self.logger.info("识别到「连击」计数，启用「一直没打中就绕路」判断")
+            self._combo_ever_seen = True
+            if self._unstick_leg and now - self._last_heal_at >= self.UNSTICK_HEAL_MEMORY_S:
+                self.logger.info("看到「连击」，打中了，结束绕路")
+                self._unstick_leg = 0
+            self._last_combo_seen = now
+
+    def _dump_frame(self) -> None:
+        """排查用：每 FRAME_DUMP_INTERVAL_S 秒存一张 640×360 小图到 debug/combat_frames。"""
+        if not self.FRAME_DUMP_ENABLED or self.frame is None:
+            return
+        now = time.monotonic()
+        if now - self._frame_dump_at < self.FRAME_DUMP_INTERVAL_S:
+            return
+        self._frame_dump_at = now
+        try:
+            import os
+            from PIL import Image
+
+            folder = os.path.join("debug", "combat_frames")
+            os.makedirs(folder, exist_ok=True)
+            name = time.strftime("%H%M%S") + f"_{int(now * 1000) % 1000:03d}.jpg"
+            import numpy as np
+
+            rgb = np.ascontiguousarray(np.asarray(self.frame)[:, :, 2::-1])
+            Image.fromarray(rgb).resize((640, 360)).save(
+                os.path.join(folder, name), quality=70
+            )
+            files = sorted(f for f in os.listdir(folder) if f.endswith(".jpg"))
+            for old in files[: -self.FRAME_DUMP_KEEP]:
+                os.remove(os.path.join(folder, old))
+        except Exception:  # noqa: BLE001 - 排查功能失败不影响战斗
+            self.FRAME_DUMP_ENABLED = False
+            self.logger.exception("战斗截图记录失败，已停用")
+
+    @classmethod
+    def _smoothed_hp(cls, hist) -> list[int]:
+        """白色血量做 3 点中位数平滑，抗单帧误读。"""
+        hps = [h for _, h, _ in hist]
+        if len(hps) < 3:
+            return hps
+        return [sorted(hps[i - 1 : i + 2])[1] for i in range(1, len(hps) - 1)]
+
+    @classmethod
+    def _detect_heal(cls, hist) -> tuple[int, int] | None:
+        """
+        回血：平滑后的白色血量比回看窗口内最低点高出 UNSTICK_HEAL_PX，且最低点
+        不接近 0（接近 0 再回满是打穿一层）。只看白色血量，黄条可能是会自动恢复的护甲条。
+        返回 (最低点, 当前)；没回血返回 None。
+        """
+        sm = cls._smoothed_hp(hist)
+        if len(sm) < 4:
+            return None
+        cur = sm[-1]
+        low = min(sm[:-1])
+        if low <= cls.UNSTICK_LAYER_EMPTY_PX:
+            return None
+        if cur - low >= cls.UNSTICK_HEAL_PX:
+            return low, cur
+        return None
+
+    @classmethod
+    def _window_loss(cls, hist) -> int | None:
+        """
+        窗口内掉了多少 px（白色血量回血为负；黄条只算减少）：首尾各取 3 次读数的
+        中位数相减。白条从接近 0 一下回满（打穿一层血）返回 None。
+        """
+        hps = [h for _, h, _ in hist]
+        if any(
+            a <= cls.UNSTICK_LAYER_EMPTY_PX and b - a > 60 for a, b in zip(hps, hps[1:])
+        ):
+            return None
+        def med(vals):
+            return sorted(vals)[len(vals) // 2]
+
+        hp_loss = med(hps[:3]) - med(hps[-3:])
+        shs = [s for _, _, s in hist]
+        # 黄条可能是会自动恢复的护甲条：只算它减少的部分，恢复不抵扣白色血量的掉血
+        sh_loss = max(0, med(shs[:3]) - med(shs[-3:]))
+        return hp_loss + sh_loss
+
+    def _direction_nodes(self, label: str) -> tuple[str, str]:
+        for name, press_node, release_node in self.EXPLORE_DIRECTIONS:
+            if name == label:
+                return press_node, release_node
+        raise KeyError(label)
+
+    def _walk(
+        self, press_node: str, release_node: str, duration: float, *, stop_on_enemy: bool
+    ) -> bool:
+        """按住方向键走 duration 秒；stop_on_enemy 时看到敌人血条就提前停。
+        方向节点不可用（如 ADB）时停用走位并返回 False。"""
+        self._walk_found_prompt = False
+        self._exploring = True
+        try:
+            if not self._run_move_node(press_node):
+                self._explore_disabled = True
+                self.logger.warning(
+                    "走位动作「%s」不可用（当前控制器未定义），本次运行停用走位",
+                    press_node,
+                )
+                return False
+            deadline = time.monotonic() + duration
+            while time.monotonic() < deadline:
+                if self._should_stop():
+                    break
+                time.sleep(self.EXPLORE_POLL_S)
+                frame = self._capture_frame()
+                if (
+                    self.KEY_PROMPT_ENABLED
+                    and find_key_prompt(frame) is not None
+                    and self._key_prompt_allowed(time.monotonic(), frame)
+                ):
+                    # 走到门 / 机关旁出现按键提示：立刻停下，下一 tick 由 _handle_key_prompt 处理
+                    self._walk_found_prompt = True
+                    break
+                if stop_on_enemy and self._enemy_visible(frame):
+                    self._walk_found_enemy = True
+                    break
+            return True
+        finally:
+            self._run_move_node(release_node)
+            self._exploring = False
+            self.frame = None
+
+    def _maybe_explore(self) -> bool:
+        """
+        顶部敌人血条连续消失超过阈值时走一段路；True 表示本 tick 已用于走位
+        （调用方跳过 perform，不再对空气普攻）。
+        """
+        if not self.EXPLORE_ENABLED or self._explore_disabled:
+            return False
+        now = time.monotonic()
+        visible = self.frame is not None and self._enemy_visible(self.frame)
+        vis = self._vis_hist
+        vis.append((now, visible))
+        while vis and now - vis[0][0] > self.EXPLORE_AFTER_S:
+            vis.popleft()
+        if visible:
+            if self._explore_leg:
+                self.logger.info("发现敌人，结束探索走位")
+            self._last_enemy_seen = now
+            self._explore_leg = 0
+            return self._maybe_unstick(now)
+        if now - self._last_enemy_seen >= self.BAR_LOST_CLEAR_S:
+            # 血条连续消失一段时间才清空（残血小怪的短血条会时有时无）
+            self._bar_hist.clear()
+            self._low_loss_since = None
+            self._unstick_leg = 0
+        if not self.combat_ui_visible or self._combat_started_at == 0.0:
+            return False
+        if now - self._combat_started_at < self.EXPLORE_START_GRACE_S:
+            return False
+        if now - self._last_enemy_seen < 1.0:
+            return False  # 刚刚还看得到，等等看
+        # 血条最近 EXPLORE_AFTER_S 秒出现比例太低（没有 / 时有时无）→ 去找怪
+        if not vis or now - vis[0][0] < self.EXPLORE_AFTER_S - 0.6:
+            return False
+        ratio = sum(1 for _, v in vis if v) / len(vis)
+        if ratio >= self.EXPLORE_VIS_RATIO:
+            return False
+
+        if self._explore_leg == 0:
+            self.logger.info(
+                "最近 %.0fs 顶部敌人血条只出现 %.0f%%，开始探索走位",
+                self.EXPLORE_AFTER_S,
+                ratio * 100,
+            )
+
+        # 先锁定：远处还有敌人时镜头会转过去，接下来「前进」就是朝敌人走
+        self._run_move_node("锁定视角")
+        time.sleep(0.2)
+        if self._enemy_visible(self._capture_frame()):
+            self.logger.info("锁定后发现敌人，结束探索走位")
+            self._last_enemy_seen = time.monotonic()
+            self._explore_leg = 0
+            return True
+
+        leg = self._explore_leg
+        label, press_node, release_node = self.EXPLORE_DIRECTIONS[
+            leg % len(self.EXPLORE_DIRECTIONS)
+        ]
+        duration = min(
+            self.EXPLORE_LEG_BASE_S * (leg // 2 + 1), self.EXPLORE_LEG_MAX_S
+        )
+        # 螺旋走到上限后从头再来，避免一直贴着墙走
+        if self.EXPLORE_LEG_BASE_S * (leg // 2 + 1) > self.EXPLORE_LEG_MAX_S * 1.5:
+            self._explore_leg = 0
+            leg = 0
+            label, press_node, release_node = self.EXPLORE_DIRECTIONS[0]
+            duration = self.EXPLORE_LEG_BASE_S
+
+        self.logger.debug("探索走位: 向%s走 %.1fs (第 %d 段)", label, duration, leg + 1)
+        self._walk_found_enemy = False
+        if not self._walk(press_node, release_node, duration, stop_on_enemy=True):
+            return False
+        if self._walk_found_prompt:
+            self.logger.info("走位途中出现按键提示（门 / 机关），停下处理")
+            return True
+        if self._walk_found_enemy:
+            self.logger.info("走位途中发现敌人，结束探索走位")
+            self._last_enemy_seen = time.monotonic()
+            self._explore_leg = 0
+            return True
+        self._explore_leg = leg + 1
+        return True
+
     # ── 后退保底：战斗超时后按脉冲后退防卡死（动作在低代码里按平台定义） ──
 
     def _retreat_send(self, press: bool) -> bool:
@@ -632,7 +1309,7 @@ class CombatTask:
         now = time.monotonic()
         # 0.0 是「未进战 / 已退战」的哨兵值；不能用 <= 0 判断——monotonic 在刚启动的
         # 容器上只有几十秒，此刻回推进战时刻会得到负值，会被误当成没进战。
-        if self._combat_started_at == 0.0:
+        if self._combat_started_at == 0.0 or self._exploring:
             return
 
         if self._retreat_pressing and now >= self._retreat_release_at:
