@@ -115,9 +115,11 @@ class GeneralFight(BaseRole):
             if snapshot is not None
             else self.action.check_Skill_energy_bar()
         )
+        # 消球先于开大：这版角色的能量条开大后不消失，energy_ready 会长时间
+        # 常驻；先判它就 return 的话 _farm_ball() 整场都轮不到（实测 25 tick
+        # 里 0 次消球）。同一拍里先过球决策，再把大招排到下一拍——
+        # 大招周期不变（仍是「arm 这一拍、开大下一拍」），只是这拍不再空转。
+        self._farm_ball()
         if energy_ready:
             self.action.logger.info("通用战斗: 大招就绪")
             self.phase = "ult"
-            return
-
-        self._farm_ball()
