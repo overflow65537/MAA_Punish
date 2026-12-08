@@ -149,37 +149,6 @@ class TestSelectRoleRun:
         assert result.success is True
         assert context.get_node_data("选人_R")["attach"]["picked"] == "露西亚·逆冕"
 
-    def test_matrix_pick_writes_combat_roster(self, monkeypatch):
-        """矩阵（肉鸽 3）：卡面识别出的身份直接落账战斗色位，不等队伍调整页再认一次。"""
-        from action.combat.core.team import TEAM_ROSTER_NODE
-
-        _stub_picker(monkeypatch, result=PickResult(True, "拉弥亚·深谣"))
-        context = FakeContext(
-            node_data={"选择角色程序_矩阵循生": {"attach": {"pick": "@mastery_unfinished"}}}
-        )
-
-        result = SelectRole().run(
-            context, _argv("选择角色程序_矩阵循生", {"matrix": True})
-        )
-
-        assert result.success is True
-        attach = context.get_node_data(TEAM_ROSTER_NODE)["attach"]
-        assert attach["R"]
-        assert attach["names"]["R"] == "拉弥亚·深谣"
-        assert attach["B"] == "" and attach["Y"] == ""
-        assert attach["source"] == "select"
-
-    def test_non_matrix_pick_does_not_touch_roster(self, monkeypatch):
-        """普通选人链不写战斗色位：那条链仍然由编队读取决定。"""
-        from action.combat.core.team import TEAM_ROSTER_NODE
-
-        _stub_picker(monkeypatch, result=PickResult(True, "露西亚·逆冕"))
-        context = FakeContext(node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕"}}})
-
-        SelectRole().run(context, _argv("选人_R"))
-
-        assert TEAM_ROSTER_NODE not in context.node_data
-
     def test_failure_distinguishes_exhausted_cage(self, monkeypatch, caplog):
         """次数用尽也要打"未找到"吗？不——日志要能区分开来。"""
         import logging as _logging

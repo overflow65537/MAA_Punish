@@ -38,7 +38,6 @@ from action.basics.selection.pick_role import (
 )
 from action.basics.selection.types import ELEMENTS, base_name
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-from action.combat.core.team import publish_team_roster, role_display_name_to_cls
 
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
@@ -80,25 +79,6 @@ def derive_element(role_info: dict[str, Any] | None) -> str:
     return best
 
 
-def publish_roster_from_pick(context: Context, picked: str) -> None:
-    """矩阵（肉鸽 3）：选人链的身份直接落账到 ``战斗队伍色位``。
-
-    矩阵卡面识别是 0.99 那一份，是本流程里最可信的身份来源；队伍调整页那头像和
-    卡面模板不是同一幅画（实测同角色 0.50~0.56，低于 0.7 的真命中口径），拿它认人
-    只会用差数据覆盖好数据。矩阵是单人队，只写 R。
-    """
-    cls_name = role_display_name_to_cls(picked)
-    if not cls_name:
-        _log().warning("SelectRole: %s 在角色表里查不到 cls_name，战斗色位不写", picked)
-        return
-    publish_team_roster(
-        context,
-        {"R": cls_name, "B": "", "Y": ""},
-        names={"R": picked, "B": "", "Y": ""},
-        source="select",
-    )
-    _log().info("SelectRole: 战斗色位已按选人结果写入 R=%s（%s）", cls_name, picked)
-
 
 class SelectRole(CustomAction):
     @guarded
@@ -139,8 +119,6 @@ class SelectRole(CustomAction):
                 {argv.node_name: {"attach": {"picked": result.name}}}
             )
             _log().info("SelectRole: 选中 %s", result.name)
-            if request.matrix and result.name:
-                publish_roster_from_pick(context, result.name)
             self._writeback_cage(params, result)
         else:
             # 区分"没这张卡"和"有卡但次数不够"：手动模式（排他单选）两者都直接失败，
