@@ -92,12 +92,14 @@ DEFAULT_SLOT_ROWS: tuple[dict[str, Any], ...] = (
 # 命中框圆心离行框圆心多少像素以内算同一行（行距 126，取一半偏保守）
 SLOT_ROW_TOLERANCE = 50
 # 头像模板匹配阈值（矩阵卡面带绿底，走 green_mask）。
-# 实测：队伍调整页头像和「矩阵_」模板同位置同尺寸，但模板抠图构图略有差异，
-# 正确答案只有 0.56 左右、次优 0.44；所以阈值不能按常规 0.85 卡，改成
-# 「过阈值 + 最高分明显高于次高分」双条件（见 SLOT_SCORE_MARGIN）。
-SLOT_TEMPLATE_THRESHOLD = 0.5
-# 最高分要比次高分高这么多才算认出来，避免两张相似头像五五开时猜错
-SLOT_SCORE_MARGIN = 0.03
+# 这一页的头像和「矩阵_」卡面模板**不是同一幅画**（实测同一角色：卡面 0.99、
+# 队伍调整页 0.50~0.56，多尺度复测也上不去），所以这里的模板匹配只用来回答
+# 「这一页到底有没有头像位」，**不用它认人**——身份来自选人链的 attach.picked
+# （卡面识别的那一份，SelectRole 已直接落账到战斗队伍色位）。
+# 阈值按「真命中」口径卡 0.7：低于 0.7 的一律不认。
+SLOT_TEMPLATE_THRESHOLD = 0.7
+# 选人链写身份用的节点（attach.picked）；不配就跳过整个 slots 读取
+DEFAULT_PICKED_NODE = "选择角色程序_矩阵循生"
 
 # 三张卡下角色名的 ROI（1280x720）。位置沿用旧 IdentifyRoles 的实测值
 # （pos1 209,303 / pos2 514,308 / pos3 821,302），纵向放宽到 288..330：
@@ -293,6 +295,59 @@ def _row_slot(rows: tuple[dict[str, Any], ...], box: Any) -> str | None:
 # -- 框架交互小工具 ---------------------------------------------------
 
 
+def _slot_best(
+    context: Context, image: Any, roi: tuple[int, int, int, int], threshold: float
+) -> Any | None:
+    """一次识别：所有角色的矩阵模板一起上，直接取框架给的 ``best_result``。
+
+    不报"这是谁"——Maa 的多模板匹配结果不带模板名，这一份只用来判断页面。
+    """
+    templates: list[str] = []
+    for role_info in ROLE_ACTIONS.values():
+        templates.extend(_matrix_templates(role_info))
+    if not templates:
+        return None
+    override = {
+        TEMPLATE_NODE: {
+            "recognition": {
+                "param": {
+                    "roi": list(roi),
+                    "template": templates,
+                    "threshold": [threshold] * len(templates),
+                    "green_mask": True,
+                    # order_by = Score / result_index = 0 都继承节点（Team_Roster.jsonc），
+                    # 这里不重复写：两处各写一份，改一处忘了另一处就会悄悄退回按坐标取。
+                }
+            }
+        }
+    }
+    reco = context.run_recognition(TEMPLATE_NODE, image, override)
+    if not (reco and getattr(reco, "hit", False)):
+        return None
+    best = getattr(reco, "best_result", None)
+    return best if getattr(best, "box", None) is not None else None
+
+
+def _picked_name(context: Context, node_name: str) -> str:
+    """读选人链写在「选择角色程序」节点上的 ``attach.picked``（卡面 0.99 那份身份）。"""
+    if not node_name:
+        return ""
+    try:
+        data = context.get_node_data(node_name) or {}
+    except Exception:  # noqa: BLE001 - 读不到就当没有，绝不影响战斗链
+        return ""
+    attach = data.get("attach") if isinstance(data, Mapping) else None
+    if not isinstance(attach, Mapping):
+        return ""
+    return str(attach.get("picked", "") or "").strip()
+
+
+def _box_text(box: Any) -> str:
+    if hasattr(box, "x"):
+        return f"[{int(box.x)}, {int(box.y)}, {int(box.w)}, {int(box.h)}]"
+    return str([int(value) for value in tuple(box)[:4]])
+
+
 def _best_text(reco: Any) -> str:
     """取最佳结果的文本；没命中就空串。"""
     if not (reco and getattr(reco, "hit", False)):
@@ -408,106 +463,66 @@ class ReadTeamRoster(CustomAction):
         )
         return CustomAction.RunResult(success=True)
 
-    # ── slots 模式：矩阵循生「队伍调整」页 → 三行头像位模板匹配 ──────
+    # ── slots 模式：矩阵循生「队伍调整」页 → 只确认有人，身份取选人链 ──
 
     def _run_slots(
         self, context: Context, params: dict[str, Any]
     ) -> CustomAction.RunResult:
         """
-        不点任何按钮，直接对队伍调整页的三行头像位做角色头像模板匹配。
+        「队伍调整」页不做身份识别，只回答"这一页有没有头像位"。
 
-        Maa 的多模板匹配结果不带模板名，所以按角色逐个跑：一个角色一次识别，
-        模板限制在该角色自己的 ``矩阵_`` 头像上；命中框按 y 归到哪一行。
+        为什么：这页的头像和 ``矩阵_`` 卡面模板**不是同一幅画**（同一角色实测卡面
+        0.99、这页 0.50~0.56，多尺度复测也上不去），拿它认人等于用 0.5 分的结果盖掉
+        一次 0.99 的结果。身份改由选人链写下的 ``attach.picked`` 提供。
+
+        Maa 的多模板匹配结果不带模板名，所以模板全部一次性丢进同一个识别，直接取
+        框架给的 ``best_result``（最高分）——不再自己收集命中、排序、比分数，也不再
+        用"最高分 vs 次高分"做二次判断。
         """
         roi = _as_roi(params.get("roi"), DEFAULT_SLOT_ROI)
         rows = _as_rows(params.get("rows"))
         threshold = float(params.get("threshold", SLOT_TEMPLATE_THRESHOLD))
-        margin = float(params.get("margin", SLOT_SCORE_MARGIN))
+        picked_node = str(params.get("picked_node") or DEFAULT_PICKED_NODE).strip()
+
         image = _screencap(context)
+        best = _slot_best(context, image, roi, threshold)
+        if best is None:
+            # 不在队伍调整页（或这页没有头像位）：静默放过，别在别的页面上动手。
+            _log().info("矩阵队伍: 队伍调整页没匹配到头像位（阈值 %.2f），跳过", threshold)
+            return CustomAction.RunResult(success=True)
 
-        hits: list[tuple[str, float, int, str]] = []
-        for order, (role_key, role_info) in enumerate(ROLE_ACTIONS.items()):
-            templates = _matrix_templates(role_info)
-            if not templates:
-                continue
-            override = {
-                TEMPLATE_NODE: {
-                    "recognition": {
-                        "param": {
-                            "roi": list(roi),
-                            "template": templates,
-                            "threshold": [threshold] * len(templates),
-                            "green_mask": True,
-                        }
-                    }
-                }
-            }
-            reco = context.run_recognition(TEMPLATE_NODE, image, override)
-            box = _box_of(reco)
-            if box is None:
-                continue
-            slot = _row_slot(rows, box)
-            if slot is None:
-                continue
-            score = float(
-                getattr(getattr(reco, "best_result", None), "score", 0.0) or 0.0
-            )
-            hits.append((slot, score, order, role_key))
-
-        hits.sort(key=lambda item: (-item[1], item[2]))
+        slot = _row_slot(rows, best.box)
+        picked = _picked_name(context, picked_node)
         _log().info(
-            "矩阵头像匹配分数: %s",
-            ", ".join(f"{role}={score:.3f}" for _slot, score, _order, role in hits),
+            "矩阵队伍: 头像位命中 %s（分数 %.3f）→ %s 位；选人链 %s",
+            _box_text(best.box),
+            float(getattr(best, "score", 0.0) or 0.0),
+            slot or "?",
+            picked or "没给身份",
         )
 
-        if not hits:
+        if not picked:
             self._warn(
                 context,
-                "矩阵队伍识别失败：队伍调整页没匹配到任何角色，本场按通用作战",
+                "矩阵队伍: 认到了头像位，但选人链没写下角色名，本场按节点现值",
             )
             return CustomAction.RunResult(success=True)
 
-        best_slot, best_score, _order, best_role = hits[0]
-        second_score = hits[1][1] if len(hits) > 1 else 0.0
-        if best_score < threshold:
-            self._warn(
-                context,
-                f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）低于阈值 {threshold:.2f}，本场按通用作战",
-            )
-            return CustomAction.RunResult(success=True)
-        if best_score - second_score < margin:
-            self._warn(
-                context,
-                f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）与次优 {second_score:.2f} 太接近，本场按通用作战",
-            )
-            return CustomAction.RunResult(success=True)
-
-        # 同一行可能被多个模板命中（皮肤/误配），取分数最高的那个
-        chosen: dict[str, str] = {}
-        for slot, score, _order, role_key in hits:
-            if score < threshold:
-                continue
-            if slot == best_slot and role_key != best_role:
-                continue
-            chosen.setdefault(slot, role_key)
-
+        chosen = {slot or "R": picked}
         roster, names, changed = merge_with_existing(context, chosen)
         if changed:
             _log().info(
-                "矩阵队伍: 色位 %s 与上次不同，按读取编队为准更新",
+                "矩阵队伍: 色位 %s 与上次不同，按选人链为准更新",
                 ",".join(sorted(changed)),
             )
         if not roster.get("R"):
             roster["R"] = GENERIC_CLS_NAME
             self._warn(
                 context,
-                f"矩阵红位（首发）没认出，按通用作战起手；已认出位置 {sorted(chosen)}",
+                f"矩阵红位（首发）没认出，按通用作战起手；选人链给的是 {picked}",
             )
         publish_team_roster(context, roster, names=names, source="read")
-        _log().info(
-            "矩阵队伍读取完成: %s",
-            ", ".join(f"{slot}={name}" for slot, name in sorted(chosen.items())),
-        )
+        _log().info("矩阵队伍读取完成: %s=%s", slot or "R", picked)
         return CustomAction.RunResult(success=True)
 
     # ── 公共小工具 ──────────────────────────────────────────────

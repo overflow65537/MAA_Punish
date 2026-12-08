@@ -22,6 +22,7 @@ from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.power import read_power
 from action.basics.selection.types import (
     ELEMENTS,
+    TRIAL_SUFFIX,
     base_name,
     element_of,
     templates_for,
@@ -50,11 +51,13 @@ MAX_POWER = "@max_power"
 WEIGHT_PICK = "@weight"
 MASTERY_UNFINISHED = "@mastery_unfinished"
 
-# 角色权重：沿用重构前 ``calculate_weight`` 的口径，但**去掉战力项**——战力改成
-# "同一角色多张卡（本体 / 试用）之间挑高的"，不再参与跨角色比较，否则战力养成的
-# 老角色会压过代数更高的新角色（肉鸽里就是这么选错的）。
+# 角色权重：沿用重构前 ``calculate_weight`` 的口径，但战力项**只在同角色内起作用**。
+# 战力按 WEIGHT_PER_POWER 折算后最多几百，压不过一带代数差（2300），所以不会重演
+# "战力养得高的老角色压过新角色"（肉鸽里就是这么选错的），又能把同一角色的本体和
+# 试用分开——两代同属性时只有战力不同。
 WEIGHT_PER_GENERATION = 2300
 WEIGHT_PER_ATTRIBUTE = 60
+WEIGHT_PER_POWER = 0.1
 
 FALLBACK_PAGES = 3
 SWIPE_ACTION = "滑动_选人"
@@ -118,6 +121,7 @@ def xywh(box: Any) -> tuple[int, int, int, int]:
     if len(values) != 4:
         raise ValueError(f"无法解析 box: {box}")
     return values  # type: ignore[return-value]
+
 
 
 def _as_int(value: Any, default: int = 0) -> int:
@@ -225,10 +229,10 @@ class RolePicker:
             elif request.target == WEIGHT_PICK:
                 result = self._pick_by_weight(image, request)
             elif request.target == MASTERY_UNFINISHED:
-                boxes = self._page_boxes(image, request.matrix)
-                signature = tuple(sorted(boxes))
+                cards = self._page_cards(image, request.matrix)
+                signature = tuple(sorted(box for _name, box in cards))
                 self.logger.info(
-                    "PickRole: 第 %d 页，认出 %d 个卡框", page + 1, len(boxes)
+                    "PickRole: 第 %d 页，认出 %d 个卡框", page + 1, len(cards)
                 )
                 # 滑到底后画面不再变化：一整页的卡框和上一页完全一样就是到底了。
                 # 空页面不算——中间几页恰好没有"认识"的卡时，后面可能还有。
@@ -243,7 +247,9 @@ class RolePicker:
                         self.logger.info("PickRole: 连续 %d 页没有卡框，判定到底", empty_pages)
                         break
                 last_signature = signature
-                result = self._pick_by_mastery(image, boxes, request.matrix)
+                result = self._pick_by_mastery(
+                    image, cards, request.matrix, request.allow_trial
+                )
             else:
                 result = self._pick_by_name(image, request)
             if result.ok:
@@ -353,12 +359,15 @@ class RolePicker:
     def _pick_by_weight(self, image: Any, request: PickRequest) -> PickResult:
         """按角色权重挑一张卡。
 
-        权重只看角色自己（代数），战力只用来在**同一角色**的多张卡（本体 / 试用）之间
-        挑高的那张——否则战力养得高、代数低的老角色会压过新角色（肉鸽里就是这么
-        选错的：艾拉 5606 压过超刻 1794）。
+        权重 = 代数 + 属性 + 战力 × 0.1（见 ``_role_weight``）：本体的卡和试用的卡是
+        **两个独立的候选**（名字差一个 ``[试用]``），同代数同属性时由战力分出高下。
+        战力系数只有 0.1，所以跨角色比较时仍然由代数说了算，不会重演"战力养得高的
+        老角色压过新角色"（肉鸽里就是这么选错的：艾拉 5606 压过超刻 1794）。
         """
         cards_by_role: dict[str, list[tuple[int, Any]]] = {}
         for role_key, box in self._page_cards(image, request.matrix):
+            if TRIAL_SUFFIX in role_key and not request.allow_trial:
+                continue
             power = self._read_power(image, box)
             cards_by_role.setdefault(role_key, []).append((power or 0, box))
         if not cards_by_role:
@@ -366,15 +375,14 @@ class RolePicker:
 
         ranked: list[tuple[int, int, str, Any]] = []
         for role_key, cards in cards_by_role.items():
-            # 同一角色出现多张卡（本体 / 试用）时，取战力最高的那张
+            # 同一张卡被多个模板命中会合并到这里，取战力最高的那条
             power, box = max(cards, key=lambda card: card[0])
-            weight = self._role_weight(role_key, request.element)
+            weight = self._role_weight(role_key, request.element, power)
             ranked.append((weight, power, role_key, box))
             self.logger.debug(
-                "PickRole: 候选 %s 权重 %d，%d 张卡里取战力 %d",
+                "PickRole: 候选 %s 权重 %d（战力 %d）",
                 role_key,
                 weight,
-                len(cards),
                 power,
             )
         ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
@@ -386,27 +394,49 @@ class RolePicker:
             box, f"权重 {weight} 战力 {power}", require_name=not request.matrix
         )
 
-    def _role_weight(self, role_key: str, element: str = "") -> int:
-        """角色权重：旧 ``calculate_weight`` 去掉战力项后的口径（代数 × 2300）。"""
+    def _role_weight(
+        self, role_key: str, element: str = "", power: int = 0
+    ) -> int:
+        """角色权重 = 代数 × 2300 + 属性 × 60 + 战力 × 0.1。
+
+        战力项只用来分开"同一角色的本体 / 试用"这种同代数同属性的情况——它的上限
+        （满战力 ~700）远小于一代差（2300），跨角色比较时不会翻盘。
+        """
         metadata = (self.roles.get(role_key) or {}).get("metadata")
         if not isinstance(metadata, Mapping):
             metadata = {}
         generation = _as_int(metadata.get("generation"))
         attribute = _as_int(metadata.get(element)) if element else 0
-        return generation * WEIGHT_PER_GENERATION + attribute * WEIGHT_PER_ATTRIBUTE
+        return (
+            generation * WEIGHT_PER_GENERATION
+            + attribute * WEIGHT_PER_ATTRIBUTE
+            + round(max(0, power) * WEIGHT_PER_POWER)
+        )
 
     def _pick_by_mastery(
         self,
         image: Any,
-        boxes: list[tuple[int, int, int, int]],
+        cards: list[tuple[str, tuple[int, int, int, int]]],
         matrix: bool = False,
+        allow_trial: bool = True,
     ) -> PickResult:
-        for box in boxes:
+        """点第一张精通未满的卡，并把**卡面识别给出的名字**当结果返回。
+
+        矩阵页右侧是「套装配置」，没有角色详情面板，点完再读名字只会读到空——所以
+        身份在点之前就已经有了（卡面模板逐个角色跑出来的 0.99），别再退化成"未知"。
+        试用卡的名字带 ``[试用]``，``allow_trial=False`` 时直接跳过。
+        """
+        for name, box in cards:
+            if TRIAL_SUFFIX in name and not allow_trial:
+                continue
             if not self._mastery_unfinished(image, box):
                 continue
-            self.logger.info("PickRole: 找到精通未满的卡，开始点卡")
+            self.logger.info("PickRole: 找到精通未满的卡（%s），开始点卡", name)
             return self._click_and_read_name(
-                box, "精通未满", require_name=not matrix
+                box,
+                "精通未满",
+                require_name=not matrix,
+                known_name=name if matrix else "",
             )
         return PickResult(False)
 
@@ -452,10 +482,19 @@ class RolePicker:
     def _page_cards(
         self, image: Any, matrix: bool = False
     ) -> list[tuple[str, tuple[int, int, int, int]]]:
-        """当前页每张卡的 (角色名, 框)，按屏幕从上到下、按位置去重。
+        """当前页每张卡的 (显示名, 框)，按屏幕从上到下、按位置去重。
 
         同一位置可能被多个角色的模板命中（阈值放宽后常见：实测 ``超刻`` 0.88 与
         ``明晰梦`` 0.60 落在同一张卡上），留分数最高的那个，别让误配决定选谁。
+
+        试用标记单独认一次（``识别试用角色``），名字带上 ``[试用]`` 后缀：本体和试用
+        在挑卡阶段就是**两个独立候选**，只有组队时才不允许同时占两格。
+
+        已知限制（2026-12-08 明确先不做）：Maa 的 ``best_result`` 只回一张卡，其余命中
+        在 ``all_results`` 里；同一角色在这一页既有本体又有试用时，这里只会取到一个。
+        真要修就按"best + ``all_results`` 里第一个不重叠的框"配对，配对前先按位置
+        去重（同一张卡会被多个模板各命中一次，框只差几像素），第二框的分数按框架
+        自己的 0.5 收集线卡（0.5~节点阈值的真命中只出现在 ``all_results``）。
         """
         best: dict[tuple[int, int], tuple[float, str, tuple[int, int, int, int]]] = {}
         for role_key, role in self.roles.items():
@@ -465,6 +504,7 @@ class RolePicker:
             reco = self.context.run_recognition(
                 entry=ROLE_NODE,
                 image=image,
+                # order_by / result_index 走节点默认（Score / 0），best_result 才是最高分
                 pipeline_override={
                     ROLE_NODE: {"recognition": {"param": {"template": templates}}}
                 },
@@ -472,12 +512,15 @@ class RolePicker:
             for item in self._hit_items(reco):
                 x, y, w, h = xywh(item.box)
                 score = float(getattr(item, "score", 0.0) or 0.0)
+                name = role_key
+                if self._has_trial_badge(image, item.box):
+                    name = f"{role_key}{TRIAL_SUFFIX}"
                 key = (round(x / 12), round(y / 12))
-                kept = best.get(key)
-                if kept is None or score > kept[0]:
-                    best[key] = (score, role_key, (x, y, w, h))
+                kept_cell = best.get(key)
+                if kept_cell is None or score > kept_cell[0]:
+                    best[key] = (score, name, (x, y, w, h))
         return sorted(
-            ((role_key, box) for _score, role_key, box in best.values()),
+            ((name, box) for _score, name, box in best.values()),
             key=lambda card: (card[1][1], card[1][0]),
         )
 
@@ -507,16 +550,31 @@ class RolePicker:
         return ""
 
     def _click_and_read_name(
-        self, box: Any, label: str, require_name: bool = True
+        self,
+        box: Any,
+        label: str,
+        require_name: bool = True,
+        known_name: str = "",
     ) -> PickResult:
         """点卡并读名字。
 
-        ``require_name=False``（肉鸽 3 矩阵循生）：那个界面右侧是"套装配置"、
-        没有角色详情面板，读不到名字是正常的——点中就算成功，名字留空。
+        ``known_name`` 给的是**已经知道的身份**（矩阵卡面识别出来的名字）：这种界面
+        右侧是"套装配置"、没有角色详情面板，点完读名字只会读到空，直接点中即选中。
         """
         x, y, w, h = xywh(box)
         click_x = x + w // 2
         click_y = y + h // 2
+        if known_name:
+            self.context.tasker.controller.post_click(click_x, click_y).wait()
+            time.sleep(CLICK_SETTLE)
+            self.logger.info(
+                "PickRole: 选中 %s（%s），box=(%d,%d)（卡面识别给出的身份，未读详情面板）",
+                known_name,
+                label,
+                x,
+                y,
+            )
+            return PickResult(True, known_name)
         name = ""
         for attempt in range(2):
             self.context.tasker.controller.post_click(click_x, click_y).wait()

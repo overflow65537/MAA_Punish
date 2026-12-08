@@ -789,7 +789,7 @@ class TestBelowThresholdCandidates:
 
 
 class TestMatrixMode:
-    """矩阵循生右侧没有角色详情面板：点中即可，不要求读到名字。"""
+    """矩阵循生右侧没有角色详情面板：身份用卡面识别结果，点中即选中。"""
 
     MATRIX_ROLES = {
         "里·超刻": {
@@ -814,8 +814,27 @@ class TestMatrixMode:
         )
 
         assert result.ok is True
-        assert result.name == ""
+        # 身份来自卡面识别（0.99 那份），不再因为读不到详情面板而退化成空名字
+        assert result.name == "里·超刻"
         assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_trial_card_keeps_trial_suffix(self):
+        card = {
+            "name": "里·超刻",
+            "box": OWNED,
+            "template": ["人物索引/里/超刻/矩阵_超刻.png"],
+            "mastery_unfinished": True,
+            "trial": True,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, self.MATRIX_ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1, matrix=True)
+        )
+
+        # 本体 / 试用是两张独立的卡：试用标记单独认一次，名字带后缀
+        assert result.ok is True
+        assert result.name == "里·超刻[试用]"
 
 
 class TestMatrixFallback:
