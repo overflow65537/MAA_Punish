@@ -169,7 +169,11 @@ class GoalNavigator:
                     self._arrive("「前往目标点」提示消失，已到达（找标记途中碰到）")
                     return False
                 if self._find_marker(frame) is not None:
-                    self.logger.info("前往目标点: %s途中看到标记 %s", label, self._last_pos)
+                    self.logger.info(
+                        "前往目标点: %s途中看到标记 %s",
+                        {"左": "左移", "右": "右移", "后": "后退"}.get(label, label),
+                        self._last_pos,
+                    )
                     return True
                 if time.monotonic() >= end:
                     return False
