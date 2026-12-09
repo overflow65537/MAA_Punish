@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
+from action.combat.core.notify import notify
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import (
     BaseRole,
@@ -43,6 +44,7 @@ from action.combat.core.role_detect import is_dodge_button_visible
 from action.combat.core.role_factory import create_role
 from action.combat.core.switch import attempt_switch_to_color
 from action.combat.core.team import TEAM_COLORS, TeamSnapshot
+from action.combat.search import EnemySearcher
 from action.combat.telemetry import CombatTelemetry
 from action.combat.timing import active_delay
 from logger_component import LoggerComponent
@@ -93,6 +95,10 @@ class CombatTask:
     # 血条颜色自检：战斗界面在、但白/红一个都没认出来，持续这么久后把 ROI 里
     # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
     # 日志直接给出真实色值，不用再等截图。
+    # 进战后还没见到敌方血条 → 先做索敌搜索（点索敌 + 前进），见 search.py
+    SEARCH_ENABLED = True
+    # 进战后先给血条一点时间出现（进战动画/刷怪延迟），等不到才开始搜索
+    SEARCH_GRACE_S = 3.0
     ENEMY_BAR_SNIFF_AFTER_S = 20.0
     ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
     # 硬上限看门狗：单场超过这么久直接异常退战交回低代码。
@@ -185,6 +191,7 @@ class CombatTask:
         self.combat_hard_limit_s = self.COMBAT_HARD_LIMIT_S
         self.enemy_axis_enabled = self.ENEMY_AXIS_ENABLED
         self._enemy_bar_sniffed = False
+        self._searching = False
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
 
@@ -203,6 +210,10 @@ class CombatTask:
 
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
+        # 进战前的索敌搜索（独立状态机，见 action/combat/search.py）
+        self.searcher: EnemySearcher | None = (
+            EnemySearcher(self) if self.SEARCH_ENABLED else None
+        )
 
 
     @property
@@ -230,6 +241,11 @@ class CombatTask:
             )
         else:
             self.logger.debug("敌方血条参与退战判定（ENEMY_AXIS_ENABLED=True）")
+
+        if not self._search_enemy_if_needed():
+            self.out_of_combat_reason = "search_failed"
+            self.combat_end()
+            return
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -675,6 +691,7 @@ class CombatTask:
         self._enemy_bar_total_ticks = 0
         self._enemy_bar_max_white = 0
         self._enemy_bar_sniffed = False
+        self._searching = False
         reason = self.out_of_combat_reason or "unknown"
         self.telemetry.exit_reason = reason
         self.logger.info("战斗结束: %s (%s)", reason, classify_reason(reason))
@@ -808,6 +825,42 @@ class CombatTask:
             return ""
         return ui_reason
 
+    def _search_enemy_if_needed(self) -> bool:
+        """进战后还没见到敌方血条 → 先索敌（点索敌 + 前进），找到才继续打。"""
+        if self.searcher is None:
+            return True
+
+        deadline = time.monotonic() + self.SEARCH_GRACE_S
+        while True:
+            self._capture_frame()
+            try:
+                if self.combat_check.read_enemy_bar(self.context, self).visible:
+                    return True
+            except Exception:
+                self.logger.exception("进战血条读取失败，跳过索敌")
+                return True
+            if self._should_stop() or time.monotonic() >= deadline:
+                break
+            time.sleep(0.2)
+        if self._should_stop():
+            return True
+
+        self.logger.info(
+            "进战后 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
+        )
+        self._searching = True
+        try:
+            found = self.searcher.search()
+        finally:
+            self._searching = False
+        if not found:
+            # 搜不到敌人＝这场没法打，播一条让用户知道；成功属于正常进战，不打扰
+            notify(
+                self.context,
+                f"索敌搜索失败：{self.searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
+            )
+        return found
+
     def _check_enemy_axis(self) -> str:
         """
         敌方轴：本场见过敌方血条、之后连续 `enemy_gone_confirm_s` 没再见 → 敌人没了。
@@ -817,7 +870,7 @@ class CombatTask:
         `ENEMY_AXIS_ENABLED` 打开时按上面规则判；关掉时这条轴既不退战、也不会去压
         界面轴（只观察、只落日志）。
         """
-        if not self.enemy_axis_enabled:
+        if not self.enemy_axis_enabled or self._searching:
             return ""
         if self._enemy_last_seen is None:
             return ""

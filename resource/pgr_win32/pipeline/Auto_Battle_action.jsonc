@@ -79,6 +79,61 @@
             }
         }
     },
+    "索敌": {
+        // Win32 端索敌＝按 Tab（不是点按钮），所以识别用 DirectHit：
+        // run_action 直接跑动作，不需要先识别到哪里。
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "ClickKey",
+            "param": {
+                "key": 9
+            }
+        }
+    },
+    "走位_前进": {
+        "action": {
+            "type": "KeyDown",
+            "param": {
+                "key": 87
+            }
+        }
+    },
+    "走位_停": {
+        "action": {
+            "type": "KeyUp",
+            "param": {
+                "key": 87
+            }
+        }
+    },
+    "转镜头": {
+        // 独立节点：转一次视角。
+        // PC 端转视角必须**按住鼠标键拖拽**：相机不响应没有按下的移动，
+        // 所以 only_hover（纯 hover）实测无效；contact 在 Win32 上就是鼠标键
+        // （0=左键 1=右键 2=中键），实测是**左键拖**。
+        // 拖动距离比 ADB 短一半（150px）：PC 端同样的像素拖动转得更多，会转过头。
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    360
+                ],
+                "end": [
+                    850,
+                    360
+                ],
+                "duration": 400,
+                "contact": 0
+            }
+        }
+    },
+
     "qte1": {
         "action": {
             "type": "ClickKey",

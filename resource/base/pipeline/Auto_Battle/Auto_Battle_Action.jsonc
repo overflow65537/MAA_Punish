@@ -150,6 +150,81 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "索敌": {
+        // 索敌键＝准星按钮（ADB 点 [1110,385] 这个位置；Win32 那份改成按 Tab）。
+        // 点一下镜头会转向最近的敌人（真机确认），底下"走位_前进"再朝镜头方向走，
+        // 就构成了搜索循环（见 action/combat/search.py）。
+        // 用 DirectHit：EnemySearcher 走的是 run_action，直接跑动作，不需要先识别。
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1110,
+                    385
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "走位_前进": {
+        // 虚拟摇杆中心 ≈ (186, 545)，往上偏移 = 向前跑。
+        // 只用"前"：左/右/后在这套第三人称镜头下会变成原地转圈。
+        // contact 1 = 第二根手指，和点击索敌（contact 0）互不打断。
+        "pre_delay": 0,
+        "action": {
+            "type": "TouchDown",
+            "param": {
+                "target": [
+                    186,
+                    490
+                ],
+                "contact": 1
+            }
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "走位_停": {
+        "pre_delay": 0,
+        "action": {
+            "type": "TouchUp",
+            "param": {
+                "contact": 1
+            }
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "转镜头": {
+        // 独立节点：转一次视角（屏幕右半区横向滑动）。
+        // 索敌搜索每 N 轮调一次，给"索敌范围内没敌人"的情况兜底；
+        // 也可以单独触发（DirectHit + run_action("转镜头") = 转一次）。
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "pre_delay": 0,
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    360
+                ],
+                "end": [
+                    700,
+                    360
+                ],
+                "duration": 400
+            }
+        },
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "qte1": {
         "pre_delay": 0,
         "action": {
