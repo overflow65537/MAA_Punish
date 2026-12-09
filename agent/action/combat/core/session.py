@@ -65,6 +65,9 @@ class CombatTask:
     SLEEP_CHECK_INTERVAL = 0.0
     WAIT_POLL_INTERVAL = 0.2
     COMBAT_UI_LOST_TIMEOUT = 8.0
+    # 闪避键看护：连续这么多个 tick 看不到底部闪避键即判战斗 UI 丢失（不看角色 phase）。
+    # 30 个 tick 实测约 11~12s（通用作战 0.38~0.41s/tick）：太短会误伤过场/结算动画。
+    COMBAT_DODGE_LOST_TICKS = 30
     # idle 状态用闪避键确认战斗 UI 还在：从「最后一次看到」算起超过该时长即判丢失
     COMBAT_IDLE_DODGE_TIMEOUT = 20.0
     SWITCH_COOLDOWN = 15.0  # 离场后再上场 CD（每色位独立）
@@ -93,6 +96,7 @@ class CombatTask:
         sleep_check_interval: float | None = None,
         combat_ui_lost_timeout: float | None = None,
         idle_dodge_timeout: float | None = None,
+        dodge_lost_ticks: int | None = None,
         switch_cooldown: float | None = None,
         switch_fail_cooldown: float | None = None,
         field_min_stay: float | None = None,
@@ -117,6 +121,11 @@ class CombatTask:
             if idle_dodge_timeout is not None
             else self.COMBAT_IDLE_DODGE_TIMEOUT
         )
+        self.dodge_lost_ticks = (
+            dodge_lost_ticks
+            if dodge_lost_ticks is not None
+            else self.COMBAT_DODGE_LOST_TICKS
+        )
         self.switch_cooldown = (
             switch_cooldown if switch_cooldown is not None else self.SWITCH_COOLDOWN
         )
@@ -136,6 +145,8 @@ class CombatTask:
         self.loop_count = 0
         self._last_in_combat_time = 0.0
         self._last_dodge_seen_time: float | None = None
+        # 闪避键连续丢失了几个 tick（看到就清零）
+        self._dodge_missing_ticks = 0
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
 
@@ -608,6 +619,7 @@ class CombatTask:
         self._role_swap_cd_until = {}
         self.current_field_since = 0.0
         self._last_dodge_seen_time = None
+        self._dodge_missing_ticks = 0
         reason = self.out_of_combat_reason or "unknown"
         self.telemetry.exit_reason = reason
         self.logger.info("战斗结束: %s", reason)
@@ -677,12 +689,12 @@ class CombatTask:
 
         角色阵亡由游戏自动换人/自动退出；框架不把「瞬时归零」当阵亡，血量
         持续归零的兜底在 ``CombatCheck.on_combat_check``（provider.py）。
-        这里只看 in_combat（含 idle 闪避键超时）→ in_outer_interface → 8 秒丢失超时。
+        这里只看 in_combat（含闪避键连续丢失）→ in_outer_interface → 8 秒丢失超时。
         """
         if self.combat_check.in_combat(self.context, self):
             self.combat_ui_visible = True
             self._last_in_combat_time = time.monotonic()
-            return self._check_idle_combat_ui()
+            return self._check_dodge_watchdog()
 
         self.combat_ui_visible = False
 
@@ -699,25 +711,49 @@ class CombatTask:
             return "combat_ui_lost"
         return ""
 
-    def _check_idle_combat_ui(self) -> str:
+    def _check_dodge_watchdog(self) -> str:
         """
-        idle 时用闪避键确认战斗 UI 是否还在。
+        闪避键看护：每个 tick 看一次底部闪避键，两条判据共用这一次识别。
 
-        只在该角色空闲时取样：看到闪避键就记下时间；之后某次空闲看不到，
-        用「距离上次看到」的时长判断。超过阈值说明画面只剩右上角「战斗中」
-        模板、底部按钮已经不在（剧情对话/弹窗盖住战斗界面），判为 UI 丢失。
+        为什么用闪避键：它和战斗 HUD 同生共死。战斗结束后死亡/重启/结算面板常常压不住
+        右上角「战斗中」模板（`in_combat` 仍然命中），但底部按钮一定会消失；这就是
+        框架在已经结束的战斗上一直空打的根因（厄愿潮声单人死亡实测空转 82 秒）。
+
+        两条判据：
+        - **连续 COMBAT_DODGE_LOST_TICKS（默认 30）个 tick 看不到**：不看角色 `phase`。
+          角色卡在某个非 idle 阶段（大招/核心循环）时永远不会回到 idle，只按 idle 取样的
+          老判据在那种卡死场景里一发都不触发，所以计数只看 tick，不看 phase。
+        - **idle 下的秒级兜底**：从「最后一次看到闪避键」算起超过 COMBAT_IDLE_DODGE_TIMEOUT
+          （默认 20s）。tick 长度随手法在几十毫秒到一秒间浮动，30 个 tick 可能只覆盖十秒，
+          这条保证「无论如何 20 秒内一定会再判一次」。
+
+        读不到 ≠ 战斗结束：整场都没见过闪避键（模板不匹配、分辨率/UI 布局不符）时两条判据
+        都不触发，宁可少退一次也不在那个模式下误伤。
         """
-        role = self.get_current_role()
-        if role is not None and role.phase != "idle":
+        if self.frame is None:
             return ""
 
         now = time.monotonic()
         if is_dodge_button_visible(self.context, self.frame):
             self._last_dodge_seen_time = now
+            self._dodge_missing_ticks = 0
             return ""
 
         if self._last_dodge_seen_time is None:
             # 整场都没见过闪避键（资源模板不匹配等），不据此退战
+            return ""
+
+        self._dodge_missing_ticks += 1
+        if self._dodge_missing_ticks >= self.dodge_lost_ticks:
+            self.logger.info(
+                "闪避键连续 %d 个 tick 未识别 (阈值 %d)，判定战斗 UI 丢失",
+                self._dodge_missing_ticks,
+                self.dodge_lost_ticks,
+            )
+            return "combat_ui_lost"
+
+        role = self.get_current_role()
+        if role is not None and role.phase != "idle":
             return ""
 
         elapsed = now - self._last_dodge_seen_time
