@@ -37,7 +37,7 @@ class _FakeCheck(CombatCheck):
 
 
 def _combat(check: CombatCheck | None = None, *, enemy_axis: bool = True) -> CombatTask:
-    """默认把敌方轴打开（产品默认是关的，见 ENEMY_AXIS_ENABLED）。"""
+    """把敌方轴显式打开；需要观察模式的用例传 enemy_axis=False。"""
     combat = CombatTask(FakeContext(), check or _FakeCheck())
     combat.enemy_axis_enabled = enemy_axis
     return combat
@@ -181,9 +181,9 @@ class TestColorSniffing:
 class TestEnemyAxisDisabled:
     """默认配置：血条只观察，不参与任何退战决策。"""
 
-    def test_disabled_by_default(self):
+    def test_enabled_by_default(self):
         combat = CombatTask(FakeContext(), _FakeCheck())
-        assert combat.enemy_axis_enabled is False
+        assert combat.enemy_axis_enabled is True
 
     def test_never_retreats_on_enemy_gone_when_disabled(self):
         combat = _combat(enemy_axis=False)

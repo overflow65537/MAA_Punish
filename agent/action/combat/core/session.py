@@ -85,10 +85,11 @@ class CombatTask:
     # 敌方轴：本场见过敌方血条 → 连续这么久没再见就判「敌人没了」。
     # 清完一波到下一波刷新之间没有血条，所以必须留确认窗口（波次间隔待真机实测）。
     ENEMY_GONE_CONFIRM_S = 10.0
-    # 敌方血条**暂不参与退战**：白/红两种色已经标定，蓝/粉两种还没拿到真机帧，
-    # 只观察、只落日志。等四色齐了把它打开即可（打开后两处生效：能靠它退战、
-    # 也能在界面轴断掉时用它压住误退）。
-    ENEMY_AXIS_ENABLED = False
+    # 敌方血条参与退战：血条的填充色/掉血色都已按真机帧标定（白、浅蓝、紫红渐变；
+    # 深红、粉红），两处生效——① 见过血条后连续 ENEMY_GONE_CONFIRM_S 没再见 → 退战；
+    # ② 界面轴断掉但血条还在时压住误退。若某天遇到没标定的新配色，把它改回 False
+    # 即可退回「只观察」，轴会静默失效而不是误退。
+    ENEMY_AXIS_ENABLED = True
     # 血条颜色自检：战斗界面在、但白/红一个都没认出来，持续这么久后把 ROI 里
     # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
     # 日志直接给出真实色值，不用再等截图。
@@ -227,6 +228,8 @@ class CombatTask:
             self.logger.info(
                 "敌方血条本场只观察、不参与退战判定（ENEMY_AXIS_ENABLED=False）"
             )
+        else:
+            self.logger.debug("敌方血条参与退战判定（ENEMY_AXIS_ENABLED=True）")
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -701,7 +704,7 @@ class CombatTask:
             self._enemy_last_seen = time.monotonic()
             if not was_visible:
                 self.logger.info(
-                    "敌方血条: 出现（白色像素 %d / 掉血像素 %d）",
+                    "敌方血条: 出现（血量像素 %d / 掉血像素 %d）",
                     bar.white_px,
                     bar.red_px,
                 )
@@ -797,7 +800,7 @@ class CombatTask:
             if not self._ui_suppressed:
                 self._ui_suppressed = True
                 self.logger.info(
-                    "界面轴判丢失(%s)，但敌方血条仍在（白 %d / 红 %d），判定为遮挡/过场，继续战斗",
+                    "界面轴判丢失(%s)，但敌方血条仍在（血量 %d / 掉血 %d），判定为遮挡/过场，继续战斗",
                     ui_reason,
                     self._enemy_bar_white,
                     self._enemy_bar_red,
@@ -811,8 +814,8 @@ class CombatTask:
 
         没见过就不判（模板/分辨率不符时这条轴整场失效，与闪避键同一套保守口径），
         确认窗口用来吃掉「清完一波 → 下一波刷新」的空窗。
-        **当前默认关闭**（`ENEMY_AXIS_ENABLED = False`）：蓝/粉两种血条色还没标定，
-        先只观察。关掉时这条轴既不退战、也不会去压界面轴。
+        `ENEMY_AXIS_ENABLED` 打开时按上面规则判；关掉时这条轴既不退战、也不会去压
+        界面轴（只观察、只落日志）。
         """
         if not self.enemy_axis_enabled:
             return ""
