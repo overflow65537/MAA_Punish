@@ -83,8 +83,8 @@ def score_template(window: np.ndarray, template: np.ndarray) -> tuple[float, int
 
 
 def scale_template(img: Image.Image, scale: float) -> Image.Image:
-    w = max(8, int(round(img.size[0] * scale)))
-    h = max(8, int(round(img.size[1] * scale)))
+    w = max(8, round(img.size[0] * scale))
+    h = max(8, round(img.size[1] * scale))
     resample = Image.LANCZOS if scale < 1 else Image.BICUBIC
     return img.convert("RGB").resize((w, h), resample)
 
@@ -104,13 +104,15 @@ def green_rect_of(img: Image.Image) -> tuple[int, int]:
     return w, h
 
 
-def repaint_green_tl(img: Image.Image, ref_size: tuple[int, int], rect: tuple[int, int]) -> Image.Image:
+def repaint_green_tl(
+    img: Image.Image, ref_size: tuple[int, int], rect: tuple[int, int]
+) -> Image.Image:
     """按比例重涂左上角绿块，保证缩放后仍是「纯绿」而不会被插值成灰绿。"""
     if rect[0] <= 0 or rect[1] <= 0:
         return img
     out = img.copy()
-    rw = max(1, int(round(rect[0] * img.size[0] / ref_size[0])))
-    rh = max(1, int(round(rect[1] * img.size[1] / ref_size[1])))
+    rw = max(1, round(rect[0] * img.size[0] / ref_size[0]))
+    rh = max(1, round(rect[1] * img.size[1] / ref_size[1]))
     ImageDraw.Draw(out).rectangle([0, 0, rw - 1, rh - 1], fill=GREEN)
     return out
 
@@ -151,19 +153,30 @@ def role_dirs(image_root: Path, all_roles: bool) -> list[tuple[str, Path]]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="从标准模板生成矩阵读编队使用的等比缩放头像模板")
-    ap.add_argument("--image", type=Path, help="现场截图（1280x720），给了就逐角色反解最优缩放比")
-    ap.add_argument(
-        "--scale", type=float, default=DEFAULT_SCALE, help=f"固定缩放比（默认 {DEFAULT_SCALE}）"
+    ap = argparse.ArgumentParser(
+        description="从标准模板生成矩阵读编队使用的等比缩放头像模板"
     )
-    ap.add_argument("--role", action="append", help="只处理指定角色，可重复，格式 比安卡/深痕")
+    ap.add_argument(
+        "--image", type=Path, help="现场截图（1280x720），给了就逐角色反解最优缩放比"
+    )
+    ap.add_argument(
+        "--scale",
+        type=float,
+        default=DEFAULT_SCALE,
+        help=f"固定缩放比（默认 {DEFAULT_SCALE}）",
+    )
+    ap.add_argument(
+        "--role", action="append", help="只处理指定角色，可重复，格式 比安卡/深痕"
+    )
     ap.add_argument(
         "--all",
         action="store_true",
         help="给所有有标准模板的角色都生成（默认只补已有 矩阵_ 的那几个角色）",
     )
     ap.add_argument(
-        "--prefix", default=DEFAULT_PREFIX, help=f"产出文件名前缀（默认 {DEFAULT_PREFIX}）"
+        "--prefix",
+        default=DEFAULT_PREFIX,
+        help=f"产出文件名前缀（默认 {DEFAULT_PREFIX}）",
     )
     ap.add_argument(
         "--only-existing",
@@ -176,8 +189,12 @@ def main() -> int:
         help="目标文件已存在就跳过（给卡面补缺口时用，避免盖掉手裁的模板）",
     )
     ap.add_argument("--image-root", type=Path, default=DEFAULT_IMAGE_ROOT)
-    ap.add_argument("-o", "--out-dir", type=Path, required=True, help="产物输出目录（不覆盖资源）")
-    ap.add_argument("--search", default=None, help="现场截图里的搜索区 x,y,w,h；默认整图")
+    ap.add_argument(
+        "-o", "--out-dir", type=Path, required=True, help="产物输出目录（不覆盖资源）"
+    )
+    ap.add_argument(
+        "--search", default=None, help="现场截图里的搜索区 x,y,w,h；默认整图"
+    )
     args = ap.parse_args()
 
     root: Path = args.image_root.resolve()
@@ -197,7 +214,9 @@ def main() -> int:
 
     wanted = {r.replace("\\", "/") for r in args.role} if args.role else None
     roles = [
-        (key, role_dir) for key, role_dir in role_dirs(root, args.all) if wanted is None or key in wanted
+        (key, role_dir)
+        for key, role_dir in role_dirs(root, args.all)
+        if wanted is None or key in wanted
     ]
     if not roles:
         print("错误: 没有匹配到任何角色", file=sys.stderr)
@@ -227,7 +246,9 @@ def main() -> int:
         else:
             scale = args.scale
             size, score = scale_template(std, scale).size, None
-            print(f"{key:<16} 标准 {std.size[0]}x{std.size[1]} → 固定 scale={scale:.3f} {size[0]}x{size[1]}")
+            print(
+                f"{key:<16} 标准 {std.size[0]}x{std.size[1]} → 固定 scale={scale:.3f} {size[0]}x{size[1]}"
+            )
 
         written = []
         for src, dest_name in matrix_sources(role_dir, args.prefix):
@@ -257,8 +278,12 @@ def main() -> int:
         )
 
     report_path = out_dir / "report.json"
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n{len(report)} 个角色 / {total_files} 张模板\n产物: {out_dir}\n报告: {report_path}")
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(
+        f"\n{len(report)} 个角色 / {total_files} 张模板\n产物: {out_dir}\n报告: {report_path}"
+    )
     return 0
 
 
