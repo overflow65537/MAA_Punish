@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.core.field import FieldTracker
+from action.combat.core.goal_nav import GoalNavigator
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import (
     BaseRole,
@@ -158,6 +159,8 @@ class CombatTask:
 
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
+        # 「前往目标点」导航（本地补丁 5，见 goal_nav.py）
+        self.goal_nav = GoalNavigator(self)
 
     @property
     def combat_ui_lost_elapsed(self) -> float:
@@ -191,11 +194,30 @@ class CombatTask:
                     break
 
                 self._capture_frame()
-                self._update_retreat()
+                if self.goal_nav.active:
+                    # 导航会自己按 S 后退找标记：暂停防卡死脉冲后退，免得两边抢同一个键
+                    if self._retreat_pressing:
+                        self._retreat_send(False)
+                else:
+                    self._update_retreat()
                 exit_reason = self._check_combat_presence()
                 if exit_reason:
                     self.out_of_combat_reason = exit_reason
                     break
+
+                # 「前往目标点」：停止攻击，走到 NOTICE 标记处（本地补丁 5）
+                if self.combat_ui_visible:
+                    nav = self.goal_nav.tick()
+                    if nav == "timeout":
+                        self.out_of_combat_reason = "goal_timeout"
+                        break
+                    if nav == "handled":
+                        # 导航一轮要好几秒：从现在重新计「战斗 UI 丢失」，
+                        # 免得走完一轮后单帧没认出战斗 UI 就被判退战
+                        self._last_in_combat_time = time.monotonic()
+                        if self._last_dodge_seen_time is not None:
+                            self._last_dodge_seen_time = time.monotonic()
+                        continue
 
                 # 每 tick 只采样一次血量（当前/上限），上限没变就绝不认人；
                 # 上限变了（自己换人 / 角色阵亡后游戏自动换人）才对一次身份。
@@ -596,6 +618,7 @@ class CombatTask:
 
     def combat_end(self) -> None:
         """战斗结束清理。"""
+        self.goal_nav.reset()
         self._release_retreat()
         self._in_combat = False
         self.combat_ui_visible = False
@@ -654,6 +677,15 @@ class CombatTask:
         self._retreat_send(True)
         self._retreat_release_at = now + self.RETREAT_HOLD_S
         self._retreat_next_press_at = now + self.RETREAT_REPRESS_S
+
+    def on_goal_arrived(self) -> None:
+        """到达目标点、下一波开始：防卡死后退从现在重新计时。"""
+        if self._combat_started_at == 0.0:
+            return
+        if self._retreat_pressing:
+            self._retreat_send(False)
+        self._retreat_active = False
+        self._combat_started_at = time.monotonic()
 
     def _release_retreat(self) -> None:
         """战斗结束：抬起后退（若仍按住）。"""

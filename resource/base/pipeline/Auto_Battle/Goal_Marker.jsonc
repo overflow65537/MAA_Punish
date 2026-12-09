@@ -1,0 +1,52 @@
+{
+    // 「前往目标点」阶段：一波打完后要走到场景里的 NOTICE 标记处才刷下一波
+    // 2026-12-08 PC 端实测：左上角任务提示「前往目标点」约在 (23,106)~(114,125)
+    "前往目标点": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    92,
+                    320,
+                    48
+                ],
+                "expected": [
+                    "前往目标点"
+                ]
+            }
+        }
+    },
+    // NOTICE 标记（白色三角 + 橙色图案 + NOTICE 字样）随距离缩放：
+    // 三角宽 26~131 px 共 18 档、相邻约 1.1 倍；绿幕只保留白边和橙色图案。
+    // 命中后 session.py 再做颜色校验（排除大片纯色背景的高分误判）
+    "目标点标记": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": [
+                    "战斗/目标点_NOTICE_26.png",
+                    "战斗/目标点_NOTICE_29.png",
+                    "战斗/目标点_NOTICE_31.png",
+                    "战斗/目标点_NOTICE_35.png",
+                    "战斗/目标点_NOTICE_38.png",
+                    "战斗/目标点_NOTICE_42.png",
+                    "战斗/目标点_NOTICE_46.png",
+                    "战斗/目标点_NOTICE_51.png",
+                    "战斗/目标点_NOTICE_56.png",
+                    "战斗/目标点_NOTICE_61.png",
+                    "战斗/目标点_NOTICE_67.png",
+                    "战斗/目标点_NOTICE_74.png",
+                    "战斗/目标点_NOTICE_82.png",
+                    "战斗/目标点_NOTICE_90.png",
+                    "战斗/目标点_NOTICE_99.png",
+                    "战斗/目标点_NOTICE_109.png",
+                    "战斗/目标点_NOTICE_119.png",
+                    "战斗/目标点_NOTICE_131.png"
+                ],
+                "threshold": 0.75,
+                "green_mask": true
+            }
+        }
+    }
+}
