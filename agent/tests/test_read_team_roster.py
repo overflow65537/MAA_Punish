@@ -424,12 +424,12 @@ MINI_MATRIX_ROLES = {
     "露西亚·誓焰": {
         "name": "誓焰",
         "cls_name": "Pyroath",
-        "template": ["人物索引/露西亚/誓焰/矩阵_誓焰.png"],
+        "template": ["人物索引/露西亚/誓焰/矩阵队伍_誓焰.png"],
     },
     "布偶熊·骇影": {
         "name": "骇影",
         "cls_name": "Spectre",
-        "template": ["人物索引/布偶熊/骇影/矩阵_骇影.png"],
+        "template": ["人物索引/布偶熊/骇影/矩阵队伍_骇影.png"],
     },
     "没有矩阵图的角色": {
         "name": "无图",
@@ -477,20 +477,20 @@ class TestSlotsMode:
 
         _run_slots(monkeypatch, context)
 
-        # 三个 mini 角色里只有前两个带 矩阵_ 模板
+        # 三个 mini 角色里只有前两个带 矩阵队伍_ 模板
         calls = [c for c in context.recognition_calls if c["entry"] == TEMPLATE_NODE]
         assert len(calls) == 2
         rois = [
             tuple(c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["roi"])
             for c in calls
         ]
-        assert rois == [(205, 217, 82, 341), (205, 217, 82, 341)]
+        assert rois == [(190, 195, 120, 380), (190, 195, 120, 380)]
         templates = [
             c["pipeline_override"][TEMPLATE_NODE]["recognition"]["param"]["template"]
             for c in calls
         ]
-        assert templates[0] == ["人物索引/露西亚/誓焰/矩阵_誓焰.png"]
-        assert templates[1] == ["人物索引/布偶熊/骇影/矩阵_骇影.png"]
+        assert templates[0] == ["人物索引/露西亚/誓焰/矩阵队伍_誓焰.png"]
+        assert templates[1] == ["人物索引/布偶熊/骇影/矩阵队伍_骇影.png"]
 
     def test_second_row_maps_to_blue(self, monkeypatch):
         context = _slot_context(

@@ -34,16 +34,17 @@ def base_name(name: str | None) -> str:
 def templates_for(role_info: dict, matrix: bool = False) -> list[str]:
     """按界面取模板子集。
 
-    角色表里带 ``矩阵_`` 前缀的模板是**肉鸽 3（矩阵循生）专用**的卡面，
-    其他界面用普通模板。
+    角色表里带 ``矩阵_`` 前缀的模板是**肉鸽 3（矩阵循生）卡面**专用，
+    带 ``矩阵队伍_`` 前缀的是**读编队**（队伍调整页头像）专用，两种都不是
+    普通界面能用的：两个界面把同一张立绘画成不同大小，混用会互相拖低分。
 
-    ``matrix=True`` 时**只返回矩阵模板**、不回落：矩阵里没有矩阵模板的角色
+    ``matrix=True`` 时**只返回矩阵卡面模板**、不回落：矩阵里没有矩阵模板的角色
     就是"认不出来"，宁可跳过也不要拿普通模板去误配。
     """
     paths = [p for p in (role_info or {}).get("template", []) if isinstance(p, str)]
     if matrix:
         return [p for p in paths if "矩阵_" in p]
-    return [p for p in paths if "矩阵_" not in p]
+    return [p for p in paths if "矩阵_" not in p and "矩阵队伍_" not in p]
 
 
 @dataclass(frozen=True)

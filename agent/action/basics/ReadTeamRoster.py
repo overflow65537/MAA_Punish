@@ -82,20 +82,25 @@ CLOSE_WINDOW_NODE = "关闭编队窗口"
 TEMPLATE_NODE = "识别角色模板"
 
 # slots 模式缺省值（1280x720 真机实测 2026-12 矩阵循生「队伍调整」页）：
-# 三个成员位竖直排列，头像框 82x88，行距 ~126；第一行会被流程强制改成红色位 → R。
-DEFAULT_SLOT_ROI: tuple[int, int, int, int] = (205, 217, 82, 341)
+# 三个成员位竖直排列，头像框 90x94，行距 126；第一行会被流程强制改成红色位 → R。
+#
+# ROI 必须比模板宽出一截：模板宽 90，旧值 ROI 也宽 82/90 时模板在横向只有一两个
+# 落点，最佳位置一旦在边界外就永远对不齐（2026-12 的 25 次读取失败全是这个原因，
+# 命中框 x 恒等于 ROI 左边界）。这里左右各留 15px、上下留 7px。
+# 行 y 取头像格顶边：208 / 334 / 460，命中框顶边落在 ±50 内即归该行。
+DEFAULT_SLOT_ROI: tuple[int, int, int, int] = (190, 195, 120, 380)
 DEFAULT_SLOT_ROWS: tuple[dict[str, Any], ...] = (
-    {"slot": "R", "y": 217},
-    {"slot": "B", "y": 343},
-    {"slot": "Y", "y": 470},
+    {"slot": "R", "y": 208},
+    {"slot": "B", "y": 334},
+    {"slot": "Y", "y": 460},
 )
 # 命中框圆心离行框圆心多少像素以内算同一行（行距 126，取一半偏保守）
 SLOT_ROW_TOLERANCE = 50
 # 头像模板匹配阈值（矩阵卡面带绿底，走 green_mask）。
-# 实测：队伍调整页头像和「矩阵_」模板同位置同尺寸，但模板抠图构图略有差异，
-# 正确答案只有 0.56 左右、次优 0.44；所以阈值不能按常规 0.85 卡，改成
-# 「过阈值 + 最高分明显高于次高分」双条件（见 SLOT_SCORE_MARGIN）。
-SLOT_TEMPLATE_THRESHOLD = 0.5
+# 实测（2026-12，7 角色 × 2 帧）：正确角色用等比模板稳定在 0.91 左右，
+# 误配最高 0.57（渡边·尘铭撞深红囚影）。阈值定 0.7 两边都留得住余量，
+# 再配合「最高分明显高于次高分」（见 SLOT_SCORE_MARGIN）兜底。
+SLOT_TEMPLATE_THRESHOLD = 0.7
 # 最高分要比次高分高这么多才算认出来，避免两张相似头像五五开时猜错
 SLOT_SCORE_MARGIN = 0.03
 
@@ -240,11 +245,17 @@ def merge_with_existing(
 
 
 def _matrix_templates(role_info: Any) -> list[str]:
-    """角色在肉鸽3 界面用的头像模板（``矩阵_`` 前缀那套）。"""
+    """角色在肉鸽3 队伍调整页用的头像模板（``矩阵队伍_`` 前缀那套）。
+
+    这套模板跟肉鸽3 的**卡面**模板（``矩阵_`` 前缀，选人在用）是**两套独立资源**：
+    两个界面把同一张立绘画成不同大小（卡面 ~82px、队伍调整页 ~90px），各自按最优
+    比例从标准头像生成（卡面 ×0.88、本套 ×0.955），共用一套必然有一边对不上。
+    实测正常头像：本套 0.91~0.92、次优 ≤0.55。
+    """
     templates = role_info.get("template") if isinstance(role_info, Mapping) else None
     if not isinstance(templates, (list, tuple)):
         return []
-    return [item for item in templates if isinstance(item, str) and "矩阵_" in item]
+    return [item for item in templates if isinstance(item, str) and "矩阵队伍_" in item]
 
 
 def _as_roi(raw: Any, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
