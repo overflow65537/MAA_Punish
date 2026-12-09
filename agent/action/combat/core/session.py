@@ -30,6 +30,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
+from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import (
@@ -44,11 +45,22 @@ from action.combat.core.switch import attempt_switch_to_color
 from action.combat.core.team import TEAM_COLORS, TeamSnapshot
 from action.combat.telemetry import CombatTelemetry
 from action.combat.timing import active_delay
-from action.combat.config.LoadSetting import ROLE_ACTIONS
 from logger_component import LoggerComponent
 
 if TYPE_CHECKING:
     from maa.context import Context
+
+
+# 退战原因分类：正常结束 = 低代码去点结算；异常退出 = 去点重启/放弃。
+# 目前只落日志——低代码还没有消费通道，要分派时得先给 Pipeline 一个写回字段。
+_NORMAL_REASONS = frozenset(
+    {"outer_interface", "combat_ui_lost", "enemy_gone", "combat_end_condition"}
+)
+
+
+def classify_reason(reason: str) -> str:
+    """把 out_of_combat_reason 归成「正常 / 异常」两类（只用于日志与后续分派）。"""
+    return "正常" if reason in _NORMAL_REASONS else "异常"
 
 
 def _role_type_for_cls(cls_name: str) -> str:
@@ -70,6 +82,22 @@ class CombatTask:
     COMBAT_DODGE_LOST_TICKS = 30
     # idle 状态用闪避键确认战斗 UI 还在：从「最后一次看到」算起超过该时长即判丢失
     COMBAT_IDLE_DODGE_TIMEOUT = 20.0
+    # 敌方轴：本场见过敌方血条 → 连续这么久没再见就判「敌人没了」。
+    # 清完一波到下一波刷新之间没有血条，所以必须留确认窗口（波次间隔待真机实测）。
+    ENEMY_GONE_CONFIRM_S = 10.0
+    # 敌方血条**暂不参与退战**：白/红两种色已经标定，蓝/粉两种还没拿到真机帧，
+    # 只观察、只落日志。等四色齐了把它打开即可（打开后两处生效：能靠它退战、
+    # 也能在界面轴断掉时用它压住误退）。
+    ENEMY_AXIS_ENABLED = False
+    # 血条颜色自检：战斗界面在、但白/红一个都没认出来，持续这么久后把 ROI 里
+    # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
+    # 日志直接给出真实色值，不用再等截图。
+    ENEMY_BAR_SNIFF_AFTER_S = 20.0
+    ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
+    # 硬上限看门狗：单场超过这么久直接异常退战交回低代码。
+    # 这是「盲按后退」删除后的替代品——卡死的正确处理是退出，不是乱按键。
+    COMBAT_HARD_LIMIT_S = 480.0
+    AXIS_LOG_INTERVAL_S = 10.0
     SWITCH_COOLDOWN = 15.0  # 离场后再上场 CD（每色位独立）
     FIELD_MIN_STAY = 5.0  # 上场后最少站场才可再切走（防抖）
     SWITCH_FAIL_COOLDOWN = 2.0
@@ -78,14 +106,6 @@ class CombatTask:
     SWITCH_STUB = False
     SWITCH_DISABLED = False
     SWITCH_GATE_NODE = "换人开关"  # 全局选项「战斗换人」通过 enabled 控制是否允许换人
-
-    # 防卡死：单次战斗超过 RETREAT_AFTER_S 后按脉冲后退（按住 RETREAT_HOLD_S 就松开），
-    # 每 RETREAT_REPRESS_S 一次。不能整场按住：Win32 上那是按住 S，近战会一直后撤打不到人。
-    RETREAT_AFTER_S = 120.0
-    RETREAT_REPRESS_S = 10.0
-    RETREAT_HOLD_S = 1.0
-    RETREAT_PRESS_NODE = "按下后退"  # 低代码动作：ADB 为 TouchDown / Win32 为 KeyDown S
-    RETREAT_RELEASE_NODE = "松开后退"  # 低代码动作：ADB 为 TouchUp / Win32 为 KeyUp S
 
     def __init__(
         self,
@@ -147,6 +167,23 @@ class CombatTask:
         self._last_dodge_seen_time: float | None = None
         # 闪避键连续丢失了几个 tick（看到就清零）
         self._dodge_missing_ticks = 0
+        # 敌方轴：本场最后一次看到敌方血条的时刻（None = 整场没见过 → 不据此判）
+        self._enemy_last_seen: float | None = None
+        self._enemy_bar_visible = False
+        # 白＝当前血量、红＝掉血动画；两个数都来自「检查敌方血条*」两个 ColorMatch 节点
+        self._enemy_bar_white = 0
+        self._enemy_bar_red = 0
+        self._enemy_bar_seen_ticks = 0
+        self._enemy_bar_red_ticks = 0
+        self._enemy_bar_total_ticks = 0
+        self._enemy_bar_max_white = 0
+        # 界面轴判失但被敌方轴压住的日志只打一次，避免每 tick 刷屏
+        self._ui_suppressed = False
+        self._axis_log_at = 0.0
+        self.enemy_gone_confirm_s = self.ENEMY_GONE_CONFIRM_S
+        self.combat_hard_limit_s = self.COMBAT_HARD_LIMIT_S
+        self.enemy_axis_enabled = self.ENEMY_AXIS_ENABLED
+        self._enemy_bar_sniffed = False
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
 
@@ -162,13 +199,10 @@ class CombatTask:
 
         self._combat_started_at = 0.0
         self.telemetry = CombatTelemetry()
-        self._retreat_active = False
-        self._retreat_pressing = False
-        self._retreat_release_at = 0.0
-        self._retreat_next_press_at = 0.0
 
         self._logger_component = LoggerComponent(__name__)
         self.logger = self._logger_component.logger
+
 
     @property
     def combat_ui_lost_elapsed(self) -> float:
@@ -189,6 +223,10 @@ class CombatTask:
         self.logger.info("进入战斗")
         self._combat_started_at = time.monotonic()
         self.telemetry.reset(now=self._combat_started_at)
+        if not self.enemy_axis_enabled:
+            self.logger.info(
+                "敌方血条本场只观察、不参与退战判定（ENEMY_AXIS_ENABLED=False）"
+            )
 
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
@@ -202,8 +240,9 @@ class CombatTask:
                     break
 
                 self._capture_frame()
-                self._update_retreat()
-                exit_reason = self._check_combat_presence()
+                self._observe_enemy_bars()
+                self._log_axes()
+                exit_reason = self._check_combat_presence() or self._check_hard_limit()
                 if exit_reason:
                     self.out_of_combat_reason = exit_reason
                     break
@@ -215,7 +254,6 @@ class CombatTask:
                     self._refresh_snapshot()
                     self.perform()
                     self.snapshot = None  # 快照只在当前 tick 有效
-                self._update_retreat()
 
                 if self.combat_check.combat_end_condition(self.context, self):
                     self.out_of_combat_reason = "combat_end_condition"
@@ -607,7 +645,6 @@ class CombatTask:
 
     def combat_end(self) -> None:
         """战斗结束清理。"""
-        self._release_retreat()
         self._in_combat = False
         self.combat_ui_visible = False
         self.frame = None
@@ -620,63 +657,96 @@ class CombatTask:
         self.current_field_since = 0.0
         self._last_dodge_seen_time = None
         self._dodge_missing_ticks = 0
+        self._enemy_last_seen = None
+        self._ui_suppressed = False
+        self._axis_log_at = 0.0
+        self.telemetry.enemy_bar_ticks = self._enemy_bar_seen_ticks
+        self.telemetry.enemy_bar_ticks_total = self._enemy_bar_total_ticks
+        self.telemetry.enemy_bar_max_count = self._enemy_bar_max_white
+        self.telemetry.enemy_bar_red_ticks = self._enemy_bar_red_ticks
+        self._enemy_bar_visible = False
+        self._enemy_bar_white = 0
+        self._enemy_bar_red = 0
+        self._enemy_bar_seen_ticks = 0
+        self._enemy_bar_red_ticks = 0
+        self._enemy_bar_total_ticks = 0
+        self._enemy_bar_max_white = 0
+        self._enemy_bar_sniffed = False
         reason = self.out_of_combat_reason or "unknown"
         self.telemetry.exit_reason = reason
-        self.logger.info("战斗结束: %s", reason)
+        self.logger.info("战斗结束: %s (%s)", reason, classify_reason(reason))
         self.logger.info("战斗遥测: %s", self.telemetry.format_summary())
 
-    # ── 后退保底：战斗超时后按脉冲后退防卡死（动作在低代码里按平台定义） ──
+    # ── 敌方血条：低代码节点「检查敌方血条」（白＝当前血量 / 红＝掉血动画） ──
 
-    def _retreat_send(self, press: bool) -> bool:
-        """运行动作节点「按下后退 / 松开后退」（低代码按 ADB / Win32 分别实现）。"""
-        node = self.RETREAT_PRESS_NODE if press else self.RETREAT_RELEASE_NODE
+    def _observe_enemy_bars(self) -> None:
+        """每 tick 读一次敌方血条：只记账与日志，识别失败不中断战斗。"""
         try:
-            self.context.run_action(node)
+            bar = self.combat_check.read_enemy_bar(self.context, self)
         except Exception:
-            self.logger.exception("后退动作失败: %s", node)
-            return False
-        self._retreat_pressing = press
-        self.logger.debug("后退%s (%s)", "按下" if press else "抬起", node)
-        return True
-
-    def _update_retreat(self) -> None:
-        """超时后按脉冲后退：到点先松开，再按 RETREAT_REPRESS_S 的节奏按一次。"""
-        now = time.monotonic()
-        # 0.0 是「未进战 / 已退战」的哨兵值；不能用 <= 0 判断——monotonic 在刚启动的
-        # 容器上只有几十秒，此刻回推进战时刻会得到负值，会被误当成没进战。
-        if self._combat_started_at == 0.0:
+            self.logger.exception("敌方血条识别失败")
             return
 
-        if self._retreat_pressing and now >= self._retreat_release_at:
-            self._retreat_send(False)
-
-        if not self._retreat_active:
-            if now - self._combat_started_at < self.RETREAT_AFTER_S:
-                return
-            self._retreat_active = True
-            self._retreat_next_press_at = now
+        was_visible = self._enemy_bar_visible
+        visible = bar.visible
+        self._enemy_bar_total_ticks += 1
+        self._enemy_bar_visible = visible
+        self._enemy_bar_white = bar.white_px
+        self._enemy_bar_red = bar.red_px
+        if visible:
+            self._enemy_bar_seen_ticks += 1
+            self._enemy_bar_max_white = max(self._enemy_bar_max_white, bar.white_px)
+            if bar.red_px:
+                self._enemy_bar_red_ticks += 1
+            self._enemy_last_seen = time.monotonic()
+            if not was_visible:
+                self.logger.info(
+                    "敌方血条: 出现（白色像素 %d / 掉血像素 %d）",
+                    bar.white_px,
+                    bar.red_px,
+                )
+        elif was_visible:
             self.logger.info(
-                "战斗已持续 %.0fs，开始脉冲后退防卡死（每次按住 %.1fs，间隔 %.1fs）",
-                now - self._combat_started_at,
-                self.RETREAT_HOLD_S,
-                self.RETREAT_REPRESS_S,
+                "敌方血条: 消失（本场 %d/%d tick 可见）",
+                self._enemy_bar_seen_ticks,
+                self._enemy_bar_total_ticks,
             )
-        if now < self._retreat_next_press_at:
-            return
-        self._retreat_send(True)
-        self._retreat_release_at = now + self.RETREAT_HOLD_S
-        self._retreat_next_press_at = now + self.RETREAT_REPRESS_S
+        if not visible and self.combat_ui_visible:
+            self._sniff_enemy_bar_colors()
 
-    def _release_retreat(self) -> None:
-        """战斗结束：抬起后退（若仍按住）。"""
-        if self._retreat_pressing:
-            self._retreat_send(False)
-            self.logger.debug("战斗结束，抬起后退")
-        self._retreat_active = False
-        self._retreat_pressing = False
-        self._retreat_release_at = 0.0
-        self._retreat_next_press_at = 0.0
-        self._combat_started_at = 0.0
+    def _sniff_enemy_bar_colors(self) -> str:
+        """血条一个色都没认出来时，吐一次 ROI 主色——用来发现还没标定的配色。
+
+        只在本场战斗里跑一次，避免刷屏；异常一律吞掉，不中断战斗。
+        返回采样串（没采样返回空串），便于测试与日志共用同一份结果。
+        """
+        if self._enemy_bar_sniffed or self.frame is None:
+            return ""
+        now = time.monotonic()
+        if now - self._combat_started_at < self.ENEMY_BAR_SNIFF_AFTER_S:
+            return ""
+        self._enemy_bar_sniffed = True
+        try:
+            import numpy as np
+
+            frame = np.asarray(self.frame)
+            x, y, w, h = self.ENEMY_BAR_SNIFF_ROI
+            pixels = frame[y : y + h, x : x + w, :3].reshape(-1, 3)
+            colors, counts = np.unique(pixels, axis=0, return_counts=True)
+            top = np.argsort(-counts)[:6]
+            samples = ", ".join(
+                f"({int(colors[i][2])},{int(colors[i][1])},{int(colors[i][0])})"
+                f"x{int(counts[i])}"
+                for i in top
+            )
+        except Exception:  # 诊断输出失败不该影响战斗
+            self.logger.exception("敌方血条颜色采样失败")
+            return ""
+        self.logger.info(
+            "敌方血条未命中，ROI 主要颜色(RGB): %s —— 若是蓝/粉等未标定配色，把这些值补进节点区间",
+            samples,
+        )
+        return samples
 
     def _capture_frame(self) -> Any:
         """每轮循环截屏一次，供 in_combat / in_outer_interface 等复用。"""
@@ -685,31 +755,121 @@ class CombatTask:
 
     def _check_combat_presence(self) -> str:
         """
-        更新战斗 UI 可见状态并判断是否应退战。
+        三轴合并判定，返回非空即退战。顺序即优先级：
 
-        角色阵亡由游戏自动换人/自动退出；框架不把「瞬时归零」当阵亡，血量
-        持续归零的兜底在 ``CombatCheck.on_combat_check``（provider.py）。
-        这里只看 in_combat（含闪避键连续丢失）→ in_outer_interface → 8 秒丢失超时。
+        1. `outer_interface`：认到「返回主菜单」= 已经回到战斗外界面，先走；
+        2. 界面轴（暂停键 / 闪避键）：快、便宜，但会被遮挡；
+        3. 敌方轴（敌方血条）：语义最直接（还有没有敌人），但有波次空窗。
+
+        **界面轴与敌方轴的合并规则**：界面轴判丢失、但屏幕上敌方血条还在时**不退战**——
+        那多半是大招全屏特效/过场把 HUD 压住了，而不是战斗结束。此时以敌方轴为准，
+        再由硬上限看门狗兜底。两条同时断时以界面轴为准（结算/死亡面板能解释「敌人也没了」，
+        反过来不成立）。
+
+        角色阵亡由游戏自动换人/自动退出；框架不把「瞬时归零」当阵亡，血量持续
+        归零的兜底在 ``CombatCheck.on_combat_check``（provider.py）。
         """
         if self.combat_check.in_combat(self.context, self):
             self.combat_ui_visible = True
             self._last_in_combat_time = time.monotonic()
-            return self._check_dodge_watchdog()
+            self._ui_suppressed = False
+            ui_reason = self._check_dodge_watchdog()
+        else:
+            self.combat_ui_visible = False
+            if self.combat_check.in_outer_interface(self.context, self):
+                return "outer_interface"
+            ui_reason = ""
+            lost_elapsed = time.monotonic() - self._last_in_combat_time
+            if lost_elapsed >= self.combat_ui_lost_timeout:
+                self.logger.info(
+                    "战斗 UI 未命中超时 (%.1f/%.1fs)",
+                    lost_elapsed,
+                    self.combat_ui_lost_timeout,
+                )
+                ui_reason = "combat_ui_lost"
 
-        self.combat_ui_visible = False
+        enemy_reason = self._check_enemy_axis()
+        if not ui_reason:
+            return enemy_reason
+        if enemy_reason:
+            return ui_reason
+        if self.enemy_axis_enabled and self._enemy_bar_visible:
+            if not self._ui_suppressed:
+                self._ui_suppressed = True
+                self.logger.info(
+                    "界面轴判丢失(%s)，但敌方血条仍在（白 %d / 红 %d），判定为遮挡/过场，继续战斗",
+                    ui_reason,
+                    self._enemy_bar_white,
+                    self._enemy_bar_red,
+                )
+            return ""
+        return ui_reason
 
-        if self.combat_check.in_outer_interface(self.context, self):
-            return "outer_interface"
+    def _check_enemy_axis(self) -> str:
+        """
+        敌方轴：本场见过敌方血条、之后连续 `enemy_gone_confirm_s` 没再见 → 敌人没了。
 
-        lost_elapsed = time.monotonic() - self._last_in_combat_time
-        if lost_elapsed >= self.combat_ui_lost_timeout:
-            self.logger.info(
-                "战斗 UI 未命中超时 (%.1f/%.1fs)",
-                lost_elapsed,
-                self.combat_ui_lost_timeout,
+        没见过就不判（模板/分辨率不符时这条轴整场失效，与闪避键同一套保守口径），
+        确认窗口用来吃掉「清完一波 → 下一波刷新」的空窗。
+        **当前默认关闭**（`ENEMY_AXIS_ENABLED = False`）：蓝/粉两种血条色还没标定，
+        先只观察。关掉时这条轴既不退战、也不会去压界面轴。
+        """
+        if not self.enemy_axis_enabled:
+            return ""
+        if self._enemy_last_seen is None:
+            return ""
+        elapsed = time.monotonic() - self._enemy_last_seen
+        if elapsed < self.enemy_gone_confirm_s:
+            return ""
+        self.logger.info(
+            "敌方血条连续 %.1fs 未识别 (阈值 %.1fs)，判定敌人已清空",
+            elapsed,
+            self.enemy_gone_confirm_s,
+        )
+        return "enemy_gone"
+
+    def _check_hard_limit(self) -> str:
+        """硬上限看门狗：单场超过 combat_hard_limit_s 就异常退战，交回低代码。"""
+        if self._combat_started_at == 0.0:
+            return ""
+        elapsed = time.monotonic() - self._combat_started_at
+        if elapsed < self.combat_hard_limit_s:
+            return ""
+        self.logger.warning(
+            "战斗已持续 %.0fs 超过硬上限 %.0fs，异常退战（不播报，交回低代码）",
+            elapsed,
+            self.combat_hard_limit_s,
+        )
+        return "watchdog"
+
+    def _log_axes(self) -> None:
+        """每 AXIS_LOG_INTERVAL_S 打一行三轴状态，排障时一眼看出是哪条轴断的。"""
+        now = time.monotonic()
+        if now - self._axis_log_at < self.AXIS_LOG_INTERVAL_S:
+            return
+        self._axis_log_at = now
+        enemy = (
+            "未见过"
+            if self._enemy_last_seen is None
+            else (
+                f"W={self._enemy_bar_white}/R={self._enemy_bar_red}"
+                f"@{now - self._enemy_last_seen:.0f}s前"
             )
-            return "combat_ui_lost"
-        return ""
+        )
+        dodge = (
+            "未见过"
+            if self._last_dodge_seen_time is None
+            else f"{now - self._last_dodge_seen_time:.0f}s前"
+        )
+        self.logger.debug(
+            "战斗轴: ui=%s(丢失 %.0fs) 闪避键=%s 敌方=%s 我方hp=%s 时长=%.0fs",
+            "T" if self.combat_ui_visible else "F",
+            now - self._last_in_combat_time,
+            dodge,
+            enemy,
+            self.field.hp_current,
+            now - self._combat_started_at if self._combat_started_at else 0.0,
+        )
 
     def _check_dodge_watchdog(self) -> str:
         """

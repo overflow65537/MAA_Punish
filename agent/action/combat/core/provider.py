@@ -30,6 +30,7 @@ import logging
 import re
 import time
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from action.combat.core.notify import notify
@@ -47,13 +48,32 @@ from action.combat.core.team import (
 )
 
 if TYPE_CHECKING:
-    from maa.context import Context
-
     from action.combat.core.session import CombatTask
+    from maa.context import Context
 
 logger = logging.getLogger(__name__)
 
 COMBAT_HP_NODE = "检查血量"
+COMBAT_ENEMY_BAR_NODE = "检查敌方血条"
+COMBAT_ENEMY_BAR_RED_NODE = "检查敌方血条_掉血"
+
+
+@dataclass(frozen=True)
+class EnemyBarReading:
+    """敌方血条一次读数（顶部固定条，全场只有一条）。
+
+    - `white_px`：白色填充的像素数，就是**当前血量**（单调，可与满血基准比）；
+    - `red_px`：红色段的像素数，是**掉血动画**（刚损失的血挂在条上，会自己缩回去）；
+    - `visible`：白或红有一个就算血条还在——低血量时白只剩几十像素，
+      靠红/白任一都能认出敌人还在。
+    """
+
+    white_px: int = 0
+    red_px: int = 0
+
+    @property
+    def visible(self) -> bool:
+        return self.white_px > 0 or self.red_px > 0
 # 血量上限的经验上界：正常玩法（含高难/肉鸽）几乎不会超过 2 万，超过就是串读。
 # 这条同时挡住两个分支里的伪造上限（「0/568455」「0568455」这类），代价是
 # 万一某个模式真的超过 2 万，读数会被当成「读不到」——需要时调大这里即可。
@@ -112,6 +132,15 @@ def parse_hp_max(text: str) -> int | None:
     return parse_hp_pair(text)[1]
 
 
+def _match_count(context: Context, node: str, image: Any) -> int:
+    """ColorMatch 命中的像素数；未命中或结果不带 count 时返回 0。"""
+    result = context.run_recognition(node, image)
+    if not (result and result.hit):
+        return 0
+    best = getattr(result, "best_result", None)
+    return int(getattr(best, "count", 0) or 0)
+
+
 def _hp_text(result: Any) -> str | None:
     """取识别结果里的 OCR 文本；未命中或没有文本时返回 None。"""
     if not (result and getattr(result, "hit", False)):
@@ -162,6 +191,21 @@ class BaseCombatCheck(ABC):
         """读取节点「检查血量」的当前值；未识别或无法解析时返回 None。"""
         current, _ = self.read_hp_pair(context, combat)
         return current
+
+    def read_enemy_bar(self, context: Context, combat: CombatTask) -> EnemyBarReading:
+        """
+        读敌方血条：白＝当前血量、红＝掉血动画。
+
+        两个节点都是 ColorMatch（顶部固定条，真机标定见 pipeline 注释）：
+        `检查敌方血条` 认纯白、`检查敌方血条_掉血` 认深红与粉红。
+        读 `best_result.count`（命中像素数）而不是只看 hit——像素数与填充宽度成正比，
+        所以它同时能回答「敌人还在不在」和「刚才有没有掉血」。
+        """
+        image = self._get_frame(context, combat)
+        return EnemyBarReading(
+            white_px=_match_count(context, COMBAT_ENEMY_BAR_NODE, image),
+            red_px=_match_count(context, COMBAT_ENEMY_BAR_RED_NODE, image),
+        )
 
     def in_outer_interface(self, context: Context, combat: CombatTask) -> bool:
         """是否处于战斗外界面（结算、菜单、大地图等）。仅在 in_combat 未命中时调用。"""

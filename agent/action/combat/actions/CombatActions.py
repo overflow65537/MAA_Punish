@@ -125,8 +125,6 @@ class CombatActions:
         combat = self._combat_task()
         if combat is not None:
             combat.frame = None
-            # 动作间隙顺带推进后退保底的重按节奏（无需线程）
-            combat._update_retreat()
 
     def _run_recognition(
         self,
