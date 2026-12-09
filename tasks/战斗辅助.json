@@ -8,22 +8,13 @@
             "entry": "战斗辅助",
             "option": [
                 "战斗模式",
-                "速通模式",
                 "跳过剧情",
                 "选择人物",
                 "是否使用体力"
             ],
             "pipeline_override": {
-                "速通滑动": {
-                    "enabled": true
-                },
                 "跳过剧情": {
-                    "post_wait_freezes": 500,
-                    "next": [
-                        "确认跳过",
-                        "跳过剧情",
-                        "速通滑动"
-                    ]
+                    "post_wait_freezes": 500
                 }
             },
             "description": "$task.战斗辅助.description",
@@ -45,22 +36,13 @@
                                 "[JumpBack]自动闪避后攻击",
                                 "[JumpBack]战斗重启1",
                                 "[JumpBack]播放剧情",
-                                "[JumpBack]主线跳过",
                                 "[JumpBack]跳过剧情",
                                 "[JumpBack]确认跳过",
                                 "[JumpBack]点击对话",
-                                "[JumpBack]跳过战斗对话_主线",
                                 "[JumpBack]进入战斗",
-                                "[JumpBack]点击空白处关闭_速通",
                                 "[JumpBack]未选人",
                                 "[JumpBack]使用体力",
                                 "[JumpBack]不使用体力",
-                                "[JumpBack]点击作战开始_速通",
-                                "[JumpBack]打开速通开关",
-                                "[JumpBack]从中间开始",
-                                "[JumpBack]战斗准备_速通",
-                                "[JumpBack]点击下一关_剧情",
-                                "[JumpBack]点击下一关",
                                 "[JumpBack]退出战斗"
                             ]
                         }
@@ -80,45 +62,6 @@
             ],
             "type": "select"
         },
-        "速通模式": {
-            "label": "$option.速通模式.label",
-            "type": "switch",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "pipeline_override": {}
-                },
-                {
-                    "name": "No",
-                    "pipeline_override": {
-                        "未选人": {
-                            "enabled": false
-                        },
-                        "点击作战开始_速通": {
-                            "enabled": false
-                        },
-                        "战斗准备_速通": {
-                            "enabled": false
-                        },
-                        "从中间开始": {
-                            "enabled": false
-                        },
-                        "打开速通开关": {
-                            "enabled": false
-                        },
-                        "点击下一关": {
-                            "enabled": false
-                        },
-                        "点击下一关_剧情": {
-                            "enabled": false
-                        },
-                        "退出战斗": {
-                            "enabled": false
-                        }
-                    }
-                }
-            ]
-        },
         "跳过剧情": {
             "label": "$option.跳过剧情.label",
             "type": "switch",
@@ -136,13 +79,7 @@
                         "播放剧情": {
                             "enabled": false
                         },
-                        "跳过战斗对话_主线": {
-                            "enabled": false
-                        },
                         "点击对话": {
-                            "enabled": false
-                        },
-                        "主线跳过": {
                             "enabled": false
                         }
                     }

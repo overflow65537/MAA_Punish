@@ -22,7 +22,6 @@ from action.combat.entry.runner import CombatRunner
 
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.AutoCounter import AutoCounter
-from recognition.exclusives.NextStageRecognition import NextStageRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
@@ -77,11 +76,6 @@ class Agent_PostStop(PostStop):
 
 @AgentServer.custom_action("SiegePickRole")
 class Agent_SiegePickRole(SiegePickRole):
-    pass
-
-
-@AgentServer.custom_recognition("NextStageRecognition")
-class Agent_NextStageRecognition(NextStageRecognition):
     pass
 
 
