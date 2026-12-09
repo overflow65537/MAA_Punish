@@ -495,6 +495,12 @@
         "post_delay": 5000
     },
     "进入战斗_厄愿潮声": {
+        "timeout": 5000,
+        "on_error": [
+            "进入战斗_厄愿潮声",
+            "返回主菜单_err"
+        ],
+        "max_hit": 3,
         "recognition": {
             "type": "And",
             "param": {
@@ -509,6 +515,30 @@
         "post_wait_freezes": {
             "time": 1000,
             "timeout": 2000
+        },
+        "next": [
+            "确认进入作战界面"
+        ]
+    },
+    "确认进入作战界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "进入战斗_厄愿潮声"
+                    ]
+                }
+            }
         }
     },
     "战斗完成_厄愿潮声": {
