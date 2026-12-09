@@ -7,10 +7,7 @@
             ],
             "entry": "战斗辅助",
             "option": [
-                "战斗模式",
-                "跳过剧情",
-                "选择人物",
-                "是否使用体力"
+                "战斗模式"
             ],
             "pipeline_override": {
                 "跳过剧情": {
@@ -42,7 +39,6 @@
                                 "[JumpBack]进入战斗",
                                 "[JumpBack]未选人",
                                 "[JumpBack]使用体力",
-                                "[JumpBack]不使用体力",
                                 "[JumpBack]退出战斗"
                             ]
                         }
@@ -58,180 +54,6 @@
                         }
                     },
                     "label": "$case.战斗模式.持续战斗"
-                }
-            ],
-            "type": "select"
-        },
-        "跳过剧情": {
-            "label": "$option.跳过剧情.label",
-            "type": "switch",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "pipeline_override": {}
-                },
-                {
-                    "name": "No",
-                    "pipeline_override": {
-                        "跳过剧情": {
-                            "enabled": false
-                        },
-                        "播放剧情": {
-                            "enabled": false
-                        },
-                        "点击对话": {
-                            "enabled": false
-                        }
-                    }
-                }
-            ]
-        },
-        "选择人物": {
-            "label": "$option.选择人物.label",
-            "description": "$option.选择人物.description",
-            "cases": [
-                {
-                    "name": "露西亚·逆冕",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "露西亚·逆冕"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.露西亚·逆冕"
-                },
-                {
-                    "name": "露西亚·深红囚影",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "露西亚·深红囚影"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.露西亚·深红囚影"
-                },
-                {
-                    "name": "丽芙·霁梦",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "丽芙·霁梦"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.丽芙·霁梦"
-                },
-                {
-                    "name": "露西亚·誓焰",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "露西亚·誓焰"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.露西亚·誓焰"
-                },
-                {
-                    "name": "比安卡·晖暮",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "比安卡·晖暮"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.比安卡·晖暮"
-                },
-                {
-                    "name": "比安卡·深痕",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "比安卡·深痕"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.比安卡·深痕"
-                },
-                {
-                    "name": "露娜·终焉",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "露娜·终焉"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.露娜·终焉"
-                },
-                {
-                    "name": "维罗妮卡·铮骨",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "维罗妮卡·铮骨"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.维罗妮卡·铮骨"
-                },
-                {
-                    "name": "拉弥亚·深谣",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "拉弥亚·深谣"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.拉弥亚·深谣"
-                },
-                {
-                    "name": "曲·启明",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "曲·启明"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.曲·启明"
-                },
-                {
-                    "name": "里·超刻",
-                    "pipeline_override": {
-                        "选择角色程序": {
-                            "attach": {
-                                "pick": [
-                                    "里·超刻"
-                                ]
-                            }
-                        }
-                    },
-                    "label": "$case.选择人物.里·超刻"
                 }
             ],
             "type": "select"
