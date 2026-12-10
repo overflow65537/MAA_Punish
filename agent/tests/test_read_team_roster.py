@@ -54,6 +54,13 @@ B_NAME, B_CLS = "布偶熊·骇影", "Spectre"
 WINDOW_ORDER = (B_NAME, R_NAME, Y_NAME)
 
 
+@pytest.fixture(autouse=True)
+def _no_close_settle(monkeypatch):
+    import action.basics.ReadTeamRoster as module
+
+    monkeypatch.setattr(module, "CLOSE_WINDOW_SETTLE", 0)
+
+
 def _text(text: str) -> FakeRecognitionResult:
     best = FakeBestResult(box=(100, 300, 200, 40), text=text)
     return FakeRecognitionResult(hit=True, best_result=best, filtered_results=[best])
@@ -254,6 +261,23 @@ class TestRunSuccess:
         assert context.tasker.controller.clicks == [(56, 636), (56, 636)]
         assert _slots(context) == {"R": R_CLS, "B": B_CLS, "Y": Y_CLS}
         assert CLOSE_NODE in context.actions
+
+    def test_close_clicked_again_when_window_still_open(self):
+        """实测偶发：刚读完名字就点 ✕ 被忽略，窗口还在。确认没关就再点一次。"""
+        context = _context(close=make_hit())
+        context.result_seq[CLOSE_NODE] = [make_hit(), make_hit(), make_miss()]
+
+        _run(context)
+
+        assert context.actions.count(CLOSE_NODE) == 2
+
+    def test_close_gives_up_after_limited_tries(self):
+        context = _context(close=make_hit())  # 窗口一直关不掉
+
+        _run(context)
+
+        assert context.actions.count(CLOSE_NODE) == 3
+        assert _slots(context) == {"R": R_CLS, "B": B_CLS, "Y": Y_CLS}
 
     def test_overwrites_stale_value_with_read(self):
         """读取编队是权威：读到别的角色就覆盖旧值（肉鸽局内换人靠这条跟上）。"""

@@ -111,6 +111,8 @@ SLOT_NAME_ROIS: dict[str, tuple[int, int, int, int]] = {
 # 点完按钮到窗口出来要多久没有定论：轮询窗口名单节点比 sleep 固定时长更稳。
 WINDOW_WAIT_TIMEOUT = 3.0
 WINDOW_POLL_INTERVAL = 0.3
+CLOSE_WINDOW_TRIES = 3  # 点 ✕ 后窗口还在就再点
+CLOSE_WINDOW_SETTLE = 0.8  # 点 ✕ 后等窗口收起再确认
 WINDOW_CLICK_RETRY = 1  # 点「更换」后没等到窗口时补点的次数
 
 # 干扰字符：OCR 常把间隔号读成各种空心点，试用的方括号标记也会混进正文。
@@ -568,12 +570,20 @@ class ReadTeamRoster(CustomAction):
         不能用 ``run_task``：节点继承 ``default_pipeline`` 的 ``on_error=返回主菜单_err``，
         窗口没开时识别会一直等到超时（约 20 s），然后整条任务被带回主界面、重进肉鸽
         （实测 15:39 / 18:04 / 21:51 三次，都是点「更换」没弹窗之后）。
-        这里只认一次：窗口不在就什么都不做；点击坐标仍取节点配置，不在代码里写死。
+        窗口不在就什么都不做；点击坐标仍取节点配置，不在代码里写死。
+        点完要确认窗口真的关了：刚读完名字马上点 ✕ 偶尔会被忽略（2026-12-10 实测，读完 0.3 s
+        后点，窗口没关，之后「作战开始」点在窗口后面，窗口里的「当前选择」又被别的确认节点
+        反复点击），所以最多点 CLOSE_WINDOW_TRIES 次。
         """
         try:
-            reco = context.run_recognition(CLOSE_WINDOW_NODE, _screencap(context))
-            if reco is None or not getattr(reco, "hit", False):
-                return
-            context.run_action(CLOSE_WINDOW_NODE)
+            for attempt in range(CLOSE_WINDOW_TRIES):
+                reco = context.run_recognition(CLOSE_WINDOW_NODE, _screencap(context))
+                if reco is None or not getattr(reco, "hit", False):
+                    return  # 窗口不在（或已关掉）
+                if attempt:
+                    _log().info("读取编队: 编队窗口还开着，再点一次关闭（第 %d 次）", attempt + 1)
+                context.run_action(CLOSE_WINDOW_NODE)
+                time.sleep(CLOSE_WINDOW_SETTLE)
+            _log().warning("读取编队: 点了 %d 次关闭，编队窗口仍未关闭", CLOSE_WINDOW_TRIES)
         except Exception:  # noqa: BLE001 - 关不掉也要继续，最坏是下一屏识别被挡
             _log().debug("读取编队: 关闭编队窗口失败", exc_info=True)
