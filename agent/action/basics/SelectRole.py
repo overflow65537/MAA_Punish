@@ -103,6 +103,7 @@ class SelectRole(CustomAction):
             max_pages=int(params.get("max_pages", 16) or 16),
             matrix=bool(params.get("matrix", False)),
             matrix_fallback=bool(params.get("matrix_fallback", False)),
+            rogue4=bool(params.get("rogue4", False)),
             cage=bool(params.get("cage", False)),
         )
         _log().info(

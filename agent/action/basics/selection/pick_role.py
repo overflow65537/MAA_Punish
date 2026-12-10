@@ -94,6 +94,8 @@ class PickRequest:
     """肉鸽 3（矩阵循生）的卡面不同，要用 ``矩阵_`` 前缀的模板。"""
     matrix_fallback: bool = False
     """翻完 max_pages 还没找到时，从"有矩阵模板的角色"里随机挑一个按名字找。"""
+    rogue4: bool = False
+    """肉鸽 4（寒境曙光）的卡面也另有一版渲染，要用 ``肉鸽4_`` 前缀的模板。"""
     cage: bool = False
     """囚笼模式：点卡前先读卡下方的次数条，次数为 0 / 不可用就不点。"""
     power: int | None = None
@@ -288,15 +290,20 @@ class RolePicker:
         if not role:
             self.logger.error("PickRole: 角色表里没有 %s", request.target)
             return PickResult(False)
-        if not templates_for(role, request.matrix):
-            self.logger.error(
-                "PickRole: %s 没有%s模板", request.target, "矩阵" if request.matrix else "普通"
-            )
+        if not templates_for(role, request.matrix, request.rogue4):
+            kind = "肉鸽4" if request.rogue4 else ("矩阵" if request.matrix else "普通")
+            self.logger.error("PickRole: %s 没有%s模板", request.target, kind)
             return PickResult(False)
         want_trial = TRIAL_SUFFIX in request.target
         cards = resolve_cards(
             self.context,
-            probe_roles(self.context, {role_key: role}, image, matrix=request.matrix),
+            probe_roles(
+                self.context,
+                {role_key: role},
+                image,
+                matrix=request.matrix,
+                rogue4=request.rogue4,
+            ),
             image,
             logger=self.logger,
             # 找本体时那一档候选用不上，省掉角标识别；点完读不到详情面板时也不补
@@ -346,7 +353,7 @@ class RolePicker:
 
     def _pick_by_power(self, image: Any, request: PickRequest) -> PickResult:
         scored: list[tuple[int, Any]] = []
-        for box in self._page_boxes(image, request.matrix):
+        for box in self._page_boxes(image, request.matrix, request.rogue4):
             power = self._read_power(image, box)
             if power is not None:
                 scored.append((power, box))
@@ -366,7 +373,7 @@ class RolePicker:
         老角色压过新角色"（肉鸽里就是这么选错的：艾拉 5606 压过超刻 1794）。
         """
         cards_by_role: dict[str, list[tuple[int, Any]]] = {}
-        for role_key, box in self._page_cards(image, request.matrix):
+        for role_key, box in self._page_cards(image, request.matrix, request.rogue4):
             if TRIAL_SUFFIX in role_key and not request.allow_trial:
                 continue
             power = self._read_power(image, box)
@@ -447,7 +454,11 @@ class RolePicker:
     def _matrix_fallback(self, request: PickRequest) -> PickResult:
         """矩阵兜底：从"有矩阵模板的角色"（= 旧白名单 7 人）里随机挑一个，按名字找。"""
         candidates = [
-            name for name, role in self.roles.items() if templates_for(role, matrix=True)
+            name
+                for name, role in self.roles.items()
+                if templates_for(
+                    role, matrix=request.matrix, rogue4=request.rogue4
+                )
         ]
         if not candidates:
             self.logger.error("PickRole: 没有任何角色带矩阵模板，无法兜底")
@@ -484,7 +495,7 @@ class RolePicker:
     # -- 读屏 ---------------------------------------------------------
 
     def _page_cards(
-        self, image: Any, matrix: bool = False
+        self, image: Any, matrix: bool = False, rogue4: bool = False
     ) -> list[tuple[str, tuple[int, int, int, int]]]:
         """当前页每张卡的 (显示名, 框)，按屏幕从上到下、按位置去重。
 
@@ -499,7 +510,9 @@ class RolePicker:
         ``page_cards.resolve_cards`` 会按试用角标把它认回来，所以这里一页能同时给出
         本体和试用两张卡——丢的正是其中一张的时候，靠这个补。
         """
-        probes = probe_roles(self.context, self.roles, image, matrix=matrix)
+        probes = probe_roles(
+            self.context, self.roles, image, matrix=matrix, rogue4=rogue4
+        )
         cards = resolve_cards(
             self.context,
             probes,
@@ -511,10 +524,10 @@ class RolePicker:
         return [(card.name, card.box) for card in cards]
 
     def _page_boxes(
-        self, image: Any, matrix: bool = False
+        self, image: Any, matrix: bool = False, rogue4: bool = False
     ) -> list[tuple[int, int, int, int]]:
         """当前页所有"像角色卡"的位置（只关心位置时用）。"""
-        return [box for _role_key, box in self._page_cards(image, matrix)]
+        return [box for _role_key, box in self._page_cards(image, matrix, rogue4)]
 
     def _read_detail_name(self) -> str:
         """从右侧详情面板读当前选中角色的名字（短名匹配回角色表全名）。"""
@@ -674,13 +687,15 @@ class RolePicker:
             ).wait()
         self._wait_settled()
 
-    def _element_templates(self, element: str, matrix: bool) -> list[str]:
+    def _element_templates(
+        self, element: str, matrix: bool, rogue4: bool = False
+    ) -> list[str]:
         """该属性下所有角色的模板（用来在一页里认出"任意一张卡"）。"""
         templates: list[str] = []
         for role in self.roles.values():
             if element_of(role) != element:
                 continue
-            templates.extend(templates_for(role, matrix))
+            templates.extend(templates_for(role, matrix, rogue4))
         return templates
 
     def _direction_hint(self, image: Any, request: PickRequest) -> str | None:
@@ -693,7 +708,9 @@ class RolePicker:
             return None
         if not request.element or self._hints_left <= 0:
             return None
-        templates = self._element_templates(request.element, request.matrix)
+        templates = self._element_templates(
+            request.element, request.matrix, request.rogue4
+        )
         if not templates:
             return None
 

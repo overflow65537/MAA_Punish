@@ -31,7 +31,9 @@ def base_name(name: str | None) -> str:
     return (name or "").replace(TRIAL_SUFFIX, "").strip()
 
 
-def templates_for(role_info: dict, matrix: bool = False) -> list[str]:
+def templates_for(
+    role_info: dict, matrix: bool = False, rogue4: bool = False
+) -> list[str]:
     """按界面取模板子集。
 
     角色表里带 ``矩阵_`` 前缀的模板是**肉鸽 3（矩阵循生）卡面**专用，
@@ -42,9 +44,16 @@ def templates_for(role_info: dict, matrix: bool = False) -> list[str]:
     就是"认不出来"，宁可跳过也不要拿普通模板去误配。
     """
     paths = [p for p in (role_info or {}).get("template", []) if isinstance(p, str)]
+    if rogue4:
+        # 肉鸽4（寒境曙光）选人页的卡面另有一版渲染，也要独立模板
+        return [p for p in paths if "肉鸽4_" in p]
     if matrix:
         return [p for p in paths if "矩阵_" in p]
-    return [p for p in paths if "矩阵_" not in p and "矩阵队伍_" not in p]
+    return [
+        p
+        for p in paths
+        if "矩阵_" not in p and "矩阵队伍_" not in p and "肉鸽4_" not in p
+    ]
 
 
 @dataclass(frozen=True)

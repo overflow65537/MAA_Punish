@@ -42,6 +42,8 @@ DEFAULT_IMAGE_ROOT = Path("resource/base/image/人物索引")
 # 差这么多是因为两个界面把同一张立绘画成了不同大小，不能共用一个数。
 DEFAULT_SCALE = 0.955
 DEFAULT_PREFIX = "矩阵队伍_"
+# 所有产出物的文件名前缀：既是「不是源」的判据，也是备份/清理时的识别依据。
+PRODUCT_PREFIXES = ("矩阵_", "矩阵队伍_", "肉鸽4_")
 SCALE_RANGE = (0.80, 1.12)
 SCALE_STEP = 0.0025
 GREEN = (0, 255, 0)
@@ -124,18 +126,31 @@ def find_standard(role_dir: Path) -> Path | None:
 
 
 def matrix_sources(role_dir: Path, prefix: str) -> list[tuple[Path, str]]:
-    """一个角色要出的读编队模板：[(源标准模板, 产出文件名)]。
+    """一个角色要出的模板：[(源标准模板, 产出文件名)]。
 
     命名规则就一条：``前缀`` + 标准文件名，例如
     ``深痕_终解.png → 矩阵队伍_深痕_终解.png``。
     """
     out = []
     for src in sorted(role_dir.glob("*.png")):
-        # 任何 矩阵 前缀的都是产出物，不是标准模板；漏掉这条会生成
-        # 矩阵队伍_矩阵队伍_xxx.png 这种套娃文件。
-        if src.stem.startswith("矩阵"):
+        # 所有产出前缀都不是源；漏掉任何一条都会生成 前缀+前缀+xxx 的套娃文件。
+        if src.stem.startswith(PRODUCT_PREFIXES):
             continue
         out.append((src, f"{prefix}{src.name}"))
+    return out
+
+
+def paint_badge_mask(img: Image.Image, card_ref: int = 95) -> Image.Image:
+    """把「试玩」角标所在的左上角涂绿，交给 green_mask 忽略。
+
+    角标是界面上固定大小的元素：以 95x95 的卡面为基准，实测占 (0,6) 起 52x17；
+    这里按 55x27 涂（留 1~3px 余量），再按模板自身的尺寸等比换算。
+    实测收益（2026-12 寒境曙光选人页）：比安卡·晖暮 0.6483 → 0.8557。
+    """
+    out = img.copy()
+    rw = max(1, round(55 * img.size[0] / card_ref))
+    rh = max(1, round(27 * img.size[1] / card_ref))
+    ImageDraw.Draw(out).rectangle([0, 0, rw - 1, rh - 1], fill=GREEN)
     return out
 
 
@@ -187,6 +202,11 @@ def main() -> int:
         "--skip-existing",
         action="store_true",
         help="目标文件已存在就跳过（给卡面补缺口时用，避免盖掉手裁的模板）",
+    )
+    ap.add_argument(
+        "--badge-mask",
+        action="store_true",
+        help="左上角涂绿盖住「试玩」角标（卡面会带试玩标记的界面用这个）",
     )
     ap.add_argument("--image-root", type=Path, default=DEFAULT_IMAGE_ROOT)
     ap.add_argument(
@@ -260,6 +280,8 @@ def main() -> int:
             img = Image.open(src).convert("RGB")
             rect = green_rect_of(img)
             new = repaint_green_tl(scale_template(img, scale), img.size, rect)
+            if args.badge_mask:
+                new = paint_badge_mask(new)
             dest.parent.mkdir(parents=True, exist_ok=True)
             new.save(dest)
             written.append(dest_name)

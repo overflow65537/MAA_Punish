@@ -137,6 +137,7 @@ def probe_roles(
     image: Any,
     *,
     matrix: bool = False,
+    rogue4: bool = False,
 ) -> list[RoleProbe]:
     """每个角色跑一次卡面模板，拿回"过阈值的命中"和"没过阈值的候选"。
 
@@ -144,7 +145,7 @@ def probe_roles(
     """
     probes: list[RoleProbe] = []
     for role_key, role in roles.items():
-        templates = templates_for(role, matrix)
+        templates = templates_for(role, matrix, rogue4)
         if not templates:
             continue
         reco = context.run_recognition(

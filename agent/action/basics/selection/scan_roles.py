@@ -52,6 +52,8 @@ class ScanRequest:
     cache_prefix: str = ""
     matrix: bool = False
     """肉鸽 3（矩阵循生）的卡面不同，要用 ``矩阵_`` 前缀的模板。"""
+    rogue4: bool = False
+    """肉鸽 4（寒境曙光）的卡面也另有一版渲染，要用 ``肉鸽4_`` 前缀的模板。"""
     read_power: bool = False
     """同时读战力：选人列表按战力降序，缓存下来给"目标在上还是在下"做判据（#186）。"""
     restore_top: bool = True
@@ -99,7 +101,7 @@ class RoleScanner:
                 break
             started = time.time()
             image = self._screencap()
-            cards = self._read_page(image, pending, request.matrix)
+            cards = self._read_page(image, pending, request.matrix, request.rogue4)
             pages += 1
             new_hits: list[PageCard] = []
             for card in cards:
@@ -184,6 +186,7 @@ class RoleScanner:
         image: Any,
         roles: Mapping[str, Mapping[str, Any]],
         matrix: bool = False,
+        rogue4: bool = False,
     ) -> list[PageCard]:
         """认出当前页的卡，按屏幕从上到下排序。
 
@@ -196,7 +199,7 @@ class RoleScanner:
         （只在框架 0.5 收集线以上的 ``all_results`` 里），``page_cards.resolve_cards``
         会按试用角标把它认回来——丢的正是其中一张的时候，靠这个补。
         """
-        probes = probe_roles(self.context, roles, image, matrix=matrix)
+        probes = probe_roles(self.context, roles, image, matrix=matrix, rogue4=rogue4)
         return resolve_cards(self.context, probes, image, logger=self.logger)
 
     def _read_cage(self, image: Any, box: Any) -> int:
