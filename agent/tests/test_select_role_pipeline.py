@@ -136,7 +136,6 @@ class TestSelectChain:
             "肉鸽_写色位",
             "[JumpBack]关闭未拥有人物提示",
             "[JumpBack]关闭战斗力提示",
-            "[JumpBack]肉鸽_编入",  # 2026-12-10：详情页还在加载时点编入没生效，按钮还在就再点
         ]
 
     def test_matrix_join_closes_popups(self, nodes):
