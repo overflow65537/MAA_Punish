@@ -40,11 +40,17 @@ UID_NODE = "个人主页_读UID"
 LEVEL_NODE = "个人主页_读等级"
 RANK_NODE = "个人主页_读勋阶"
 
-# TODO(标定): 以下 ROI 待 1280×720 真机标定个人主页界面后填入。
-# 位置按 [x, y, w, h]，基准 1280×720，MAA 运行时自动缩放。
-UID_ROI: tuple[int, int, int, int] = (0, 0, 1, 1)
-LEVEL_ROI: tuple[int, int, int, int] = (0, 0, 1, 1)
-RANK_ROI: tuple[int, int, int, int] = (0, 0, 1, 1)
+# ROI 标定（1280×720 基准，2026-12-10 真机 OCR 实测；MAA 运行时自动缩放）。
+#
+# 个人主页（角色信息）界面：
+#   - UID：「识别码：24527703」在右侧信息栏，OCR 把它当成一整块文本，
+#     所以 ROI 要框住整行（标签 + 数字），Python 侧再提取数字串。
+#   - 等级：中间圆圈里的大数字。
+#   - 勋阶：圆圈里等级下方那行美术字（"GRAY RAVEN" / "零级"），
+#     OCR 会拆成几块且读不准，读不到只告警。
+UID_ROI: tuple[int, int, int, int] = (980, 194, 224, 40)
+LEVEL_ROI: tuple[int, int, int, int] = (340, 205, 195, 175)
+RANK_ROI: tuple[int, int, int, int] = (355, 338, 125, 52)
 
 # 低代码导航链入口。
 ENTER_PROFILE_TASK = "进入个人主页"
