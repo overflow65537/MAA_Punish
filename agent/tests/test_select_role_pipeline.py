@@ -136,7 +136,7 @@ class TestSelectChain:
             "肉鸽_写色位",
             "[JumpBack]关闭未拥有人物提示",
             "[JumpBack]关闭战斗力提示",
-            "[JumpBack]肉鸽_编入",  # 2026-12-10：点击前等 1.5 秒，按钮还在就再点一次兜底
+            "肉鸽_编入",  # 2026-12-10：点击前等 1.5 秒，按钮还在就直接跳回自己再点一次（不用 JumpBack）
         ]
 
     def test_matrix_join_closes_popups(self, nodes):
