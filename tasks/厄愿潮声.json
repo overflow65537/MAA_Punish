@@ -9,7 +9,8 @@
             "option": [
                 "选择难度",
                 "调查团组建",
-                "厄愿潮声打通关"
+                "厄愿潮声打通关",
+                "厄愿潮声优先战斗"
             ],
             "pipeline_override": {
                 "检查主界面2": {
@@ -209,6 +210,34 @@
                                 "[JumpBack]载入中",
                                 "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
                                 "[JumpBack]意外点击_选择人物"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "No"
+                }
+            ]
+        },
+        "厄愿潮声优先战斗": {
+            "label": "$option.厄愿潮声优先战斗.label",
+            "description": "$option.厄愿潮声优先战斗.description",
+            "type": "switch",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "肉鸽内部_厄愿潮声": {
+                            "next": [
+                                "肉鸽失败_厄愿潮声",
+                                "[JumpBack]点击继续",
+                                "[JumpBack]战斗事件_厄愿潮声",
+                                "[JumpBack]对话事件_厄愿潮声",
+                                "[JumpBack]特殊事件_厄愿潮声",
+                                "[JumpBack]商店事件_厄愿潮声",
+                                "[JumpBack]BOSS战_厄愿潮声",
+                                "[JumpBack]战斗完成_厄愿潮声"
                             ]
                         }
                     }
