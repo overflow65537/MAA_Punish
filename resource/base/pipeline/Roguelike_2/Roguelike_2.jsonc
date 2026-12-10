@@ -473,7 +473,8 @@
             "[JumpBack]进入战斗_厄愿潮声",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
-            "[JumpBack]意外点击_选择人物"
+            "[JumpBack]意外点击_选择人物",
+            "[JumpBack]战斗卡片未选中_厄愿潮声"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.战斗事件_厄愿潮声"
@@ -516,11 +517,142 @@
             "[JumpBack]进入战斗_厄愿潮声",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
-            "[JumpBack]意外点击_选择人物"
+            "[JumpBack]意外点击_选择人物",
+            "[JumpBack]困难战斗卡片未选中_厄愿潮声"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.战斗事件_厄愿潮声"
         }
+    },
+    "战斗卡片未选中_厄愿潮声": {
+        "doc": "点了战斗卡片却没选中（2026-12-10 14:50：「下一步」后 0.5 秒就点，地图还在切换，没出「确认选择」，一直干等）。还在地图上（章节名在）、还能看到图标：先等 1.5 秒，再看要不要补点。",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    228,
+                                    120,
+                                    963,
+                                    131
+                                ],
+                                "template": [
+                                    "厄愿潮声/战斗.png",
+                                    "厄愿潮声/困难战斗.png"
+                                ],
+                                "green_mask": true,
+                                "order_by": "Score"
+                            }
+                        }
+                    },
+                    "肉鸽内部_厄愿潮声"
+                ],
+                "box_index": 0
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "战斗卡片补点_厄愿潮声",
+            "进入战斗_厄愿潮声",
+            "战斗卡片_继续等待_厄愿潮声"
+        ]
+    },
+    "战斗卡片补点_厄愿潮声": {
+        "doc": "「确认选择」还没出来：再点一次上一步认到的战斗图标。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    183,
+                    469,
+                    972,
+                    101
+                ],
+                "expected": [
+                    "确认选择",
+                    "确认",
+                    "选择"
+                ]
+            }
+        },
+        "inverse": true,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": "战斗卡片未选中_厄愿潮声"
+            }
+        },
+        "post_delay": 1000
+    },
+    "困难战斗卡片未选中_厄愿潮声": {
+        "doc": "点了困难战斗卡片却没选中（2026-12-10 14:50：「下一步」后 0.5 秒就点，地图还在切换，没出「确认选择」，一直干等）。还在地图上（章节名在）、还能看到图标：先等 1.5 秒，再看要不要补点。",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    228,
+                                    120,
+                                    963,
+                                    131
+                                ],
+                                "template": [
+                                    "厄愿潮声/困难战斗.png"
+                                ],
+                                "green_mask": true,
+                                "order_by": "Score"
+                            }
+                        }
+                    },
+                    "肉鸽内部_厄愿潮声"
+                ],
+                "box_index": 0
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "困难战斗卡片补点_厄愿潮声",
+            "进入战斗_厄愿潮声",
+            "战斗卡片_继续等待_厄愿潮声"
+        ]
+    },
+    "困难战斗卡片补点_厄愿潮声": {
+        "doc": "「确认选择」还没出来：再点一次上一步认到的困难战斗图标。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    183,
+                    469,
+                    972,
+                    101
+                ],
+                "expected": [
+                    "确认选择",
+                    "确认",
+                    "选择"
+                ]
+            }
+        },
+        "inverse": true,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": "困难战斗卡片未选中_厄愿潮声"
+            }
+        },
+        "post_delay": 1000
+    },
+    "战斗卡片_继续等待_厄愿潮声": {
+        "doc": "补点检查都不命中时什么也不做，回到战斗事件接着等。"
     },
     "意外点击_选择人物": {
         "recognition": {
