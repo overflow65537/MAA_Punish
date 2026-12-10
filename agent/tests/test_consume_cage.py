@@ -56,15 +56,19 @@ def _context(
     node_attach: dict | None = None,
     prefix_nodes: dict | None = None,
     cage: bool = True,
+    prefix: str | None = "main",
 ) -> tuple[FakeContext, object]:
     path = tmp_path / "box_cache.json"
     save(path, BoxCache(elements={"ice": list(cards)}))
-    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
 
     node_data: dict = {
         TEAM_ROSTER_NODE: {"attach": roster if roster is not None else _roster()},
         NODE: {"attach": dict(node_attach or {})},
     }
+    # 缓存前缀现在由 UID 模块写进「检查UID」节点；默认给一份，模拟已识别。
+    if prefix:
+        node_data["检查UID"] = {"attach": {"cache_prefix": prefix}}
     for node, attach in (prefix_nodes or {}).items():
         node_data[node] = {"attach": attach}
     if cage:
@@ -209,7 +213,7 @@ class TestConsumeCage:
 
     def test_missing_cache_file_does_not_create_one(self, tmp_path, monkeypatch):
         path = tmp_path / "box_cache.json"
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         context = FakeContext(
             node_data={
                 TEAM_ROSTER_NODE: {"attach": _roster(names={"R": R_NAME}, cls={"R": R_CLS, "Y": "", "B": ""})},
@@ -228,7 +232,7 @@ class TestConsumeCage:
         path = tmp_path / "main_box_cache.json"
         save(path, BoxCache(elements={"ice": [Card(R_NAME, cage=3)]}))
         monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: (seen.append(prefix), path)[1]
+            box_cache, "cache_path", lambda prefix=None, **kw: (seen.append(prefix), path)[1]
         )
         context = FakeContext(
             node_data={

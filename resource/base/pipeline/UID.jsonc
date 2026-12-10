@@ -1,0 +1,205 @@
+{
+    // UID 识别链：导航全部在低代码（pipeline），Python 只做最后一步——识别取值与保存。
+    //
+    // 分工（维护者要求）：
+    // - 低代码：切界面、点按钮、找位置、OCR（把文本写进节点 attach）；
+    // - Python（CheckUID）：读 attach、校验 UID、派生前缀、注入消费节点。
+    //
+    // ROI 基准 1280×720，MAA 运行时自动缩放。
+    // TODO(标定): 以下 ROI 待个人主页界面真机标定后填入。个人主页入口、UID、
+    // 等级、勋阶、返回按钮五处都要标；标完记得同步 CheckUID.py 里的常量。
+
+    "进入个人主页": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "next": [
+            "个人主页_找入口"
+        ]
+    },
+    "个人主页_找入口": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 主界面上的个人主页入口
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "expected": [
+                    "个人主页"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "rate_limit": 1000,
+        "timeout": 3000,
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 5000
+        },
+        "next": [
+            "个人主页_确认进入"
+        ]
+    },
+    "个人主页_确认进入": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "个人主页_读UID",
+                    "个人主页_读等级"
+                ]
+            }
+        },
+        "timeout": 3000,
+        "next": [
+            "个人主页_读UID"
+        ]
+    },
+    "个人主页_读UID": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 个人主页上的 UID 显示区域
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "timeout": 2000,
+        "next": [
+            "个人主页_读等级"
+        ]
+    },
+    "个人主页_读等级": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 个人主页上的等级显示区域
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "timeout": 2000,
+        "next": [
+            "个人主页_读勋阶"
+        ]
+    },
+    "个人主页_读勋阶": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 个人主页上的勋阶显示区域
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "timeout": 2000,
+        "next": [
+            "个人主页_退出"
+        ]
+    },
+    "个人主页_退出": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 个人主页的返回按钮
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "expected": [
+                    "返回"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "timeout": 3000,
+        "next": [
+            "个人主页_确认退出"
+        ]
+    },
+    "个人主页_确认退出": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // TODO(标定): 主界面标志（与 Start_up.jsonc 的「检查主界面」保持一致）
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "timeout": 2000,
+        "next": []
+    },
+    "检查UID": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "CheckUID"
+            }
+        },
+        "max_hit": 1,
+        "next": []
+    },
+    "预热UID": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "CheckUID",
+                "custom_action_param": {
+                    "warmup": true
+                }
+            }
+        },
+        "max_hit": 1,
+        "next": [
+            "切换主界面状态",
+            "空任务"
+        ]
+    }
+}

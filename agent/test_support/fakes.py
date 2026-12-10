@@ -40,6 +40,9 @@ class FakeController:
     image: bytes = b"fake"
     image_seq: list = field(default_factory=list)
     screencap_count: int = 0
+    # 控制器标识：UID 模块按 info["type"] 分支取硬件码
+    info: dict[str, Any] = field(default_factory=lambda: {"type": "adb", "adb_serial": "test-serial"})
+    uuid: str = "fake-uuid"
 
     def post_screencap(self) -> FakeJob:
         self.screencap_count += 1
@@ -81,6 +84,15 @@ class FakeContext:
     actions: list[str] = field(default_factory=list)
     tasks: list[str] = field(default_factory=list)
     tasker: FakeTasker = field(default_factory=FakeTasker)
+    # 缓存前缀现在由 UID 模块写进「检查UID」节点。默认给一份，模拟"已识别"；
+    # 测"前缀缺失"的行为时显式传空串。
+    uid_prefix: str = "main"
+
+    def __post_init__(self) -> None:
+        if self.uid_prefix:
+            node = self.node_data.setdefault("检查UID", {})
+            attach = node.setdefault("attach", {})
+            attach.setdefault("cache_prefix", self.uid_prefix)
 
     def run_recognition(
         self,

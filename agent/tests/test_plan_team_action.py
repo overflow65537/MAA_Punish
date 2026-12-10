@@ -28,7 +28,7 @@ def _argv(param: dict | None = None, node_name: str = "计划队伍") -> SimpleN
 
 
 def _patch_cache(monkeypatch, path):
-    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
     return path
 
 

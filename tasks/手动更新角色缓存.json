@@ -5,9 +5,16 @@
             "group": [
                 "tools"
             ],
-            "entry": "缓存角色",
+            "entry": "检查UID",
             "description": "$task.手动更新角色缓存.description",
-            "label": "$task.手动更新角色缓存"
+            "label": "$task.手动更新角色缓存",
+            "pipeline_override": {
+                "检查UID": {
+                    "next": [
+                        "缓存角色"
+                    ]
+                }
+            }
         }
     ],
     "option": {}

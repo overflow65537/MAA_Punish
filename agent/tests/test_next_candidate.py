@@ -42,7 +42,7 @@ def _context(
 ) -> FakeContext:
     path = tmp_path / "box_cache.json"
     save(path, BoxCache(elements={"ice": list(cards)}))
-    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+    monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
 
     node_data: dict = {
         "计划队伍": {
@@ -181,7 +181,7 @@ class TestNextCandidate:
 
     def test_empty_cache_fails(self, tmp_path, monkeypatch):
         path = tmp_path / "box_cache.json"
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         context = FakeContext(node_data={"选人_R": {"attach": {"picked": ATTACKER_ICE}}})
 
         result = NextCandidate().run(context, _argv({"slot": "R", "source": "选人_R"}))
@@ -245,7 +245,7 @@ class TestNextCandidate:
         path = tmp_path / "main_box_cache.json"
         save(path, BoxCache(elements={"ice": [Card(TANK), Card(TANK2)]}))
         monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: (seen.append(prefix), path)[1]
+            box_cache, "cache_path", lambda prefix=None, **kw: (seen.append(prefix), path)[1]
         )
         context = FakeContext(
             node_data={

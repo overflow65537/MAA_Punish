@@ -125,7 +125,7 @@ class _Arg(SimpleNamespace):
 class TestAnalyze:
     def _ctx(self, tmp_path, monkeypatch, attach=None) -> FakeContext:
         monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: tmp_path / "box_cache.json"
+            box_cache, "cache_path", lambda prefix=None, **kw: tmp_path / "box_cache.json"
         )
         return FakeContext(node_data={"检查box缓存": {"attach": attach or {}}})
 
@@ -161,14 +161,18 @@ class TestAnalyze:
         assert result.detail["reason"] == "stale"
 
     def test_cache_prefix_from_attach(self, tmp_path, monkeypatch):
+        """前缀优先读「检查UID」；没有时按消费节点顺序兜底。"""
         seen: dict[str, str | None] = {}
 
-        def fake_path(prefix=None):
+        def fake_path(prefix=None, **kw):
             seen["prefix"] = prefix
             return tmp_path / "box_cache.json"
 
         monkeypatch.setattr(box_cache, "cache_path", fake_path)
-        ctx = FakeContext(node_data={"检查box缓存": {"attach": {"cache_prefix": "账号1"}}})
+        ctx = FakeContext(
+            node_data={"检查box缓存": {"attach": {"cache_prefix": "账号1"}}},
+            uid_prefix="",
+        )
 
         BoxCacheFresh().analyze(
             ctx, _Arg(node_name="检查box缓存", custom_recognition_param=json.dumps({}))

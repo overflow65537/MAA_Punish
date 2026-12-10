@@ -6,12 +6,19 @@
                 "daily"
             ],
             "default_check": true,
-            "entry": "纷争战区",
+            "entry": "检查UID",
             "option": [
                 "自行选择编队_战区"
             ],
             "description": "$task.纷争战区.description",
-            "label": "$task.纷争战区"
+            "label": "$task.纷争战区",
+            "pipeline_override": {
+                "检查UID": {
+                    "next": [
+                        "纷争战区"
+                    ]
+                }
+            }
         }
     ],
     "option": {

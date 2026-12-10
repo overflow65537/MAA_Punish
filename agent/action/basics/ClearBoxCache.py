@@ -17,16 +17,12 @@
 
 from __future__ import annotations
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.cache import cache_path
 from action.basics.selection.logging_util import get_logger
-from action.basics.selection.params import first_attach_value
-
-
-CACHE_PREFIX_NODES = ("检查box缓存", "扫描角色", "选人_R")
+from action.basics.uid_cache import get_cache_prefix
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 
 class ClearBoxCache(CustomAction):
@@ -35,9 +31,9 @@ class ClearBoxCache(CustomAction):
     @guarded
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         log = get_logger(__name__)
-        prefix = str(
-            first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "") or ""
-        ).strip()
+        # 前缀来自 UID 模块；取不到就失败——不知道当前账号时不能删缓存，
+        # 更不能退而删公共的 box_cache.json（那是别的账号的）。
+        prefix = get_cache_prefix(context)
         path = cache_path(prefix or None)
         if path.exists():
             path.unlink()

@@ -96,29 +96,35 @@ class TestWritebackCage:
     def test_does_nothing_when_cage_is_off(self, monkeypatch):
         touched: list[str | None] = []
         monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: touched.append(prefix)
+            box_cache, "cache_path", lambda prefix=None, **kw: touched.append(prefix)
         )
 
-        SelectRole._writeback_cage({}, PickResult(True, R_NAME, observed={R_NAME: 0}))
+        SelectRole._writeback_cage(
+            FakeContext(), {}, PickResult(True, R_NAME, observed={R_NAME: 0})
+        )
 
         assert touched == []
 
     def test_does_nothing_without_observations(self, monkeypatch):
         touched: list[str | None] = []
         monkeypatch.setattr(
-            box_cache, "cache_path", lambda prefix=None: touched.append(prefix)
+            box_cache, "cache_path", lambda prefix=None, **kw: touched.append(prefix)
         )
 
-        SelectRole._writeback_cage({"cage": True}, PickResult(True, R_NAME))
+        SelectRole._writeback_cage(
+            FakeContext(), {"cage": True}, PickResult(True, R_NAME)
+        )
 
         assert touched == []
 
     def test_writes_measured_count(self, tmp_path, monkeypatch):
         path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
 
         SelectRole._writeback_cage(
-            {"cage": True}, PickResult(True, "", observed={R_NAME: 0})
+            FakeContext(),
+            {"cage": True},
+            PickResult(True, "", observed={R_NAME: 0}),
         )
 
         assert box_cache.load(path).find(R_NAME).cage == 0
@@ -126,9 +132,11 @@ class TestWritebackCage:
     def test_does_not_zero_the_picked_role(self, tmp_path, monkeypatch):
         """选中的角色不再被清零——那一步现在归「战斗结束」。"""
         path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
 
-        SelectRole._writeback_cage({"cage": True}, PickResult(True, R_NAME))
+        SelectRole._writeback_cage(
+            FakeContext(), {"cage": True}, PickResult(True, R_NAME)
+        )
 
         assert box_cache.load(path).find(R_NAME).cage == 3
 
@@ -138,10 +146,11 @@ class TestWritebackCage:
         monkeypatch.setattr(
             box_cache,
             "cache_path",
-            lambda prefix=None: (seen.append(prefix), path)[1],
+            lambda prefix=None, **kw: (seen.append(prefix), path)[1],
         )
 
         SelectRole._writeback_cage(
+            FakeContext(),
             {"cage": True, "cache_prefix": "main"},
             PickResult(True, "", observed={R_NAME: 2}),
         )
@@ -151,10 +160,12 @@ class TestWritebackCage:
 
     def test_role_missing_from_cache_is_ignored(self, tmp_path, monkeypatch):
         path = _cache(tmp_path, {"fire": [Card("里·超刻", cage=3)]})
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
 
         SelectRole._writeback_cage(
-            {"cage": True}, PickResult(True, "", observed={R_NAME: 0})
+            FakeContext(),
+            {"cage": True},
+            PickResult(True, "", observed={R_NAME: 0}),
         )
 
         assert box_cache.load(path).find("里·超刻").cage == 3  # 其它角色不受影响
