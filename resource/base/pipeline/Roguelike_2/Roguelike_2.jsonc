@@ -218,6 +218,7 @@
         "next": [
             "肉鸽失败_厄愿潮声",
             "[JumpBack]点击继续",
+            "[JumpBack]困难战斗事件_厄愿潮声",
             "[JumpBack]对话事件_厄愿潮声",
             "[JumpBack]特殊事件_厄愿潮声",
             "[JumpBack]商店事件_厄愿潮声",
@@ -448,6 +449,49 @@
                 ],
                 "template": [
                     "厄愿潮声/战斗.png",
+                    "厄愿潮声/困难战斗.png"
+                ],
+                "green_mask": true,
+                "order_by": "Score"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "timeout": 300000,
+        "rate_limit": 0,
+        "next": [
+            "战斗完成_厄愿潮声",
+            "战斗失败_厄愿潮声",
+            "[JumpBack]重启_寒境曙光",
+            "[JumpBack]跳过战斗对话",
+            "[JumpBack]点击继续",
+            "[JumpBack]战斗中",
+            "[JumpBack]未选人_寒境曙光",
+            "[JumpBack]作战开始",
+            "[JumpBack]关闭编队窗口",
+            "[JumpBack]进入战斗_厄愿潮声",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]意外点击_选择人物"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.战斗事件_厄愿潮声"
+        }
+    },
+    "困难战斗事件_厄愿潮声": {
+        "doc": "开关「优先困难关卡」打开时启用：地图上有困难战斗（红色交叉剑图标，「本次战斗将更加困难，但将额外产出秘藏品」）就先选它。其余同「战斗事件_厄愿潮声」。",
+        "enabled": false,
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    228,
+                    120,
+                    963,
+                    131
+                ],
+                "template": [
                     "厄愿潮声/困难战斗.png"
                 ],
                 "green_mask": true,

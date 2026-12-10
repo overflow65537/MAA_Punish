@@ -10,7 +10,8 @@
                 "选择难度",
                 "调查团组建",
                 "厄愿潮声打通关",
-                "厄愿潮声优先战斗"
+                "厄愿潮声优先战斗",
+                "厄愿潮声优先困难关卡"
             ],
             "pipeline_override": {
                 "检查主界面2": {
@@ -232,6 +233,7 @@
                             "next": [
                                 "肉鸽失败_厄愿潮声",
                                 "[JumpBack]点击继续",
+                                "[JumpBack]困难战斗事件_厄愿潮声",
                                 "[JumpBack]战斗事件_厄愿潮声",
                                 "[JumpBack]对话事件_厄愿潮声",
                                 "[JumpBack]特殊事件_厄愿潮声",
@@ -239,6 +241,25 @@
                                 "[JumpBack]BOSS战_厄愿潮声",
                                 "[JumpBack]战斗完成_厄愿潮声"
                             ]
+                        }
+                    }
+                },
+                {
+                    "name": "No"
+                }
+            ]
+        },
+        "厄愿潮声优先困难关卡": {
+            "label": "$option.厄愿潮声优先困难关卡.label",
+            "description": "$option.厄愿潮声优先困难关卡.description",
+            "type": "switch",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "困难战斗事件_厄愿潮声": {
+                            "enabled": true
                         }
                     }
                 },
