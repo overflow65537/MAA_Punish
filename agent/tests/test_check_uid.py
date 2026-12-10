@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from action.basics.CheckUID import (
     CACHE_CONSUMER_NODES,
     LEVEL_NODE,
+    MAIN_SCREEN_NODE,
     RANK_NODE,
     UID_NODE,
     CheckUID,
@@ -41,6 +42,8 @@ def _context(uid_text: str = "123456789", **kwargs) -> FakeContext:
     ctx.recognition_map[UID_NODE] = _hit(uid_text)
     ctx.recognition_map[LEVEL_NODE] = _hit("70")
     ctx.recognition_map[RANK_NODE] = _hit("S")
+    # 默认已在主界面（否则 CheckUID 会先去调「返回主菜单」）
+    ctx.recognition_map.setdefault(MAIN_SCREEN_NODE, _hit(""))
     return ctx
 
 
@@ -56,7 +59,8 @@ class TestSuccess:
         result = _run(ctx)
 
         assert result.success is True
-        assert ctx.tasks == ["进入个人主页"]
+        # 进主页 → 读 → 退出
+        assert ctx.tasks == ["进入个人主页", "个人主页_退出"]
         patch = ctx.pipeline_overrides[-1]
         assert set(patch) == {"检查UID", *CACHE_CONSUMER_NODES}
         prefix = patch["检查UID"]["attach"]["cache_prefix"]
@@ -96,7 +100,7 @@ class TestFailure:
 
         assert result.success is False
         # 不该调 post_stop：FakeTasker 没有这个方法，调了会炸
-        assert ctx.tasks == ["进入个人主页", "个人主页_退出"]
+        assert "个人主页_退出" in ctx.tasks  # 失败也要把界面带回来
 
     def test_empty_uid_is_failure(self):
         clear_session()
@@ -128,6 +132,31 @@ class TestWarmup:
         assert ctx.pipeline_overrides == []  # 失败不写会话也不注入
 
 
+class TestMainScreen:
+    def test_not_on_main_screen_calls_back_to_menu(self):
+        """不在主界面时先调「返回主菜单」，最多 2 次。"""
+        clear_session()
+        ctx = _context()
+        ctx.recognition_map[MAIN_SCREEN_NODE] = FakeRecognitionResult(hit=False)
+        # 第一次回主菜单后就在主界面了
+        ctx.result_seq[MAIN_SCREEN_NODE] = [FakeRecognitionResult(hit=False), _hit("")]
+
+        result = _run(ctx)
+
+        assert result.success is True
+        assert "返回主菜单" in ctx.tasks
+
+    def test_stuck_off_main_screen_fails(self):
+        """回主菜单也没用 → 当前任务失败。"""
+        clear_session()
+        ctx = _context()
+        ctx.recognition_map[MAIN_SCREEN_NODE] = FakeRecognitionResult(hit=False)
+
+        result = _run(ctx)
+
+        assert result.success is False
+
+
 class TestSessionReuse:
     def test_session_hit_skips_navigation(self):
         """同一轮队列里已经读过 UID → 直接注入，不再打开个人主页。"""
@@ -136,7 +165,7 @@ class TestSessionReuse:
 
         first = _run(ctx)
         assert first.success is True
-        assert ctx.tasks == ["进入个人主页"]
+        assert ctx.tasks == ["进入个人主页", "个人主页_退出"]
 
         # 第二个任务：会话命中
         ctx2 = _context()

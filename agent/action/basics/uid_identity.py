@@ -40,8 +40,12 @@ UID_MIN_LEN = 6
 UID_MAX_LEN = 12
 
 _DIGITS = re.compile(r"^\d+$")
+# 数字串候选：一段连续数字（UID 是 6~12 位，但候选先按任意长度抓，再校验长度）
+_DIGIT_RUN = re.compile(r"\d+")
 
-# 数据目录的环境变量名；没设时用 ~/.maa_punish。
+# 数据目录：统一放仓库根目录下的 .maa_punish/（与现有 box_cache.json 同级区域）。
+# 发行形态是解压即用的压缩包，不是写固定安装目录的安装包，所以统一跟着程序目录走。
+# 想换位置可以设 MAA_PUNISH_DATA_DIR。
 DATA_DIR_ENV = "MAA_PUNISH_DATA_DIR"
 DATA_DIR_NAME = ".maa_punish"
 SALT_FILE_NAME = "uid_salt"
@@ -55,15 +59,15 @@ class IdentityError(RuntimeError):
 
 
 def data_dir() -> Path:
-    """数据目录：环境变量优先，其次 ``~/.maa_punish``，最后仓库根目录兜底。"""
+    """数据目录：仓库根目录下的 ``.maa_punish``（可用环境变量改）。
+
+    仓库根目录 = 本文件上溯三层（``agent/action/basics/uid_identity.py`` → 仓库根）。
+    压缩包解压即用，程序目录跟着用户走，所以默认落在程序旁边而不是用户主目录。
+    """
     env = os.environ.get(DATA_DIR_ENV, "").strip()
     if env:
         return Path(env).expanduser()
-    try:
-        return Path.home() / DATA_DIR_NAME
-    except (OSError, RuntimeError):
-        # 没有 HOME 的环境（便携版 / 容器）走仓库根目录
-        return Path(__file__).resolve().parents[3] / DATA_DIR_NAME
+    return Path(__file__).resolve().parents[3] / DATA_DIR_NAME
 
 
 def salt_path() -> Path:
@@ -222,18 +226,33 @@ def derive_prefix(uid: str, salt: bytes, hardware: str) -> str:
 
 
 def normalize_uid(raw: str) -> str:
-    """校验并归一 UID：去空白后必须恰好一段 6~12 位纯数字。
+    """校验并归一 UID。
 
-    多个候选数字串、混入其它字符、空值都算识别失败——宁可失败也不要用错账号。
+    规则（见 issue §3.1 步骤 4）：ROI 内去掉空白后，必须**恰好一个** 6~12 位纯数字串。
+
+    - 0 个候选（没读到数字）→ 失败；
+    - 多个候选（比如 OCR 读到"UID: 123456 等级: 70"）→ 失败，不能猜；
+    - 唯一的候选长度不在 6~12 → 失败；
+    - 其余非数字字符（如"UID:"标签）不算候选，忽略即可。
+
+    宁可失败也不要用错账号——串号比不识别更糟。
     """
     text = "".join(str(raw or "").split())
     if not text:
         raise IdentityError("UID 为空")
-    if not _DIGITS.fullmatch(text):
-        raise IdentityError(f"UID 含非数字字符: {text!r}")
-    if not UID_MIN_LEN <= len(text) <= UID_MAX_LEN:
-        raise IdentityError(f"UID 长度 {len(text)} 不在 {UID_MIN_LEN}~{UID_MAX_LEN} 之间")
-    return text
+
+    candidates = _DIGIT_RUN.findall(text)
+    if not candidates:
+        raise IdentityError(f"UID 里没有数字: {text!r}")
+    if len(candidates) > 1:
+        raise IdentityError(
+            f"UID 里有多个数字串（{candidates}），不确定哪个是 UID: {text!r}"
+        )
+
+    value = candidates[0]
+    if not UID_MIN_LEN <= len(value) <= UID_MAX_LEN:
+        raise IdentityError(f"UID 长度 {len(value)} 不在 {UID_MIN_LEN}~{UID_MAX_LEN} 之间")
+    return value
 
 
 def is_valid_prefix(prefix: str) -> bool:

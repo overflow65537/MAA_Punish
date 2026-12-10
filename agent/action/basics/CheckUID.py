@@ -50,6 +50,11 @@ RANK_ROI: tuple[int, int, int, int] = (0, 0, 1, 1)
 ENTER_PROFILE_TASK = "进入个人主页"
 EXIT_PROFILE_TASK = "个人主页_退出"
 
+# 主界面判定与回主菜单（现成节点，不新造）。
+MAIN_SCREEN_NODE = "检查主界面2"
+BACK_TO_MENU_TASK = "返回主菜单"
+MAIN_SCREEN_MAX_TRY = 2
+
 # 消费节点：前缀要写到这些节点的 attach 上（SelectRole 只读当前节点）。
 CACHE_CONSUMER_NODES = (
     "检查box缓存",
@@ -95,6 +100,15 @@ def _read_ocr(context: Context, node: str, roi: tuple[int, int, int, int]) -> st
         {node: {"recognition": {"param": {"roi": list(roi)}}}},
     )
     return _best_text(reco)
+
+
+def _at_main_screen(context: Context) -> bool:
+    """当前是否在主界面（认「检查主界面2」）。"""
+    try:
+        reco = context.run_recognition(MAIN_SCREEN_NODE, _screencap(context))
+    except Exception:  # noqa: BLE001 - 识别异常按"不在主界面"处理
+        return False
+    return bool(reco is not None and getattr(reco, "hit", False))
 
 
 def _parse_level(raw: str) -> int | None:
@@ -155,16 +169,24 @@ class CheckUID(CustomAction):
             _inject(context, session.cache_prefix, session.level, session.rank)
             return CustomAction.RunResult(success=True)
 
-        # 2. 触发低代码导航链：进个人主页 → 读 → 出来。
+        # 2. 确保在主界面：个人主页入口在主界面上，不在主界面先回主菜单。
+        #    最多试 2 次（每次回完重新识别），仍不在主界面就失败当前任务。
+        if not self._ensure_main_screen(context, log):
+            return self._fail(log, "不在主界面，无法打开个人主页", warmup)
+
+        # 3. 低代码导航链：进个人主页（**只进不出**，读完还要在主页上取值）。
         try:
             context.run_task(ENTER_PROFILE_TASK)
         except Exception as exc:  # noqa: BLE001 - 导航失败按识别失败处理
             return self._fail(log, f"进入个人主页失败: {exc}", warmup)
 
-        # 3. 读低代码识别出的三样东西。
+        # 4. 读低代码识别出的三样东西（此时人还在个人主页界面上）。
         uid_text = _read_ocr(context, UID_NODE, UID_ROI)
         level_text = _read_ocr(context, LEVEL_NODE, LEVEL_ROI)
         rank_text = _read_ocr(context, RANK_NODE, RANK_ROI)
+
+        # 5. 退出个人主页，回到主界面（后面的任务要正常在主界面跑）。
+        self._leave_profile(context, log)
 
         level = _parse_level(level_text)
         rank = _parse_rank(rank_text)
@@ -179,7 +201,7 @@ class CheckUID(CustomAction):
             salt = load_or_create_salt()
             prefix = derive_prefix(uid, salt, hardware)
         except IdentityError as exc:
-            self._cleanup(context, log)
+            self._leave_profile(context, log)
             return self._fail(log, f"UID 识别失败: {exc}", warmup)
 
         store(
@@ -194,12 +216,32 @@ class CheckUID(CustomAction):
         return CustomAction.RunResult(success=True)
 
     @staticmethod
-    def _cleanup(context: Context, log: Any) -> None:
-        """失败时尽力把界面带回主菜单（同样走低代码，不在 Python 里手点）。"""
+    def _ensure_main_screen(context: Context, log: Any) -> bool:
+        """确保当前在主界面；不在就调现成的「返回主菜单」节点，最多 2 次。
+
+        「返回主菜单」自身会再识别「检查主界面2」，这里只把它当导航子任务，
+        不递归调用「检查UID」。
+        """
+        for attempt in range(1, MAIN_SCREEN_MAX_TRY + 1):
+            if _at_main_screen(context):
+                return True
+            log.info("检查UID: 不在主界面（第 %d 次），调「返回主菜单」", attempt)
+            try:
+                context.run_task(BACK_TO_MENU_TASK)
+            except Exception:
+                log.warning("检查UID: 调用「返回主菜单」失败", exc_info=True)
+        return _at_main_screen(context)
+
+    @staticmethod
+    def _leave_profile(context: Context, log: Any) -> None:
+        """退出个人主页、回到主界面（走低代码返回链，不在 Python 里手点）。
+
+        失败只 warning：退出不成功不该让已经读到的 UID 白费。
+        """
         try:
             context.run_task(EXIT_PROFILE_TASK)
         except Exception:
-            log.warning("检查UID: 清理个人主页界面失败", exc_info=True)
+            log.warning("检查UID: 退出个人主页失败", exc_info=True)
 
     @staticmethod
     def _fail(log: Any, message: str, warmup: bool) -> CustomAction.RunResult:

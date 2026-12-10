@@ -53,19 +53,21 @@ __all__ = ["SelectRole", "derive_element", "normalize_pick", "resolve_params"]
 def _target_power(context: Any, params: dict[str, Any], target: str) -> int | None:
     """目标角色的战力（缓存里扫描时读到的），给"目标在上还是在下"做判据。
 
-    取不到缓存（没前缀 / 文件不在）就返回 None：战力只是"目标在上还是在下"的
-    参考判据，缺了不影响选人本身，不该因此让整个任务失败。
+    什么时候要读缓存：按名字找具体角色时（要查战力），且不是矩阵卡面。
+    ``@weight`` / ``@max_power`` / ``@mastery_unfinished`` 扫全表挑卡，不查单卡战力。
+
+    取不到前缀就抛 ``CachePrefixMissing``——当前账号未知时不能装作没战力，
+    由调用方把本节点判失败（见 issue §3.3）。
     """
-    if target in (MAX_POWER, MASTERY_UNFINISHED) or base_name(target) not in ROLE_ACTIONS:
+    if target in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
+        return None
+    if base_name(target) not in ROLE_ACTIONS:
         return None
     if bool(params.get("matrix", False)):
         return None  # 矩阵卡面没有「战斗参数」
-    try:
-        prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
-        path = box_cache.cache_path(prefix)
-    except CachePrefixMissing:
-        _log().debug("SelectRole: 没有缓存前缀，跳过战力判据")
-        return None
+
+    prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+    path = box_cache.cache_path(prefix)
     card = box_cache.load(path).find(base_name(target))
     return card.power if card else None
 
@@ -103,10 +105,17 @@ class SelectRole(CustomAction):
         if not element and target not in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
             element = derive_element(ROLE_ACTIONS.get(base_name(target)))
 
+        try:
+            power = _target_power(context, params, target)
+        except CachePrefixMissing as exc:
+            # 当前账号未知：不能拿"没战力"去选人（会选错），明确失败本节点。
+            _log().error("SelectRole: %s", exc)
+            return CustomAction.RunResult(success=False)
+
         request = PickRequest(
             target=target,
             element=element,
-            power=_target_power(context, params, target),
+            power=power,
             allow_trial=bool(params.get("allow_trial", True)),
             max_pages=int(params.get("max_pages", 16) or 16),
             matrix=bool(params.get("matrix", False)),

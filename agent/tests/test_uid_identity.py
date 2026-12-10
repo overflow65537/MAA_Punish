@@ -93,7 +93,12 @@ class TestNormalizeUid:
     def test_strips_whitespace(self):
         assert normalize_uid("  123 456 789  ") == "123456789"
 
-    @pytest.mark.parametrize("bad", ["", "   ", "12345", "1234567890123", "12345abc", "abc123456"])
+    @pytest.mark.parametrize("bad", ["", "   ", "12345", "1234567890123", "12345abc", "UID: 123456 等级: 70"])
     def test_rejects_invalid(self, bad):
         with pytest.raises(IdentityError):
             normalize_uid(bad)
+
+    def test_extracts_single_digit_run_from_text(self):
+        """OCR 读到带标签的文本时，提取其中唯一的数字串。"""
+        assert normalize_uid("UID: 123456789") == "123456789"
+        assert normalize_uid("123 456 789") == "123456789"
