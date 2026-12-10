@@ -18,7 +18,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""作战开始前读编队：点开左下切换按钮，OCR 窗口里的角色名，写进 ``战斗队伍色位``。
+"""作战开始前读编队：OCR「队长技设置」窗口里的三个角色名，写进 ``战斗队伍色位``。
 
 为什么要有这一步：战斗框架进战只认 ``战斗队伍色位`` 这份战前名单，不再在战斗里识别
 场上角色。选人链能写到名单的流程（战区/囚笼/主线/肉鸽）走选人；**预设编队、主线指定
@@ -26,6 +26,12 @@
 
 界面（1280x720 真机实测，2026-12）：编队页左下角「⇄ 更换」按钮 → 点击后弹出「队长技
 设置」窗口，三张卡横排、卡下是角色名，窗口右上角 ✕ 关闭。
+
+**分工**：点「更换」、等窗口、关窗口都是界面导航，由 Pipeline 负责（每个入口一条独立链：
+``点击更换_<入口>`` → ``确认更换界面开启_<入口>`` → 本动作 → ``关闭编队窗口_<入口>``，
+见 ``Auto_Battle/Team_Roster.jsonc``）。
+本动作被调到的时候窗口已经开着，只做三件事：截图一次 → 按三条 ROI 各读一次名字 →
+匹配落账；返回时窗口还开着，关窗交给 ``关闭编队窗口`` 节点。
 
 **横排位置 = 色位：左=蓝(B)，中=红(R)，右=黄(Y)**；缺谁就空哪一格，卡片不挪位。
 中间那张带「当前选择」，也就是编队页右侧「首个进场」的红色位——进战站在场上的就是它，
@@ -47,7 +53,6 @@
 from __future__ import annotations
 
 import json
-import time
 from typing import Any, Mapping
 
 from maa.context import Context
@@ -69,15 +74,12 @@ from action.combat.core.team import (
 # 右=黄；空位留空，卡片不挪位。顺序若因界面改版变了，只改这一行。
 POS_TO_COLOR: dict[str, str] = {"pos1": "B", "pos2": "R", "pos3": "Y"}
 
-# 四个节点名必须与 Auto_Battle/Team_Roster.jsonc 完全一致：
+# 节点名必须与 Auto_Battle/Team_Roster.jsonc 完全一致：
 # test_read_team_roster.py 会读 JSONC 逐个比对，改名漏改这里立刻红。
 #
-# 「读取编队」同时是 Pipeline 触发器（挂作战开始门前）和按钮识别节点：本动作只用
-# run_recognition 跑它的识别，不会连带触发它自己的 Custom action，所以 ROI 只有一份。
-SWITCH_BUTTON_NODE = "读取编队"
+# 界面导航（点击更换_* / 确认更换界面开启_* / 关闭编队窗口_*）全在 Pipeline 里：本动作不再
+# 认按钮也不再点击，被调到就说明窗口已经开着，只读名字。
 ROLE_NAME_NODE = "识别角色名"
-LEADER_FLAG_NODE = "识别队长位置"
-CLOSE_WINDOW_NODE = "关闭编队窗口"
 # 肉鸽3 队伍调整页：按角色头像模板匹配（节点只在 Team_Roster.jsonc 里定义一次）
 TEMPLATE_NODE = "识别角色模板"
 
@@ -112,10 +114,6 @@ SLOT_NAME_ROIS: dict[str, tuple[int, int, int, int]] = {
     "pos2": (510, 288, 270, 42),
     "pos3": (815, 288, 260, 42),
 }
-
-# 点完按钮到窗口出来要多久没有定论：轮询窗口名单节点比 sleep 固定时长更稳。
-WINDOW_WAIT_TIMEOUT = 3.0
-WINDOW_POLL_INTERVAL = 0.3
 
 # 干扰字符：OCR 常把间隔号读成各种空心点，试用的方括号标记也会混进正文。
 _INTERPUNCT = "\u00b7\u2022\u2027\u30fb\u2219\uff65\u22c5"
@@ -326,20 +324,8 @@ def _box_of(reco: Any) -> Any | None:
     return getattr(getattr(reco, "best_result", None), "box", None)
 
 
-def _box_center(box: Any) -> tuple[int, int]:
-    if hasattr(box, "x"):
-        return int(box.x + box.w / 2), int(box.y + box.h / 2)
-    x, y, w, h = (int(value) for value in tuple(box)[:4])
-    return x + w // 2, y + h // 2
-
-
 def _screencap(context: Context) -> Any:
     return context.tasker.controller.post_screencap().wait().get()
-
-
-def _stopping(context: Context) -> bool:
-    tasker = getattr(context, "tasker", None)
-    return bool(getattr(tasker, "stopping", False))
 
 
 def _parse_param(raw: Any) -> dict[str, Any]:
@@ -357,7 +343,10 @@ def _parse_param(raw: Any) -> dict[str, Any]:
 
 
 class ReadTeamRoster(CustomAction):
-    """编队名单读取：``window`` 模式读左下切换窗口，``slots`` 模式读矩阵队伍调整页。"""
+    """编队名单读取：``window`` 模式读「队长技设置」窗口，``slots`` 模式读矩阵队伍调整页。
+
+    两种模式都**只读**：不点按钮、不开窗、不关窗，界面导航全在 Pipeline 里。
+    """
 
     def run(
         self, context: Context, argv: CustomAction.RunArg
@@ -373,23 +362,17 @@ class ReadTeamRoster(CustomAction):
             _log().exception("读取编队: 未捕获异常，按未读到处理（不改节点）")
             return CustomAction.RunResult(success=True)
 
-    # ── window 模式：编队页左下「⇄ 更换」→ 队长技设置 → 逐卡 OCR ─────
+    # ── window 模式：窗口已由 Pipeline 点开（点击更换 → 确认更换界面开启）──
 
     def _run_window(self, context: Context) -> CustomAction.RunResult:
-        image = _screencap(context)
-        button_box = _box_of(context.run_recognition(SWITCH_BUTTON_NODE, image))
-        if button_box is None:
-            # 不在编队页（或这版界面没有切换按钮）：静默放过，别在别的界面上乱点。
-            _log().info("读取编队: 没认到左下切换按钮，跳过（保持节点现值）")
-            return CustomAction.RunResult(success=True)
+        """
+        窗口已经开着，本方法只读不点。
 
-        click_x, click_y = _box_center(button_box)
-        _log().info("读取编队: 点开左下切换按钮 (%s, %s)", click_x, click_y)
-        context.tasker.controller.post_click(click_x, click_y).wait()
-
-        opened = self._wait_window(context)
-        positions = self._read_slot_names(context) if opened else {}
-        self._close_window(context)
+        截图一次 → 按 ``SLOT_NAME_ROIS`` 三条 ROI 各读一次名字 → 匹配落账。
+        不点按钮、不开窗、不关窗：关窗是 ``关闭编队窗口_<入口>`` 节点的事，所以这里任何
+        提前返回都不会留下一个开着的窗口。
+        """
+        positions = self._read_slot_names(context)
 
         slots = slots_from_positions(positions)
         found = {color: name for color, name in slots.items() if name}
@@ -526,26 +509,8 @@ class ReadTeamRoster(CustomAction):
     def _warn(self, context: Context, message: str) -> None:
         notify(context, message)
 
-    def _wait_window(self, context: Context) -> bool:
-        """
-        轮询「识别队长位置」（窗口里那行「当前选择」）确认窗口真的开出来了。
-
-        拿它当窗口信号比直接轮询三个名字便宜：一次识别就能判断，读名字只在
-        确认之后做一遍。
-        """
-        deadline = time.monotonic() + WINDOW_WAIT_TIMEOUT
-        while time.monotonic() < deadline:
-            if _stopping(context):
-                return False
-            reco = context.run_recognition(LEADER_FLAG_NODE, _screencap(context))
-            if reco is not None and getattr(reco, "hit", False):
-                return True
-            time.sleep(WINDOW_POLL_INTERVAL)
-        _log().info("读取编队: %.1fs 内没等到队长技设置窗口", WINDOW_WAIT_TIMEOUT)
-        return False
-
     def _read_slot_names(self, context: Context) -> dict[str, str]:
-        """按旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次名字。"""
+        """窗口已开：一张卡一条 ROI，各读一次名字（三条 ROI 共用同一次截图）。"""
         image = _screencap(context)
         positions: dict[str, str] = {}
         for pos, roi in SLOT_NAME_ROIS.items():
@@ -559,15 +524,3 @@ class ReadTeamRoster(CustomAction):
             if text and not positions[pos]:
                 _log().debug("读取编队: %s 读到 %r 但不是角色名", pos, text)
         return positions
-
-    def _close_window(self, context: Context) -> None:
-        """
-        关窗口：跑「关闭编队窗口」节点（认到「队长技设置」才点右上角 ✕）。
-
-        识别与点击都在节点里，识别不到就什么都不做——比在这里盲点坐标安全，
-        窗口没开时不会误触编队页上的其他按钮。
-        """
-        try:
-            context.run_task(CLOSE_WINDOW_NODE)
-        except Exception:  # noqa: BLE001 - 关不掉也要继续，最坏是下一屏识别被挡
-            _log().debug("读取编队: 关闭编队窗口失败", exc_info=True)

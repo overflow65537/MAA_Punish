@@ -1,5 +1,5 @@
 {
-    "读取编队": {
+    "点击更换_战区": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -15,51 +15,67 @@
             }
         },
         "action": {
+            "type": "Click"
+        },
+        "rate_limit": 1000,
+        "timeout": 3000,
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 5000
+        },
+        "next": [
+            "确认更换界面开启_战区",
+            "点击更换_战区"
+        ]
+    },
+    "确认更换界面开启_战区": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "timeout": 2000,
+        "next": [
+            "读取编队_战区"
+        ]
+    },
+    "读取编队_战区": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "ReadTeamRoster"
             }
         },
-        "rate_limit": 3000,
         "post_delay": 300,
+        "timeout": 3000,
         "next": [
-            "点击作战开始",
-            "点击作战开始_速通_执行",
-            "作战开始_拟战场域_执行",
-            "开始作战_拟真围剿_执行"
+            "关闭编队窗口_战区"
         ]
     },
-    "识别角色名": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "expected": "",
-                "replace": [
-                    [
-                        "雾",
-                        "霁"
-                    ]
-                ]
-            }
-        }
-    },
-    "识别队长位置": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    560,
-                    512,
-                    200,
-                    40
-                ],
-                "expected": [
-                    "选择"
-                ]
-            }
-        }
-    },
-    "关闭编队窗口": {
+    "关闭编队窗口_战区": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -80,6 +96,339 @@
                 "target": [
                     1202,
                     71
+                ]
+            }
+        },
+        "timeout": 3000,
+        "next": [
+            "点击作战开始"
+        ]
+    },
+    "点击更换_速通": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    305,
+                    620,
+                    125,
+                    45
+                ],
+                "expected": [
+                    "更换"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "rate_limit": 1000,
+        "timeout": 3000,
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 5000
+        },
+        "next": [
+            "确认更换界面开启_速通",
+            "点击更换_速通"
+        ]
+    },
+    "确认更换界面开启_速通": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "timeout": 2000,
+        "next": [
+            "读取编队_速通"
+        ]
+    },
+    "读取编队_速通": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ReadTeamRoster"
+            }
+        },
+        "post_delay": 300,
+        "timeout": 3000,
+        "next": [
+            "关闭编队窗口_速通"
+        ]
+    },
+    "关闭编队窗口_速通": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1202,
+                    71
+                ]
+            }
+        },
+        "timeout": 3000,
+        "next": [
+            "点击作战开始_速通_执行"
+        ]
+    },
+    "点击更换_拟战场域": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    305,
+                    620,
+                    125,
+                    45
+                ],
+                "expected": [
+                    "更换"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "rate_limit": 1000,
+        "timeout": 3000,
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 5000
+        },
+        "next": [
+            "确认更换界面开启_拟战场域",
+            "点击更换_拟战场域"
+        ]
+    },
+    "确认更换界面开启_拟战场域": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "timeout": 2000,
+        "next": [
+            "读取编队_拟战场域"
+        ]
+    },
+    "读取编队_拟战场域": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ReadTeamRoster"
+            }
+        },
+        "post_delay": 300,
+        "timeout": 3000,
+        "next": [
+            "关闭编队窗口_拟战场域"
+        ]
+    },
+    "关闭编队窗口_拟战场域": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1202,
+                    71
+                ]
+            }
+        },
+        "timeout": 3000,
+        "next": [
+            "作战开始_拟战场域_执行"
+        ]
+    },
+    "点击更换_拟真围剿": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    305,
+                    620,
+                    125,
+                    45
+                ],
+                "expected": [
+                    "更换"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "rate_limit": 1000,
+        "timeout": 3000,
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 5000
+        },
+        "next": [
+            "确认更换界面开启_拟真围剿",
+            "点击更换_拟真围剿"
+        ]
+    },
+    "确认更换界面开启_拟真围剿": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "timeout": 2000,
+        "next": [
+            "读取编队_拟真围剿"
+        ]
+    },
+    "读取编队_拟真围剿": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ReadTeamRoster"
+            }
+        },
+        "post_delay": 300,
+        "timeout": 3000,
+        "next": [
+            "关闭编队窗口_拟真围剿"
+        ]
+    },
+    "关闭编队窗口_拟真围剿": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    190,
+                    60,
+                    340,
+                    80
+                ],
+                "expected": [
+                    "队长技设置"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1202,
+                    71
+                ]
+            }
+        },
+        "timeout": 3000,
+        "next": [
+            "开始作战_拟真围剿_执行"
+        ]
+    },
+    "识别角色名": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "",
+                "replace": [
+                    [
+                        "雾",
+                        "霁"
+                    ]
                 ]
             }
         }

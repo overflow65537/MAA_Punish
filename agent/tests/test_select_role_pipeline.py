@@ -71,6 +71,20 @@ def nodes() -> dict[str, dict]:
     return _load_all()
 
 
+def _anchor_names(node: dict) -> set[str]:
+    """节点声明的锚点名；三种写法：字符串 / 字符串数组 / {锚点名: 目标节点}。"""
+    raw = node.get("anchor")
+    if not raw:
+        return set()
+    if isinstance(raw, str):
+        return {raw}
+    if isinstance(raw, list):
+        return {item for item in raw if isinstance(item, str)}
+    if isinstance(raw, dict):
+        return {key for key in raw}
+    return set()
+
+
 class TestReferences:
     def test_next_and_on_error_resolve(self, nodes):
         missing: list[str] = []
@@ -83,19 +97,28 @@ class TestReferences:
         assert missing == [], f"悬空节点引用: {missing[:20]}（共 {len(missing)}）"
 
     def test_anchor_refs_point_to_anchor_nodes(self, nodes):
-        anchors = {
-            name
+        declared = {anchor for node in nodes.values() for anchor in _anchor_names(node)}
+        dangling = [
+            f"{name}.{key} → [Anchor]{_bare(ref)}"
             for name, node in nodes.items()
-            if node.get("anchor")
-        }
-        # 项目当前没有用 [Anchor]，留这条是为了以后真加锚点时别漏改
-        assert all(
-            _bare(ref) in nodes or _bare(ref) in anchors
-            for node in nodes.values()
             for key in ("next", "on_error")
             for ref in _refs(node.get(key))
-            if ref.startswith("[Anchor]")
-        )
+            if ref.startswith("[Anchor]") and _bare(ref) not in declared
+        ]
+
+        assert dangling == [], f"[Anchor] 指向未声明的锚点: {dangling[:20]}"
+
+    def test_anchor_targets_exist(self, nodes):
+        """对象写法 ``{"锚名": "目标节点"}`` 的目标必须是真的节点，否则解析出来是空动作。"""
+        missing = [
+            f"{name}.anchor[{anchor}] → {target}"
+            for name, node in nodes.items()
+            if isinstance(node.get("anchor"), dict)
+            for anchor, target in node["anchor"].items()
+            if target and target not in nodes
+        ]
+
+        assert missing == [], f"anchor 目标节点不存在: {missing[:20]}"
 
 
 class TestSelectChain:

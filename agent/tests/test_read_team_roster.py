@@ -2,10 +2,12 @@
 
 契约要点：
 
-- 读名字沿用旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次；
+- 界面导航在 Pipeline（点击更换 → 确认更换界面开启 → 读取编队 → 关闭编队窗口），
+  本动作被调到就认为「窗口已经开着」，**只读不点**；
+- 读名字沿用旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次，三条共用一次截图；
 - 三张卡横排 = 左蓝(B) / 中红(R) / 右黄(Y)，缺位留空；
 - 读取编队是权威：读到角色名就写入，哪怕与旧值不同（肉鸽局内换人靠这条跟上）；
-- 一个都没认出 / 认不到「更换」 → 不改名单，只告警（框架退回缺省值/通用作战）；
+- 一个都没认出 → 不改名单，只告警（框架退回缺省值/通用作战）；
 - 任何异常都不许往上抛：读不到编队是正常结局，不能把任务链打断。
 """
 
@@ -40,11 +42,7 @@ from test_support.fakes import (
     make_miss,
 )
 
-BUTTON_BOX = (20, 600, 72, 72)
-BUTTON_NODE = "读取编队"
 ROLE_NODE = "识别角色名"
-LEADER_NODE = "识别队长位置"
-CLOSE_NODE = "关闭编队窗口"
 
 R_NAME, R_CLS = "露西亚·逆冕", "InverseCrown"
 Y_NAME, Y_CLS = "神威·不落日", "Aeternion"
@@ -59,14 +57,9 @@ def _text(text: str) -> FakeRecognitionResult:
     return FakeRecognitionResult(hit=True, best_result=best, filtered_results=[best])
 
 
-def _context(names=WINDOW_ORDER, *, button=None, leader=None, close=None) -> FakeContext:
-    """搭一个「编队页 → 点更换 → 窗口 → 三张卡」的上下文。"""
+def _context(names=WINDOW_ORDER) -> FakeContext:
+    """搭一个「窗口已开、三张卡各读一次」的上下文（点开/关窗都不归本动作管）。"""
     return FakeContext(
-        recognition_map={
-            BUTTON_NODE: make_hit(BUTTON_BOX) if button is None else button,
-            LEADER_NODE: make_hit() if leader is None else leader,
-            CLOSE_NODE: make_miss() if close is None else close,
-        },
         result_seq={
             ROLE_NODE: [_text(name) if name else make_miss() for name in names]
         },
@@ -232,14 +225,21 @@ class TestRunSuccess:
 
         assert _slots(context) == {"R": R_CLS, "B": "", "Y": ""}
 
-    def test_clicks_change_button_then_closes_via_node(self):
+    def test_reads_three_rois_from_one_screencap(self):
+        """三条 ROI 各读一次，但只截一次图（三张卡必须来自同一帧）。"""
         context = _context()
 
         _run(context)
 
-        # 只点一次「更换」；关闭交给「关闭编队窗口」节点（认到标题才点 ✕）
-        assert context.tasker.controller.clicks == [(56, 636)]
-        assert CLOSE_NODE in context.tasks
+        assert context.tasker.controller.screencap_count == 1, "三条 ROI 必须共用同一次截图"
+        rois = [
+            tuple(call["pipeline_override"][ROLE_NODE]["recognition"]["param"]["roi"])
+            for call in context.recognition_calls
+            if call["entry"] == ROLE_NODE
+        ]
+        assert rois == [SLOT_NAME_ROIS[pos] for pos in ("pos1", "pos2", "pos3")]
+        assert not context.tasker.controller.clicks, "读数不该再自己点按钮"
+        assert context.tasks == [], "关窗交给 Pipeline 节点，不该 run_task"
 
     def test_overwrites_stale_value_with_read(self):
         """读取编队是权威：读到别的角色就覆盖旧值（肉鸽局内换人靠这条跟上）。"""
@@ -280,26 +280,16 @@ class TestRunSuccess:
 
 
 class TestRunKeepsNodeOnFailure:
-    def test_no_change_button_does_nothing(self):
-        context = FakeContext(recognition_map={BUTTON_NODE: make_miss()})
+    def test_empty_window_reads_but_writes_nothing(self):
+        """窗口开着但一个名字都没读到（空位/全是干扰字）：只告警，不碰节点。"""
+        context = _context((None, None, None))
 
         result = _run(context)
 
         assert result.success is True
         assert context.get_node_data(TEAM_ROSTER_NODE) is None
-        assert context.tasker.controller.clicks == []
-        assert context.tasks == []
-
-    def test_window_never_opens_skips_name_reads(self):
-        context = _context(leader=make_miss())
-
-        result = _run(context)
-
-        assert result.success is True
-        assert context.get_node_data(TEAM_ROSTER_NODE) is None
-        assert not [c for c in context.recognition_calls if c["entry"] == ROLE_NODE]
+        assert context.tasker.controller.clicks == [], "读数不该再自己点按钮"
         assert context.tasks, "失败要弹一条告警（走 focus 通道）"
-        assert CLOSE_NODE in context.tasks
 
     def test_no_role_recognized_warns_without_writing(self):
         context = _context((None, None, None))
@@ -342,13 +332,7 @@ class TestRunNeverRaises:
         import action.basics.ReadTeamRoster as module
 
         nodes = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")
-        for constant in (
-            module.SWITCH_BUTTON_NODE,
-            module.ROLE_NAME_NODE,
-            module.LEADER_FLAG_NODE,
-            module.CLOSE_WINDOW_NODE,
-            module.TEMPLATE_NODE,
-        ):
+        for constant in (module.ROLE_NAME_NODE, module.TEMPLATE_NODE):
             assert constant in nodes, f"Team_Roster.jsonc 里没有节点 {constant}"
 
     def test_screencap_exception_is_swallowed(self):
@@ -362,6 +346,70 @@ class TestRunNeverRaises:
         result = _run(context)
 
         assert result.success is True
+
+
+class TestPipelineChainWiring:
+    """读编队链的界面导航全在 JSON 里，接线错了 Python 侧一点也发现不了。
+
+    四个入口各一条独立链（``_战区`` / ``_速通`` / ``_拟战场域`` / ``_拟真围剿``），
+    链内四段固定，末端各自接本入口的「点击开战」节点；不许用 anchor 这类共享终点。
+    """
+
+    CHAINS = [
+        ("_战区", "点击作战开始"),
+        ("_速通", "点击作战开始_速通_执行"),
+        ("_拟战场域", "作战开始_拟战场域_执行"),
+        ("_拟真围剿", "开始作战_拟真围剿_执行"),
+    ]
+
+    @pytest.mark.parametrize(("suffix", "button"), CHAINS)
+    def test_roster_chain_is_wired(self, suffix, button):
+        nodes = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")
+
+        assert nodes[f"点击更换{suffix}"]["next"] == [
+            f"确认更换界面开启{suffix}",
+            f"点击更换{suffix}",
+        ], "窗口没弹出来要能补点"
+        assert nodes[f"确认更换界面开启{suffix}"]["next"] == [f"读取编队{suffix}"]
+        assert nodes[f"读取编队{suffix}"]["next"] == [f"关闭编队窗口{suffix}"]
+        assert nodes[f"关闭编队窗口{suffix}"]["next"] == [button], (
+            f"{suffix} 链的末端必须直接接本入口的开战节点，不能靠共享列表碰运气"
+        )
+
+    def test_only_flow_specific_nodes_exist(self):
+        """链上不许留旧的共享节点名：四段都在，且没有不带后缀的 ``点击更换`` 之类残留。"""
+        nodes = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")
+
+        for bare in ("点击更换", "确认更换界面开启", "读取编队", "关闭编队窗口"):
+            assert bare not in nodes, f"Team_Roster.jsonc 里还留着共享节点 {bare}"
+
+    def test_click_node_has_no_per_task_cap(self):
+        """每场战斗都会命中一次；max_hit 这类按 task 累计的上限会在第 N 场后静默跳过读编队。
+
+        补点靠 next 里指回自己实现（点不出来就再点一次），不用 max_hit 限次。
+        """
+        nodes = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")
+
+        for suffix, _ in self.CHAINS:
+            click = nodes[f"点击更换{suffix}"]
+            assert "max_hit" not in click
+
+    @pytest.mark.parametrize(
+        ("relative", "gate", "entry"),
+        [
+            ("War_Zone.jsonc", "作战开始", "点击更换_战区"),
+            ("Auto_Battle/Auto_Battle.jsonc", "点击作战开始_速通", "点击更换_速通"),
+            ("daily_battle/Manual_Battle.jsonc", "作战开始_拟战场域", "点击更换_拟战场域"),
+            ("Simulated_Siege.jsonc", "开始作战_拟真围剿", "点击更换_拟真围剿"),
+        ],
+    )
+    def test_gate_enters_its_own_chain(self, relative, gate, entry):
+        nodes = _pipeline_nodes(relative)
+
+        assert nodes[gate]["next"][0] == entry, (
+            f"{relative} 的 {gate} 还没挂上自己那条读编队链"
+        )
+        assert "anchor" not in nodes[gate], "门节点不写 anchor，入口靠 next 区分"
 
 
 # -- 合并策略（纯函数） -----------------------------------------------
