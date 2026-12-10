@@ -111,6 +111,7 @@ SLOT_NAME_ROIS: dict[str, tuple[int, int, int, int]] = {
 # 点完按钮到窗口出来要多久没有定论：轮询窗口名单节点比 sleep 固定时长更稳。
 WINDOW_WAIT_TIMEOUT = 3.0
 WINDOW_POLL_INTERVAL = 0.3
+WINDOW_CLICK_RETRY = 1  # 点「更换」后没等到窗口时补点的次数
 
 # 干扰字符：OCR 常把间隔号读成各种空心点，试用的方括号标记也会混进正文。
 _INTERPUNCT = "\u00b7\u2022\u2027\u30fb\u2219\uff65\u22c5"
@@ -372,11 +373,22 @@ class ReadTeamRoster(CustomAction):
             _log().info("读取编队: 没认到左下切换按钮，跳过（保持节点现值）")
             return CustomAction.RunResult(success=True)
 
-        click_x, click_y = _box_center(button_box)
-        _log().info("读取编队: 点开左下切换按钮 (%s, %s)", click_x, click_y)
-        context.tasker.controller.post_click(click_x, click_y).wait()
-
-        opened = self._wait_window(context)
+        opened = False
+        for attempt in range(1 + WINDOW_CLICK_RETRY):
+            if attempt:
+                # 实测偶发：点了「更换」但窗口没弹（界面还没就绪就点了）。补点一次。
+                button_box = _box_of(
+                    context.run_recognition(SWITCH_BUTTON_NODE, _screencap(context))
+                )
+                if button_box is None:
+                    break  # 按钮不见了：窗口可能晚开、挡住了按钮，交给下面的关闭
+                _log().info("读取编队: 窗口没弹出来，再点一次切换按钮")
+            click_x, click_y = _box_center(button_box)
+            _log().info("读取编队: 点开左下切换按钮 (%s, %s)", click_x, click_y)
+            context.tasker.controller.post_click(click_x, click_y).wait()
+            opened = self._wait_window(context)
+            if opened or _stopping(context):
+                break
         positions = self._read_slot_names(context) if opened else {}
         self._close_window(context)
 
@@ -551,12 +563,17 @@ class ReadTeamRoster(CustomAction):
 
     def _close_window(self, context: Context) -> None:
         """
-        关窗口：跑「关闭编队窗口」节点（认到「队长技设置」才点右上角 ✕）。
+        关窗口：先识别「关闭编队窗口」（认到「队长技设置」），认到才执行它的点击（右上角 ✕）。
 
-        识别与点击都在节点里，识别不到就什么都不做——比在这里盲点坐标安全，
-        窗口没开时不会误触编队页上的其他按钮。
+        不能用 ``run_task``：节点继承 ``default_pipeline`` 的 ``on_error=返回主菜单_err``，
+        窗口没开时识别会一直等到超时（约 20 s），然后整条任务被带回主界面、重进肉鸽
+        （实测 15:39 / 18:04 / 21:51 三次，都是点「更换」没弹窗之后）。
+        这里只认一次：窗口不在就什么都不做；点击坐标仍取节点配置，不在代码里写死。
         """
         try:
-            context.run_task(CLOSE_WINDOW_NODE)
+            reco = context.run_recognition(CLOSE_WINDOW_NODE, _screencap(context))
+            if reco is None or not getattr(reco, "hit", False):
+                return
+            context.run_action(CLOSE_WINDOW_NODE)
         except Exception:  # noqa: BLE001 - 关不掉也要继续，最坏是下一屏识别被挡
             _log().debug("读取编队: 关闭编队窗口失败", exc_info=True)

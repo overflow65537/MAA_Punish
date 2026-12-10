@@ -233,13 +233,27 @@ class TestRunSuccess:
         assert _slots(context) == {"R": R_CLS, "B": "", "Y": ""}
 
     def test_clicks_change_button_then_closes_via_node(self):
-        context = _context()
+        context = _context(close=make_hit())
 
         _run(context)
 
-        # 只点一次「更换」；关闭交给「关闭编队窗口」节点（认到标题才点 ✕）
+        # 只点一次「更换」；关闭：认到「队长技设置」才执行节点的点击（右上角 ✕）
         assert context.tasker.controller.clicks == [(56, 636)]
-        assert CLOSE_NODE in context.tasks
+        assert CLOSE_NODE in context.actions
+        # 不能 run_task：节点继承 on_error=返回主菜单_err，识别超时会把任务带回主界面
+        assert CLOSE_NODE not in context.tasks
+
+    def test_retry_click_when_window_does_not_open_first_time(self, monkeypatch):
+        """实测偶发：第一次点「更换」没弹窗。补点一次后打开，照常读名字。"""
+        waits = iter([False, True])
+        monkeypatch.setattr(ReadTeamRoster, "_wait_window", lambda self, ctx: next(waits))
+        context = _context(close=make_hit())
+
+        _run(context)
+
+        assert context.tasker.controller.clicks == [(56, 636), (56, 636)]
+        assert _slots(context) == {"R": R_CLS, "B": B_CLS, "Y": Y_CLS}
+        assert CLOSE_NODE in context.actions
 
     def test_overwrites_stale_value_with_read(self):
         """读取编队是权威：读到别的角色就覆盖旧值（肉鸽局内换人靠这条跟上）。"""
@@ -290,7 +304,9 @@ class TestRunKeepsNodeOnFailure:
         assert context.tasker.controller.clicks == []
         assert context.tasks == []
 
-    def test_window_never_opens_skips_name_reads(self):
+    def test_window_never_opens_skips_name_reads(self, monkeypatch):
+        monkeypatch.setattr("action.basics.ReadTeamRoster.WINDOW_WAIT_TIMEOUT", 0.05)
+        monkeypatch.setattr("action.basics.ReadTeamRoster.WINDOW_POLL_INTERVAL", 0.01)
         context = _context(leader=make_miss())
 
         result = _run(context)
@@ -299,7 +315,12 @@ class TestRunKeepsNodeOnFailure:
         assert context.get_node_data(TEAM_ROSTER_NODE) is None
         assert not [c for c in context.recognition_calls if c["entry"] == ROLE_NODE]
         assert context.tasks, "失败要弹一条告警（走 focus 通道）"
-        assert CLOSE_NODE in context.tasks
+        # 第一次没弹窗补点一次，仍没弹就放弃
+        assert context.tasker.controller.clicks == [(56, 636), (56, 636)]
+        # 窗口不在：只识别一次，不点 ✕；也绝不能 run_task（否则 on_error 会退回主界面）
+        assert CLOSE_NODE not in context.tasks
+        assert CLOSE_NODE not in context.actions
+        assert any(c["entry"] == CLOSE_NODE for c in context.recognition_calls)
 
     def test_no_role_recognized_warns_without_writing(self):
         context = _context((None, None, None))
