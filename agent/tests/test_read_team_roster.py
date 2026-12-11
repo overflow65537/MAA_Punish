@@ -372,7 +372,9 @@ class TestPipelineChainWiring:
         ], "窗口没弹出来要能补点"
         assert nodes[f"确认更换界面开启{suffix}"]["next"] == [f"读取编队{suffix}"]
         assert nodes[f"读取编队{suffix}"]["next"] == [f"关闭编队窗口{suffix}"]
-        assert nodes[f"关闭编队窗口{suffix}"]["next"] == [button], (
+        close_next = nodes[f"关闭编队窗口{suffix}"]["next"]
+        # 本地：允许先认自己（✕ 没点上就再点，2026-12-11 厄愿潮声 BOSS 战前丢局），其余仍只能是本入口的开战节点
+        assert close_next[-1] == button and set(close_next) <= {f"关闭编队窗口{suffix}", button}, (
             f"{suffix} 链的末端必须直接接本入口的开战节点，不能靠共享列表碰运气"
         )
 
