@@ -144,6 +144,34 @@ class TestDeathFollow:
         assert "R" in combat.field.dead_colors
         assert combat.team is not None and combat.team.current == "Y"
 
+    def test_solo_team_max_change_is_buff_not_death(self, monkeypatch):
+        # 单人上场（厄愿潮声）：战斗中加上限的增益让上限一路涨，不能当成阵亡
+        combat = _combat(_snapshot(R_CLS))
+        _sample(combat, (100, 8822))
+        calls = _no_scan(monkeypatch)
+
+        assert _sample(combat, (100, 9077)) is False
+        assert _sample(combat, (100, 9332)) is False
+
+        assert calls == []
+        assert combat.field.dead_colors == set()
+        assert combat.team is not None and combat.team.current == "R"
+        assert combat.field.hp_max_by_color == {"R": 9332}
+
+    def test_last_alive_max_change_is_not_death(self, monkeypatch):
+        # 其他色位都已阵亡：游戏同样无人可换
+        combat = _combat(_snapshot(R_CLS, B_CLS, Y_CLS))
+        _sample(combat, (100, 1000))
+        combat.field.mark_dead("B")
+        combat.field.mark_dead("Y")
+        calls = _no_scan(monkeypatch)
+
+        assert _sample(combat, (100, 1255)) is False
+
+        assert calls == []
+        assert "R" not in combat.field.dead_colors
+        assert combat.team is not None and combat.team.current == "R"
+
     def test_single_alive_candidate_adopted_without_recognition(self, monkeypatch):
         combat = _combat(_snapshot(R_CLS, B_CLS))
         _sample(combat, (100, 1000))
