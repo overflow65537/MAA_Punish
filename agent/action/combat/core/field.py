@@ -191,6 +191,24 @@ class FieldTracker:
         # 非预期变化：游戏只会在角色阵亡时自动换人。
         team = self.combat.team
         previous_color = team.current.upper() if team is not None else ""
+        if (
+            team is not None
+            and previous_color
+            and not any(
+                c != previous_color and not self.is_dead(c)
+                for c in team.filled_colors()
+            )
+        ):
+            # 编队里没有别的存活角色（如单人上场），游戏无人可换：
+            # 是同一个人的上限变了（战斗中加上限的增益等），不是阵亡。
+            self._remember(previous_color, max_hp)
+            self.logger.info(
+                "血量上限 %s -> %s：编队里没有别的存活角色，按 %s 位上限变化处理",
+                previous,
+                max_hp,
+                previous_color,
+            )
+            return False
         if previous_color:
             self.mark_dead(previous_color)
             self.logger.info(
