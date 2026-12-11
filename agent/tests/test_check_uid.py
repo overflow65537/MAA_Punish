@@ -1,10 +1,11 @@
-"""CheckUID：读 UID → 派生前缀 → 注入消费节点。
+"""CheckUID：读 UID → 派生前缀 → 注入消费节点（导航由 pipeline 负责）。
 
-几条必须钉死的行为：
-- **失败只失败当前任务**：不调 post_stop（那会停掉整个 tasker 实例）；
+必须钉死的行为：
+- **不编排导航**：不 run_task、不判断主界面、不点返回；只 run_recognition 读三节点；
+- **失败只失败当前任务**：success=False，不调 post_stop；
 - **预热模式**失败也返回 success=True（不阻断「进入游戏」）；
-- **会话命中**不再打开个人主页；
-- **注入**要写全「检查UID」+ 6 个消费节点，且 attach 是 merge（不清掉旧键）。
+- **会话命中**不再读 OCR，直接注入；
+- **注入**写全「检查UID」+ 6 个消费节点，attach 是 merge（不清旧键）。
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from dataclasses import dataclass
 from action.basics.CheckUID import (
     CACHE_CONSUMER_NODES,
     LEVEL_NODE,
-    MAIN_SCREEN_NODE,
     RANK_NODE,
     UID_NODE,
     CheckUID,
@@ -37,13 +37,11 @@ def _hit(text: str) -> FakeRecognitionResult:
 
 
 def _context(uid_text: str = "123456789", **kwargs) -> FakeContext:
-    """造一个能读到 UID 的上下文。"""
+    """造一个能读到 UID 的上下文（人已在个人主页）。"""
     ctx = FakeContext(**kwargs)
     ctx.recognition_map[UID_NODE] = _hit(uid_text)
     ctx.recognition_map[LEVEL_NODE] = _hit("70")
     ctx.recognition_map[RANK_NODE] = _hit("S")
-    # 默认已在主界面（否则 CheckUID 会先去调「返回主菜单」）
-    ctx.recognition_map.setdefault(MAIN_SCREEN_NODE, _hit(""))
     return ctx
 
 
@@ -59,14 +57,23 @@ class TestSuccess:
         result = _run(ctx)
 
         assert result.success is True
-        # 进主页 → 读 → 退出
-        assert ctx.tasks == ["进入个人主页", "个人主页_退出"]
         patch = ctx.pipeline_overrides[-1]
         assert set(patch) == {"检查UID", *CACHE_CONSUMER_NODES}
         prefix = patch["检查UID"]["attach"]["cache_prefix"]
         assert prefix.startswith("u_")
         for node in CACHE_CONSUMER_NODES:
             assert patch[node]["attach"]["cache_prefix"] == prefix
+
+    def test_only_reads_three_nodes_no_navigation(self):
+        """只读三个低代码节点；不 run_task（导航在 pipeline 的 next 链）。"""
+        clear_session()
+        ctx = _context()
+
+        _run(ctx)
+
+        entries = [call["entry"] for call in ctx.recognition_calls]
+        assert entries == [UID_NODE, LEVEL_NODE, RANK_NODE]
+        assert ctx.tasks == []  # 没有任何 run_task
 
     def test_records_level_and_rank(self):
         clear_session()
@@ -86,7 +93,6 @@ class TestSuccess:
 
         _run(ctx)
 
-        # FakeContext 的 override_pipeline 模拟真框架的 merge
         assert ctx.node_data["检查UID"]["attach"]["update_frequency"] == "weekly"
         assert "cache_prefix" in ctx.node_data["检查UID"]["attach"]
 
@@ -99,8 +105,8 @@ class TestFailure:
         result = _run(ctx)
 
         assert result.success is False
-        # 不该调 post_stop：FakeTasker 没有这个方法，调了会炸
-        assert "个人主页_退出" in ctx.tasks  # 失败也要把界面带回来
+        # 不调 post_stop：FakeTasker 没有这个方法，调了会炸
+        assert ctx.pipeline_overrides == []  # 失败不写会话也不注入
 
     def test_empty_uid_is_failure(self):
         clear_session()
@@ -129,48 +135,24 @@ class TestWarmup:
         result = _run(ctx, json.dumps({"warmup": True}))
 
         assert result.success is True
-        assert ctx.pipeline_overrides == []  # 失败不写会话也不注入
-
-
-class TestMainScreen:
-    def test_not_on_main_screen_calls_back_to_menu(self):
-        """不在主界面时先调「返回主菜单」，最多 2 次。"""
-        clear_session()
-        ctx = _context()
-        ctx.recognition_map[MAIN_SCREEN_NODE] = FakeRecognitionResult(hit=False)
-        # 第一次回主菜单后就在主界面了
-        ctx.result_seq[MAIN_SCREEN_NODE] = [FakeRecognitionResult(hit=False), _hit("")]
-
-        result = _run(ctx)
-
-        assert result.success is True
-        assert "返回主菜单" in ctx.tasks
-
-    def test_stuck_off_main_screen_fails(self):
-        """回主菜单也没用 → 当前任务失败。"""
-        clear_session()
-        ctx = _context()
-        ctx.recognition_map[MAIN_SCREEN_NODE] = FakeRecognitionResult(hit=False)
-
-        result = _run(ctx)
-
-        assert result.success is False
+        assert ctx.pipeline_overrides == []
 
 
 class TestSessionReuse:
-    def test_session_hit_skips_navigation(self):
-        """同一轮队列里已经读过 UID → 直接注入，不再打开个人主页。"""
+    def test_session_hit_skips_ocr(self):
+        """同一轮队列里已读过 → 直接注入，不再读 OCR。"""
         clear_session()
         ctx = _context()
 
         first = _run(ctx)
         assert first.success is True
-        assert ctx.tasks == ["进入个人主页", "个人主页_退出"]
+        assert len(ctx.recognition_calls) == 3
 
-        # 第二个任务：会话命中
+        # 第二个任务：会话命中（由链路的 UidSessionReady 识别器分流到此）
         ctx2 = _context()
         second = _run(ctx2)
 
         assert second.success is True
-        assert ctx2.tasks == []  # 没导航
+        assert ctx2.recognition_calls == []  # 没读 OCR
+        assert ctx2.tasks == []
         assert "cache_prefix" in ctx2.pipeline_overrides[-1]["检查UID"]["attach"]

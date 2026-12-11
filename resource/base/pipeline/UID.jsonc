@@ -1,222 +1,146 @@
 {
-    // UID 识别链：导航全部在低代码（pipeline），Python 只做最后一步——识别取值与保存。
+    // UID 识别链：导航（进/出个人主页、找入口）全在低代码 next 链；
+    // Python 只在「人已站在个人主页上」时读 OCR、判断、派生、存。
     //
-    // 分工（维护者要求）：
-    // - 低代码：切界面、点按钮、找位置、OCR；
-    // - Python（CheckUID）：读 OCR 结果、校验 UID、派生前缀、注入消费节点。
+    // 分流（next 按顺序识别，只执行第一个命中）：
+    //   检查UID → [会话就绪? → 直接注入(不进主页)]  或  [进个人主页 → 读UID → 退出]
     //
-    // ROI 基准 1280×720，MAA 运行时自动缩放。
-    // ROI 来源：2026-12-10 真机 OCR 实测（Win32 1283×720 客户区，坐标与 1280 基准一致）。
+    // 两个入口（检查UID / 预热UID）共用下游链；预热的任务级差异（warmup、退出后
+    // 接回「切换主界面状态」）在 tasks/进入游戏.json 的 pipeline_override 里配。
     //
-    // 界面事实：
-    // - 主界面左上角是「65」（等级大字）+ 下方「等级」小字，点它进个人主页；
-    //   同一块还有「指挥官03199」和「ID:24527703」。
-    // - 个人主页（角色信息）左上角有「Esc 返回」；右侧信息栏有「识别码：24527703」。
+    // ROI 基准 1280×720，MAA 运行时自动缩放；2026-12-10 真机 OCR 标定。
 
-    "进入个人主页": {
-        "recognition": {
-            "type": "DirectHit"
-        },
-        "action": {
-            "type": "DoNothing"
-        },
+    // ── 任务入口：纯分发，不做识别 ─────────────────────────────
+    "检查UID": {
+        "recognition": { "type": "DirectHit" },
+        "action": { "type": "DoNothing" },
+        "max_hit": 1,
         "next": [
-            "个人主页_找入口"
+            "检查UID_会话就绪",
+            "进入个人主页"
         ]
+    },
+    "预热UID": {
+        "recognition": { "type": "DirectHit" },
+        "action": { "type": "DoNothing" },
+        "max_hit": 1,
+        "next": [
+            "检查UID_会话就绪",
+            "进入个人主页"
+        ]
+    },
+
+    // 会话命中：本轮已读过 → 直接注入（CheckUID 内部命中分支，不读不派生）
+    "检查UID_会话就绪": {
+        "recognition": {
+            "type": "Custom",
+            "param": { "custom_recognition": "UidSessionReady" }
+        },
+        "next": ["检查UID_注入"]
+    },
+    "检查UID_注入": {
+        "recognition": { "type": "DirectHit" },
+        "action": {
+            "type": "Custom",
+            "param": { "custom_action": "CheckUID" }
+        },
+        "max_hit": 1,
+        "next": []
+    },
+
+    // ── 未命中：低代码导航进个人主页 ───────────────────────────
+    "进入个人主页": {
+        "recognition": { "type": "DirectHit" },
+        "action": { "type": "DoNothing" },
+        "next": ["个人主页_找入口"]
     },
     "个人主页_找入口": {
         "recognition": {
             "type": "OCR",
             "param": {
                 // 主界面左上角：等级大字 65 与其下的「等级」小字
-                "roi": [
-                    50,
-                    30,
-                    70,
-                    75
-                ],
-                "expected": [
-                    "等级",
-                    "勋阶",
-                    "\\d{2,3}"
-                ]
+                "roi": [50, 30, 70, 75],
+                "expected": ["等级", "勋阶", "\\d{2,3}"]
             }
         },
-        "action": {
-            "type": "Click"
-        },
+        "action": { "type": "Click" },
         "rate_limit": 1000,
         "timeout": 3000,
-        "post_wait_freezes": {
-            "time": 500,
-            "timeout": 5000
-        },
-        "next": [
-            "个人主页_确认进入"
-        ]
+        "post_wait_freezes": { "time": 500, "timeout": 5000 },
+        "next": ["个人主页_确认进入"]
     },
     "个人主页_确认进入": {
         "recognition": {
             "type": "OCR",
             "param": {
                 // 个人主页左上角的「角色信息」标题
-                "roi": [
-                    10,
-                    80,
-                    200,
-                    55
-                ],
-                "expected": [
-                    "角色信息",
-                    "CHARACTER"
-                ]
+                "roi": [10, 80, 200, 55],
+                "expected": ["角色信息", "CHARACTER"]
             }
         },
         "timeout": 3000,
-        "next": [
-            "个人主页_读UID"
-        ]
+        "next": ["个人主页_读UID"]
     },
     "个人主页_读UID": {
         "recognition": {
             "type": "OCR",
             "param": {
-                // 右侧信息栏的「识别码：24527703」整行（OCR 会把标签和数字当一块）
-                "roi": [
-                    980,
-                    194,
-                    224,
-                    40
-                ]
+                // 右侧信息栏「识别码：24527703」整行
+                "roi": [980, 194, 224, 40]
             }
         },
-        "action": {
-            "type": "DoNothing"
-        },
+        "action": { "type": "DoNothing" },
         "timeout": 2000,
-        "next": [
-            "个人主页_读等级"
-        ]
+        "next": ["个人主页_读等级"]
     },
     "个人主页_读等级": {
         "recognition": {
             "type": "OCR",
-            "param": {
-                // 中间圆圈里的大数字（等级）
-                "roi": [
-                    340,
-                    205,
-                    195,
-                    175
-                ]
-            }
+            "param": { "roi": [340, 205, 195, 175] }
         },
-        "action": {
-            "type": "DoNothing"
-        },
+        "action": { "type": "DoNothing" },
         "timeout": 2000,
-        "next": [
-            "个人主页_读勋阶"
-        ]
+        "next": ["个人主页_读勋阶"]
     },
     "个人主页_读勋阶": {
         "recognition": {
             "type": "OCR",
-            "param": {
-                // 等级下方那行美术字（"GRAY RAVEN" / "零级"）——OCR 读不准，读不到只告警
-                "roi": [
-                    355,
-                    338,
-                    125,
-                    52
-                ]
-            }
+            "param": { "roi": [355, 338, 125, 52] }
         },
-        "action": {
-            "type": "DoNothing"
-        },
+        "action": { "type": "DoNothing" },
         "timeout": 2000,
-        // 到这就停：Python 读完 UID / 等级 / 勋阶后自己调「个人主页_退出」，
-        // 退出前必须先把值读出来——退了页面就没法再 OCR 了。
-        "next": []
+        "next": ["检查UID_读取"]
     },
+
+    // ── 读+存：人已在主页，Python 只做识别取值与保存 ──────────
+    "检查UID_读取": {
+        "recognition": { "type": "DirectHit" },
+        "action": {
+            "type": "Custom",
+            "param": { "custom_action": "CheckUID" }
+        },
+        "max_hit": 1,
+        "next": ["个人主页_退出"]
+    },
+
+    // ── 退出个人主页（低代码）────────────────────────────────
     "个人主页_退出": {
         "recognition": {
             "type": "OCR",
-            "param": {
-                // 左上角「Esc 返回」
-                "roi": [
-                    20,
-                    12,
-                    130,
-                    45
-                ],
-                "expected": [
-                    "返回"
-                ]
-            }
+            "param": { "roi": [20, 12, 130, 45], "expected": ["返回"] }
         },
-        "action": {
-            "type": "Click"
-        },
+        "action": { "type": "Click" },
         "timeout": 3000,
-        "next": [
-            "个人主页_确认退出"
-        ]
+        "next": ["个人主页_确认退出"]
     },
     "个人主页_确认退出": {
         "recognition": {
             "type": "OCR",
-            "param": {
-                // 个人主页的标题「角色信息」消失了就是退出来了
-                "roi": [
-                    10,
-                    80,
-                    200,
-                    55
-                ],
-                "expected": [
-                    "角色信息"
-                ]
-            }
+            "param": { "roi": [10, 80, 200, 55], "expected": ["角色信息"] }
         },
         "inverse": true,
-        "action": {
-            "type": "DoNothing"
-        },
+        "action": { "type": "DoNothing" },
         "timeout": 2000,
         "next": []
-    },
-    "检查UID": {
-        "recognition": {
-            "type": "DirectHit"
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "CheckUID"
-            }
-        },
-        "max_hit": 1,
-        "next": []
-    },
-    "预热UID": {
-        "recognition": {
-            "type": "DirectHit"
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "CheckUID",
-                "custom_action_param": {
-                    "warmup": true
-                }
-            }
-        },
-        "max_hit": 1,
-        "next": [
-            "切换主界面状态",
-            "空任务"
-        ]
     }
 }

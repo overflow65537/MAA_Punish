@@ -23,6 +23,7 @@ from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
+from recognition.exclusives.UidSessionReady import UidSessionReady
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from sink.resolution_check import AspectRatioChecker
@@ -55,6 +56,11 @@ class Agent_CheckBlueZone(CheckBlueZone):
 
 @AgentServer.custom_recognition("BoxCacheFresh")
 class Agent_BoxCacheFresh(BoxCacheFresh):
+    pass
+
+
+@AgentServer.custom_recognition("UidSessionReady")
+class Agent_UidSessionReady(UidSessionReady):
     pass
 
 
