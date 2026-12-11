@@ -202,7 +202,7 @@ class FieldTracker:
             # 编队里没有别的存活角色（如单人上场），游戏无人可换：
             # 是同一个人的上限变了（战斗中加上限的增益等），不是阵亡。
             self._remember(previous_color, max_hp)
-            self.logger.info(
+            self.logger.debug(
                 "血量上限 %s -> %s：编队里没有别的存活角色，按 %s 位上限变化处理",
                 previous,
                 max_hp,
