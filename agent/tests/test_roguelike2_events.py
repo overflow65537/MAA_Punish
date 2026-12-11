@@ -47,10 +47,12 @@ def test_dialog_confirm_reaches_new_events_and_unknown_is_last_resort():
     assert all(nxt.index(n) < nxt.index("未知事件_厄愿潮声") for n in known)
 
 
-def test_special_confirm_reaches_special_events_and_retries_itself_last():
+def test_special_confirm_only_gets_fallback_and_retries_itself_last():
+    # 无之烙印 / 旅途结束之前 实测都是普通事件卡（对话事件 → 事件确定），不挂在特殊事件确认后面；
+    # 未知事件兜底两种卡都可能遇到，两边都挂
     nxt = _nodes()["特殊事件确定"]["next"]
-    for name in ("无之烙印_厄愿潮声", "旅途结束之前_厄愿潮声", "未知事件_厄愿潮声"):
-        assert name in nxt
+    assert "未知事件_厄愿潮声" in nxt
+    assert "无之烙印_厄愿潮声" not in nxt and "旅途结束之前_厄愿潮声" not in nxt
     assert nxt[-1] == "特殊事件确定"
 
 
