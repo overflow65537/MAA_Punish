@@ -95,12 +95,15 @@ class CombatTask:
     # 血条颜色自检：战斗界面在、但白/红一个都没认出来，持续这么久后把 ROI 里
     # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
     # 日志直接给出真实色值，不用再等截图。
-    # 进战后还没见到敌方血条 → 先做索敌搜索（点索敌 + 前进），见 search.py
-    SEARCH_ENABLED = True
-    # 进战后先给血条一点时间出现（进战动画/刷怪延迟），等不到才开始搜索
-    SEARCH_GRACE_S = 3.0
     ENEMY_BAR_SNIFF_AFTER_S = 20.0
     ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
+    # 进战后的索敌分支（点索敌 + 前进，见 search.py）：先等血条，等不到才搜。
+    SEARCH_ENABLED = True
+    # 进战确认窗口：敌方血条要**连续**丢够这么久才允许进索敌分支。
+    # 换波空窗、大招特效压住 HUD、走图阶段的目标文字，都只能凑出几秒没有血条——
+    # 3s 那种短窗口会把索敌反复叫起来乱走位。10s 与退战口径 ENEMY_GONE_CONFIRM_S
+    # 对齐：短于它的空窗一律当「敌人还在」，不触发索敌。
+    SEARCH_GRACE_S = 10.0
     # 硬上限看门狗：单场超过这么久直接异常退战交回低代码。
     # 这是「盲按后退」删除后的替代品——卡死的正确处理是退出，不是乱按键。
     COMBAT_HARD_LIMIT_S = 480.0
@@ -826,7 +829,12 @@ class CombatTask:
         return ui_reason
 
     def _search_enemy_if_needed(self) -> bool:
-        """进战后还没见到敌方血条 → 先索敌（点索敌 + 前进），找到才继续打。"""
+        """进战后血条连续丢够 `SEARCH_GRACE_S` 没出现 → 才索敌（点索敌 + 前进）。
+
+        血条一旦出现就立刻返回，所以这里等的是一条**连续**空窗：中途看见一次就
+        作废、正常开打。短于确认窗口的空窗（换波、HUD 被特效压住）不进索敌分支，
+        避免索敌被反复触发、角色反复走位。
+        """
         if self.searcher is None:
             return True
 
@@ -846,7 +854,7 @@ class CombatTask:
             return True
 
         self.logger.info(
-            "进战后 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
+            "进战后连续 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
         )
         self._searching = True
         try:

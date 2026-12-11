@@ -95,3 +95,37 @@ class TestEnemySearcher:
         searcher, combat = _searcher([False, False, False, True], TURN_EVERY=2)
         assert searcher.search() is True
         assert searcher.TURN_ACT in combat.context.actions
+
+
+class TestSearchGate:
+    """索敌门槛：敌方血条要连续丢够确认窗口，才会进索敌分支。"""
+
+    def test_gate_not_shorter_than_retreat_confirm(self):
+        """窗口不能短于「敌人没了」的确认口径，否则换波空窗就会把索敌叫起来。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        assert combat.SEARCH_GRACE_S == 10.0
+        assert combat.SEARCH_GRACE_S >= combat.ENEMY_GONE_CONFIRM_S
+
+    def test_bar_found_inside_window_skips_search(self):
+        """窗口内看见血条 → 正常开打，一下索敌都不点。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([False, True]))
+        combat.SEARCH_GRACE_S = 0.5
+        searcher = EnemySearcher(combat)
+        searcher.MAX_TOTAL_S = 0.0
+        combat.searcher = searcher
+
+        assert combat._search_enemy_if_needed() is True
+        assert searcher.PROBE_ACT not in combat.context.actions
+
+    def test_window_elapses_without_bar_enters_search(self):
+        """整段窗口都没有血条 → 才进索敌分支。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        combat.SEARCH_GRACE_S = 0.2
+        searcher = EnemySearcher(combat)
+        searcher.PROBE_SETTLE_S = 0.0
+        searcher.WALK_STEP_S = 0.02
+        searcher.MAX_TOTAL_S = 0.05
+        combat.searcher = searcher
+
+        assert combat._search_enemy_if_needed() is False
+        assert searcher.PROBE_ACT in combat.context.actions
