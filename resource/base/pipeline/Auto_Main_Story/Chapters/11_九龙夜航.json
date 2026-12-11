@@ -1234,9 +1234,35 @@
         "action": {
             "type": "Click"
         },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                0,
+                0,
+                1280,
+                720
+            ]
+        },
         "next": [
+            "11_定位隐藏关卡",
             "11_隐藏关卡_11-0"
         ]
+    },
+    "11_定位隐藏关卡": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "MainStoryLatestLevel",
+                "custom_recognition_param": {
+                    "prefix": "11",
+                    "target_prefix": "11_隐藏关卡_11-",
+                    "min_level": 0,
+                    "max_level": 5
+                }
+            }
+        },
+        "next": []
     },
     "11_隐藏关卡_11-0": {
         "post_wait_freezes": {

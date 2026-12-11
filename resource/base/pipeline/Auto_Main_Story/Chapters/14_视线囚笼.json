@@ -1516,9 +1516,34 @@
         "action": {
             "type": "Click"
         },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                0,
+                0,
+                1280,
+                720
+            ]
+        },
         "next": [
+            "14_定位隐藏关卡",
             "14_隐藏关卡_14-1"
         ]
+    },
+    "14_定位隐藏关卡": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "MainStoryLatestLevel",
+                "custom_recognition_param": {
+                    "prefix": "14",
+                    "target_prefix": "14_隐藏关卡_14-",
+                    "max_level": 8
+                }
+            }
+        },
+        "next": []
     },
     "14_隐藏关卡_14-1": {
         "post_wait_freezes": {

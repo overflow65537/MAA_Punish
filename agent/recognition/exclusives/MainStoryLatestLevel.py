@@ -40,6 +40,7 @@ class MainStoryLatestLevel(CustomRecognition):
         prefix:        关卡编号前缀（不含 "-"），如 "9" 匹配 9-1 ~ 9-13
         target_prefix: 目标节点名前缀，如 "09_关卡_9-" 拼成 09_关卡_9-7
         max_level:     关卡编号上限，超出视为 OCR 噪声（可选）
+        min_level:     关卡编号下限，默认 1；11 章隐藏关卡从 11-0 起，需传 0
         pick:          max（默认，取屏内最大关卡）| min（取屏内最小关卡，
                        配合"后继判定链"从最早可见关卡开始逐个判定到当前关）
     """
@@ -61,6 +62,9 @@ class MainStoryLatestLevel(CustomRecognition):
         prefix = str(param.get("prefix") or "")
         target_prefix = str(param.get("target_prefix") or "")
         max_level = int(param.get("max_level") or 0)
+        # min_level 允许为 0（11 章隐藏关卡从 11-0 起），不能用 `or 1` 兜底
+        raw_min_level = param.get("min_level")
+        min_level = 1 if raw_min_level is None else int(raw_min_level)
         pick = str(param.get("pick") or "max").lower()
         if not prefix or not target_prefix:
             logger.error(
@@ -98,7 +102,7 @@ class MainStoryLatestLevel(CustomRecognition):
             if not matched:
                 continue
             level = int(matched.group(1))
-            if level < 1 or (max_level and level > max_level):
+            if level < min_level or (max_level and level > max_level):
                 continue
             levels.append((level, item))
 

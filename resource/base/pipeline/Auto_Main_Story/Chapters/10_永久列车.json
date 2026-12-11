@@ -1243,9 +1243,34 @@
         "action": {
             "type": "Click"
         },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                0,
+                0,
+                1280,
+                720
+            ]
+        },
         "next": [
+            "10_定位隐藏关卡",
             "10_隐藏关卡_10-1"
         ]
+    },
+    "10_定位隐藏关卡": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "MainStoryLatestLevel",
+                "custom_recognition_param": {
+                    "prefix": "10",
+                    "target_prefix": "10_隐藏关卡_10-",
+                    "max_level": 6
+                }
+            }
+        },
+        "next": []
     },
     "10_隐藏关卡_10-1": {
         "post_wait_freezes": {
