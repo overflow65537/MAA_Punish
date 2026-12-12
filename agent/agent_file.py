@@ -13,7 +13,6 @@ from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.RedmeeCode import CheckRedeemCode, RedeemCode
 from action.basics.ResetCount import ResetCount
 from action.basics.ResPPOverride import ResPPOverride
-from action.basics.Roguelike2BondRecruit import Roguelike2BondRecruit
 from action.basics.ScanRoles import ScanRoles
 from action.basics.ScreenShot import ScreenShot
 from action.basics.SelectRole import SelectRole
@@ -114,11 +113,6 @@ class Agent_SelectRole(SelectRole):
 
 @AgentServer.custom_action("ReadTeamRoster")
 class Agent_ReadTeamRoster(ReadTeamRoster):
-    pass
-
-
-@AgentServer.custom_action("Roguelike2BondRecruit")
-class Agent_Roguelike2BondRecruit(Roguelike2BondRecruit):
     pass
 
 
