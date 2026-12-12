@@ -622,7 +622,7 @@
         }
     },
     "读取编队_厄愿潮声": {
-        "doc": "进战斗前的「队长技设置」编队窗口：先读编队（ReadTeamRoster window 模式，按三条名字 ROI 认角色名并落账），读完直接交给 主属性_X 按名字判本局主属性、覆盖秘藏品「本属性」档，最后照旧关窗。一个名字都没认出时 ReadTeamRoster 自己按未读到处理，属性节点全不命中，直接关窗，不打断链路。",
+        "doc": "进战斗前的「队长技设置」编队窗口：先读编队（ReadTeamRoster window 模式，按三条名字 ROI 认角色名并落账），读完按**角色名**路由到 属性_<角色>_厄愿潮声（每个角色一个节点，自带 PPOverride 设置秘藏品「本属性」档），最后一个都没命中就直接关窗。只覆盖厄愿潮声会出现的角色，认不出不影响战斗。",
         "recognition": {
             "type": "OCR",
             "param": {
@@ -644,11 +644,300 @@
             }
         },
         "next": [
-            "主属性_物理_厄愿潮声",
-            "主属性_火_厄愿潮声",
-            "主属性_雷_厄愿潮声",
-            "主属性_冰_厄愿潮声",
-            "主属性_暗_厄愿潮声",
+            "属性_囚影_厄愿潮声",
+            "属性_誓焰_厄愿潮声",
+            "属性_超刻_厄愿潮声",
+            "属性_深谣_厄愿潮声",
+            "属性_深痕_厄愿潮声",
+            "属性_启明_厄愿潮声",
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_囚影_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「露西亚·深红囚影」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「雷属性」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["露西亚·深红囚影", "囚影"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "雷属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "雷属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "雷属性"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_誓焰_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「露西亚·誓焰」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「火属性」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["露西亚·誓焰", "誓焰"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_超刻_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「里·超刻」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「火属性」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["里·超刻", "超刻"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "火属性"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_深谣_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「拉弥亚·深谣」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「暗属性」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["拉弥亚·深谣", "深谣"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "暗属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "暗属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "暗属性"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_深痕_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「比安卡·深痕」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「物理(属性|额外)」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["比安卡·深痕", "深痕"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "物理(属性|额外)"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "物理(属性|额外)"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "物理(属性|额外)"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "关闭编队窗口_厄愿潮声"
+        ]
+    },
+    "属性_启明_厄愿潮声": {
+        "doc": "编队窗口里红位（场上的人 = 主角色）是「曲·启明」时命中：OCR 三格名字的并集，名字位置沿用 ReadTeamRoster 压过的三条名字 ROI → 秘藏品「本属性」档认「冰属性」。只给厄愿潮声会出现的角色建节点，新角色出场再补。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [200, 288, 875, 42],
+                "expected": ["曲·启明", "启明"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "冰属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "冰属性"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "冰属性"
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
             "关闭编队窗口_厄愿潮声"
         ]
     },
@@ -1701,348 +1990,6 @@
                 ]
             }
         }
-    },
-    "主属性_火_厄愿潮声": {
-        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    200,
-                    288,
-                    875,
-                    42
-                ],
-                "expected": [
-                    "七实·遥星之座",
-                    "不落日",
-                    "丽芙·极昼",
-                    "尘铭",
-                    "极昼",
-                    "渡边·尘铭",
-                    "灼惘",
-                    "神威·不落日",
-                    "薇拉·灼惘",
-                    "誓焰",
-                    "超刻",
-                    "遥星之座",
-                    "里·超刻",
-                    "露西亚·誓焰"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "火属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "火属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "火属性"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "next": [
-            "关闭编队窗口_厄愿潮声"
-        ]
-    },
-    "主属性_雷_厄愿潮声": {
-        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    200,
-                    288,
-                    875,
-                    42
-                ],
-                "expected": [
-                    "21号·森息",
-                    "七实·芒星之迹",
-                    "丽芙·流光",
-                    "丽芙·霁梦",
-                    "安魂",
-                    "森息",
-                    "流光",
-                    "海伦汀·安魂",
-                    "深红囚影",
-                    "绯耀",
-                    "芒星之迹",
-                    "薇拉·绯耀",
-                    "霁梦",
-                    "露西亚·深红囚影"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "雷属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "雷属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "雷属性"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "next": [
-            "关闭编队窗口_厄愿潮声"
-        ]
-    },
-    "主属性_冰_厄愿潮声": {
-        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    200,
-                    288,
-                    875,
-                    42
-                ],
-                "expected": [
-                    "万事·明晰梦",
-                    "万事·明觉",
-                    "万华",
-                    "启明",
-                    "布偶熊·骇影",
-                    "明晰梦",
-                    "明觉",
-                    "曲·启明",
-                    "艾拉·万华",
-                    "逆冕",
-                    "露西亚·逆冕",
-                    "骇影"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "冰属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "冰属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "冰属性"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "next": [
-            "关闭编队窗口_厄愿潮声"
-        ]
-    },
-    "主属性_暗_厄愿潮声": {
-        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    200,
-                    288,
-                    875,
-                    42
-                ],
-                "expected": [
-                    "卡列尼娜·辉晓",
-                    "幻奏",
-                    "拉弥亚·深谣",
-                    "晖暮",
-                    "极锋",
-                    "比安卡·晖暮",
-                    "深谣",
-                    "瑰丽",
-                    "罗塞塔·极锋",
-                    "莉莉丝·谬影",
-                    "薇拉·瑰丽",
-                    "谬影",
-                    "赛琳娜·幻奏",
-                    "辉晓"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "暗属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "暗属性"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "暗属性"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "next": [
-            "关闭编队窗口_厄愿潮声"
-        ]
-    },
-    "主属性_物理_厄愿潮声": {
-        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    200,
-                    288,
-                    875,
-                    42
-                ],
-                "expected": [
-                    "丽芙·仰光",
-                    "丽芙·蚀暗",
-                    "亚里莎·回音",
-                    "仰光",
-                    "凛冽",
-                    "卡列尼娜·烬航",
-                    "含英·檀心",
-                    "回音",
-                    "希声",
-                    "檀心",
-                    "比安卡·深痕",
-                    "深痕",
-                    "烬航",
-                    "维罗妮卡·铮骨",
-                    "罗塞塔·凛冽",
-                    "蚀暗",
-                    "赛琳娜·希声",
-                    "铮骨"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "物理(属性|额外)"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "物理(属性|额外)"
-                                ]
-                            }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "物理(属性|额外)"
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "next": [
-            "关闭编队窗口_厄愿潮声"
-        ]
     },
     "剩余招募_厄愿潮声": {
         "doc": "停在招募页（标题「…邀约LVx」）且右下角剩余招募次数 > 0 时，先交给「领取人物_厄愿潮声」按羁绊颜色招人，再点下一步（直接在招募页启动时，主流程只会点「下一步」，游戏不让过）。",
