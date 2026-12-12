@@ -44,19 +44,36 @@ class _Controller(FakeController):
 
 
 class _Page(FakeContext):
-    """招募页：候选人 [(名字, [羁绊], 颜色或 None)]；刷新换下一批。"""
+    """招募页：候选人 [(名字, [羁绊], 颜色或 None)]；刷新换下一批。
 
-    def __init__(self, batches, *, remain: int = 1, refresh: int = 2, recruited=()) -> None:
+    ``element`` 模拟流水线已经覆盖好的「本属性」档（选人时 读取属性 → 主属性_X），
+    不传就是没覆盖过（默认 expected 是 ^本属性未设置$）。
+    """
+
+    def __init__(self, batches, *, remain: int = 1, refresh: int = 2, recruited=(),
+                 element: str = "") -> None:
         super().__init__()
         self.tasker = FakeTasker(controller=_Controller(self))
         self.batches = list(batches)
-        self.cands = self.batches.pop(0)
+        self.cands = self.batches.pop(0) if self.batches else []
         self.remain = remain
         self.refresh = refresh
         self.recruited = set(recruited)
         self.popup: int | None = None
         self.used: str | None = None
         self.steps: list[str] = []
+        self.node_data: dict[str, Any] = {}
+        if element:
+            self.set_element(element)
+
+    def set_element(self, element: str) -> None:
+        """模拟「主属性_X」用 PPOverride 把本属性档改成 element。"""
+        self.node_data[B.ELEMENT_NODE] = {
+            "recognition": {"param": {"expected": list(B.RELIC_ELEMENT_EXPECTED[element])}}
+        }
+
+    def get_node_data(self, name: str):
+        return self.node_data.get(name)
 
     def click(self, x: int, y: int) -> None:
         for i, xy in enumerate(B.HEX_XY):
@@ -229,19 +246,45 @@ def test_record_resets_team_bonds():
 # ---------- record ----------
 
 
-def test_record_main_bonds_persists():
-    page = _Page([[("里", MAIN, None), ("B", [], None), ("C", [], None)]])
-    page.popup = 0
-    _run(page, "record")
-    assert B.load_main_bonds() == MAIN
-    B._main_bonds = []  # 模拟 agent 重启：从文件读回
-    assert B.load_main_bonds() == MAIN
+# ---------- 主羁绊来源：流水线覆盖 ----------
 
 
-def test_record_without_popup_does_nothing():
-    page = _Page([[("里", MAIN, None), ("B", [], None), ("C", [], None)]])
-    _run(page, "record")
-    assert B.load_main_bonds() == []
+def test_main_bonds_come_from_pipeline_override():
+    """选人时 读取属性 → 主属性_火 已经用 PPOverride 设好「火属性」，招募这边反查就行。"""
+    page = _run(_Page([[("A", ["狂岚"], None), ("B", ["矩阵-火", "清算"], None), ("C", [], None)]],
+                      element="火", refresh=0))
+    assert page.used == "B"
+    assert B.load_main_bonds() == ["矩阵-火"]  # 记下来，重启后补设用
+
+
+def test_pipeline_override_wins_over_stale_cache():
+    B.save_main_bonds(["矩阵-雷"], "露西亚")
+    page = _run(_Page([[("A", ["矩阵-火"], None), ("B", ["狂岚"], None), ("C", [], None)]],
+                      element="火", refresh=0))
+    assert page.used == "A"
+    assert B.load_main_bonds() == ["矩阵-火"]
+
+
+def test_new_main_bond_clears_team_bonds():
+    B.save_main_bonds(["矩阵-雷"], "露西亚")
+    B.add_team_bonds(["往时鹭影", "离群"])
+    _run(_Page([[("A", [], None), ("B", [], None), ("C", [], None)]], element="火", refresh=0))
+    assert B.load_team_bonds() == []
+
+
+def test_pipeline_element_maps_every_attribute():
+    for element, bond in B.BOND_OF_ELEMENT.items():
+        page = _Page([], element=element)
+        assert B.pipeline_element(page) == element
+        assert B.main_bonds(page) == [bond]
+
+
+def test_pipeline_element_empty_when_not_overridden():
+    assert B.pipeline_element(_Page([])) == ""
+    default = {"recognition": {"param": {"expected": ["^本属性未设置$"]}}}
+    page = _Page([])
+    page.node_data[B.ELEMENT_NODE] = default
+    assert B.pipeline_element(page) == ""
 
 
 # ---------- pick ----------
@@ -448,14 +491,34 @@ def test_relic_override_sets_only_the_three_element_text_nodes():
 def test_pipeline_main_element_nodes_match_python_fallback():
     # 流水线「主属性_X」的 PPOverride 参数和 Python 中途重启补设的内容必须一致
     nodes = _r2_nodes()
-    record_next = nodes["记录主羁绊_厄愿潮声"]["next"]
-    assert record_next[-1] == "招募人物_厄愿潮声"
+    element_next = nodes["读取属性_厄愿潮声"]["next"]
+    assert element_next[-1] == "招募人物_厄愿潮声"
     for element in ("火", "雷", "冰", "暗", "物理"):
         name = f"主属性_{element}_厄愿潮声"
-        assert name in record_next[:-1]
+        assert name in element_next[:-1]
         assert nodes[name]["action"]["param"]["custom_action_param"] == B.relic_override(element)
     for node in B.RELIC_ELEMENT_NODES:
         assert node in nodes  # 共用文字节点存在（默认不命中）
+
+
+def test_element_read_is_pure_pipeline():
+    """选人时先认属性：读取属性 只是路由（没有 action），5 个主属性都挂在它的 next 上。"""
+    nodes = _r2_nodes()
+    node = nodes["读取属性_厄愿潮声"]
+    assert "action" not in node
+    assert node["recognition"]["param"]["expected"] == ["当前羁绊"]
+    for name in ("选择人物1_厄愿潮声", "选择人物2_厄愿潮声", "选择人物3_厄愿潮声"):
+        assert nodes[name]["next"][0] == "读取属性_厄愿潮声"
+    assert "记录主羁绊_厄愿潮声" not in nodes  # 旧的 record 自定义动作入口已删
+
+
+def test_no_custom_action_left_for_recording():
+    """record 模式已经删掉：这个动作只做招募，不再读弹窗写文件。"""
+    assert not hasattr(Roguelike2BondRecruit, "_record")
+    page = _Page([[("里", MAIN, None), ("B", [], None), ("C", [], None)]])
+    page.popup = 0
+    _run(page)
+    assert B.load_main_bonds() == []  # 没有流水线覆盖也没有缓存时不乱写文件
 
 
 @pytest.fixture
@@ -463,12 +526,12 @@ def _reset_relic(monkeypatch):
     monkeypatch.setattr(B, "_relic_element", "")
 
 
-def test_record_leaves_relic_priority_to_pipeline(_reset_relic):
-    page = _Page([[("里", MAIN, None), ("B", [], None), ("C", [], None)]])
-    page.popup = 0
-    _run(page, "record")
-    assert all(B.RELIC_ELEMENT_NODES[0] not in o for o in page.pipeline_overrides)
-    assert B._relic_element == "火"
+def test_pick_does_not_touch_relic_when_pipeline_already_did(_reset_relic):
+    """属性由流水线 主属性_X 设置；这里只在流水线没有覆盖（中途重启）时才补设。"""
+    page = _Page([[("A", ["狂岚"], None), ("B", [], None), ("C", [], None)]], element="火", refresh=0)
+    _run(page)
+    assert page.pipeline_overrides == []  # 已经设过，不重复覆盖
+    assert B._relic_element == ""
 
 
 def test_pick_reapplies_relic_priority_from_saved_bonds(_reset_relic):

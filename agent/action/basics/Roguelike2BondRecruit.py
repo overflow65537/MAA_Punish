@@ -1,12 +1,13 @@
 """
 厄愿潮声：按主角色的羁绊挑人招募。
 
-两个模式（custom_action_param 的 "mode"）：
+主羁绊（= 主角色的属性羁绊，例如「矩阵-火」/「战刃」）**不在这里读**，由流水线负责：
+选人时详情弹窗打开后，「读取属性_厄愿潮声」把 5 个「主属性_X_厄愿潮声」挂成 next，命中的
+那个用 PPOverride 把秘藏品「本属性」档的 3 个文字节点改成本属性。本动作只做招募打分，
+主羁绊从流水线覆盖里反查（「藏品文字_本属性_左」的 expected → 属性 → 羁绊）。
 
-- "record"：开局按名单选中主角色、详情弹窗已经打开时调用。读弹窗「当前羁绊」左列的
-  羁绊名，记为这一局的「主羁绊」（写到内存和 debug/roguelike2_main_bonds.json）。
-  不点任何东西，之后由流水线照常点「招募」。
-- "pick"：买来的邀约 / 战斗、事件后的领人，在招募页（标题「…之邀约LVx」，事件给的「神秘邀约LVx」）调用。
+招募（custom_action_param 的 "mode"，缺省即 "pick"）：
+买来的邀约 / 战斗、事件后的领人，在招募页（标题「…之邀约LVx」，事件给的「神秘邀约LVx」）调用。
   1. 剩余招募次数为 0：什么都不做；
   2. 逐个点开三个候选人的蓝色「招募」，读弹窗里的羁绊名，点弹窗外空白处关掉；
   3. 按羁绊打分（见 score）：和主角色同属性的刻命羁绊（战刃 / 矩阵-X）最优先，「矩阵-暗」
@@ -17,8 +18,8 @@
   6. 都是 0 分：按作者原来的羁绊颜色规则（金 > 紫 > 蓝，从左到右）招，颜色也没有
      就招最左边能招的。**不会放弃整局。**
 
-秘藏品的本属性优先由流水线完成（「记录主羁绊」→「主属性_X」用 PPOverride 设置）；这里只在局中途重启 MPA 时
-补设一次（见 apply_relic_priority）。
+流水线覆盖是「本任务内」的：局中途重启了 MPA 就清空，所以这里把看到的主羁绊记到
+debug/roguelike2_main_bonds.json，之后再招人时按它把「本属性」档补设回去（apply_relic_priority）。
 
 坐标按 1280×720（2026-12-10 用户截图标定，见 MPA改动记录/厄愿潮声截图）。
 """
@@ -116,41 +117,54 @@ def _first_int(texts: list[str]) -> int | None:
     return None
 
 
-def _parse_param(raw: Any) -> dict[str, Any]:
-    if isinstance(raw, dict):
-        return dict(raw)
+def _read_state() -> dict:
+    """读状态文件；坏文件 / 不存在都当空。"""
     try:
-        data = json.loads(raw) if raw else {}
-    except (TypeError, ValueError):
+        with open(STATE_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _write_state(data: dict) -> None:
+    global _main_bonds
+    if isinstance(data.get("bonds"), list):
+        _main_bonds = [str(b) for b in data["bonds"]]
+    try:
+        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+    except OSError:
+        _log().debug("羁绊招募: 状态写文件失败", exc_info=True)
 
 
 def load_main_bonds() -> list[str]:
     global _main_bonds
     if _main_bonds:
         return list(_main_bonds)
-    try:
-        with open(STATE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        bonds = [str(b) for b in data.get("bonds", []) if str(b)]
-        _main_bonds = bonds
-    except (OSError, ValueError, AttributeError):
-        _main_bonds = []
+    bonds = [str(b) for b in _read_state().get("bonds", []) if str(b)]
+    _main_bonds = bonds
     return list(_main_bonds)
 
 
 def save_main_bonds(bonds: list[str], name: str = "") -> None:
-    global _main_bonds
-    _main_bonds = list(bonds)
-    try:
-        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump({"name": name, "bonds": bonds, "team": [], "stars": {b: 1 for b in bonds},
-                       "time": time.strftime("%Y-%m-%d %H:%M:%S")},
-                      f, ensure_ascii=False)
-    except OSError:
-        _log().debug("羁绊招募: 主羁绊写文件失败", exc_info=True)
+    """直接指定主羁绊（测试 / 手动补）：等同于「新的一局」，队伍羁绊和星数一起清空。"""
+    _write_state({"name": name, "bonds": list(bonds), "team": [], "stars": {b: 1 for b in bonds},
+                  "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+
+
+def remember_main_bonds(bonds: list[str], name: str = "") -> None:
+    """记下这一局的主羁绊（供中途重启 MPA 后补设）；和上次不同 = 新的一局，队伍羁绊、星数清空。"""
+    data = _read_state()
+    if [str(b) for b in data.get("bonds", [])] != list(bonds):
+        data["team"] = []
+        data["stars"] = {b: 1 for b in bonds}
+    data["bonds"] = list(bonds)
+    if name:
+        data["name"] = name
+    data.setdefault("time", time.strftime("%Y-%m-%d %H:%M:%S"))
+    _write_state(data)
 
 
 def load_team_bonds() -> list[str]:
@@ -275,13 +289,15 @@ def matches_main(candidate: list[str], main: list[str], team: list[str] = (),
 
 # ---------- 秘藏品：本属性档 ----------
 # 优先级全部写在流水线「点击藏品_厄愿潮声」（Roguelike_2.jsonc / Roguelike_2_Collectible.jsonc）。
-# 开局「记录主羁绊」之后由「主属性_X_厄愿潮声」节点用 PPOverride 把三格「藏品文字_本属性_*」改成认「X属性」。
-# 这里只管一种情况：局中途重启了 MPA（覆盖随任务清空、开局那一步又不会再走），招募时按记下的主羁绊补设一次，
-# 写法和流水线里的 PPOverride 参数一样。
+# 选人时「读取属性_厄愿潮声」认出属性后，由「主属性_X_厄愿潮声」节点用 PPOverride 把三格
+# 「藏品文字_本属性_*」改成认「X属性」。这里只反查它的结果，以及局中途重启 MPA（覆盖随任务清空，
+# 选人那一步又不会再走）时按缓存补设一次，写法和流水线里的 PPOverride 参数一样。
 ELEMENT_OF = {"矩阵-火": "火", "矩阵-雷": "雷", "矩阵-冰": "冰", "矩阵-暗": "暗", "战刃": "物理"}
+BOND_OF_ELEMENT = {v: k for k, v in ELEMENT_OF.items()}
 RELIC_ELEMENT_EXPECTED = {"火": ["火属性"], "雷": ["雷属性"], "冰": ["冰属性"], "暗": ["暗属性"],
                           "物理": ["物理(属性|额外)"]}  # 物理秘藏品写「物理额外伤害加成」，没有「属性」二字
 RELIC_ELEMENT_NODES = tuple(f"藏品文字_本属性_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
+ELEMENT_NODE = "藏品文字_本属性_左_厄愿潮声"  # 流水线覆盖的落点，反查属性就看它
 
 _relic_element = ""
 
@@ -292,6 +308,33 @@ def main_element(bonds: list[str]) -> str:
         if b in ELEMENT_OF:
             return ELEMENT_OF[b]
     return ""
+
+
+def pipeline_element(context: Context) -> str:
+    """反查流水线覆盖后的「本属性」档：PPOverride 把它改成 ["火属性"] 之类；
+    没覆盖过时还是流水线默认的 ["^本属性未设置$"]，返回空串。"""
+    node = context.get_node_data(ELEMENT_NODE) or {}
+    param = ((node.get("recognition") or {}).get("param") or {}) if isinstance(node, dict) else {}
+    expected = [str(p) for p in param.get("expected") or []]
+    for element, patterns in RELIC_ELEMENT_EXPECTED.items():
+        if expected == list(patterns):
+            return element
+    return ""
+
+
+def main_bonds(context: Context) -> list[str]:
+    """这一局的主羁绊：优先反查流水线（选人时已经按属性设好），查不到再用缓存文件（中途重启）。"""
+    return _main_bonds_and_source(context)[0]
+
+
+def _main_bonds_and_source(context: Context) -> tuple[list[str], bool]:
+    """(主羁绊, 是否来自流水线)。来自流水线就说明「本属性」档这次已经设好，不用再覆盖。"""
+    element = pipeline_element(context)
+    if element:
+        bonds = [BOND_OF_ELEMENT[element]]
+        remember_main_bonds(bonds)  # 记下来，重启后还能补设
+        return bonds, True
+    return load_main_bonds(), False
 
 
 def relic_override(element: str) -> dict:
@@ -317,43 +360,22 @@ def apply_relic_priority(context: Context, bonds: list[str]) -> None:
 
 class Roguelike2BondRecruit(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
-        params = _parse_param(getattr(argv, "custom_action_param", None))
-        mode = str(params.get("mode") or "pick")
         try:
-            if mode == "record":
-                self._record(context)
-            else:
-                self._pick(context)
+            self._pick(context)
         except Exception:  # noqa: BLE001 - 招募失败也不能打断这一局，交回流水线
-            _log().exception("羁绊招募出错（mode=%s），交回流水线", mode)
+            _log().exception("羁绊招募出错，交回流水线")
         return CustomAction.RunResult(success=True)
-
-    # ---------- 记录主羁绊 ----------
-    def _record(self, context: Context) -> None:
-        image = _screencap(context)
-        if not _ocr(context, image, POPUP_TITLE_ROI, "当前羁绊"):
-            _log().warning("羁绊招募: 没看到详情弹窗，主羁绊未记录")
-            return
-        bonds = bond_names(join_rows(_ocr(context, image, BOND_ROI)))
-        names = _ocr(context, image, POPUP_NAME_ROI)
-        name = names[0][0] if names else ""
-        if not bonds:
-            _log().warning("羁绊招募: 主角色「%s」的羁绊没读到", name)
-            return
-        save_main_bonds(bonds, name)
-        _log().info("羁绊招募: 记录主角色「%s」的羁绊 %s", name, bonds)
-        global _relic_element
-        _relic_element = main_element(bonds)  # 本属性档由流水线「主属性_X」节点设置，这里只记下
 
     # ---------- 挑人招募 ----------
     def _pick(self, context: Context) -> None:
         log = _log()
-        main = load_main_bonds()
+        main, from_pipeline = _main_bonds_and_source(context)
         team = load_team_bonds()
         full = full_bonds(main, load_bond_stars())
-        apply_relic_priority(context, main)
+        if not from_pipeline:
+            apply_relic_priority(context, main)  # 流水线这次没设（中途重启）→ 用缓存补设
         if not main:
-            log.info("羁绊招募: 没有记录主羁绊，按颜色规则招")
+            log.info("羁绊招募: 没有主羁绊（流水线和缓存都没有），按颜色规则招")
         elif team:
             log.info("羁绊招募: 队伍已有羁绊 %s", team)
         if full:
