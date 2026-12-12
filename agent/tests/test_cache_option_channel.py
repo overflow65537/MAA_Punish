@@ -67,7 +67,7 @@ class TestOptionChannel:
         assert not (freq_keys & hour_keys)
 
     def test_prefix_option_targets_new_chain_nodes(self):
-        """手填前缀已删除：前缀改由 UID 模块自动派生并注入消费节点。"""
+        """手填前缀已删除：前缀改由 UID 模块算好写进「UID信息」，消费方自己读。"""
         data = _load_options()
 
         assert PREFIX_OPTION not in data["option"]

@@ -86,3 +86,11 @@ class TestTaskScope:
         for name in NO_UID_TASKS:
             assert name in tasks, f"任务不存在: {name}"
             assert tasks[name].get("entry") != "检查UID"
+
+    def test_check_uid_falls_back_to_main_menu(self):
+        """不在主界面时先 [JumpBack]返回主菜单，回来重扫找入口。"""
+        nodes = _nodes("UID.jsonc")
+        next_list = nodes["检查UID"]["next"]
+
+        assert next_list[0] == "个人主页_找入口"
+        assert "[JumpBack]返回主菜单" in next_list
