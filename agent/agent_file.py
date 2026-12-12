@@ -1,38 +1,44 @@
-from maa.agent.agent_server import AgentServer
-from action.basics.ScreenShot import ScreenShot
-from action.basics.PPOverride import PPOverride
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
-from action.basics.SelectRole import SelectRole
+from action.basics.CheckUID import CheckUID
+from action.basics.ClearBoxCache import ClearBoxCache
+from action.basics.ClickAnchor import ClickAnchor
+from action.basics.ConsumeCage import ConsumeCage
+from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
+from action.basics.NextCandidate import NextCandidate
+from action.basics.Notice import Notice
+from action.basics.PlanTeamAction import PlanTeam
+from action.basics.Post_Stop import PostStop
+from action.basics.PPOverride import PPOverride
 from action.basics.ReadTeamRoster import ReadTeamRoster
+from action.basics.RedmeeCode import CheckRedeemCode, RedeemCode
+from action.basics.ResetCount import ResetCount
+from action.basics.ResPPOverride import ResPPOverride
 from action.basics.Roguelike2BondRecruit import Roguelike2BondRecruit
 from action.basics.ScanRoles import ScanRoles
-from action.basics.PlanTeamAction import PlanTeam
-from action.basics.ClearBoxCache import ClearBoxCache
-from action.basics.NextCandidate import NextCandidate
-from action.basics.ConsumeCage import ConsumeCage
-from action.basics.Post_Stop import PostStop
-from action.basics.Notice import Notice
-from action.basics.RedmeeCode import RedeemCode
-from action.basics.RedmeeCode import CheckRedeemCode
-from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
-from action.basics.ResetCount import ResetCount
-from action.basics.ClickAnchor import ClickAnchor
+from action.basics.ScreenShot import ScreenShot
+from action.basics.SelectRole import SelectRole
 from action.basics.SiegePickRole import SiegePickRole
-
 from action.combat.entry.runner import CombatRunner
-
-from recognition.exclusives.CheckResolution import CheckResolution
+from maa.agent.agent_server import AgentServer
 from recognition.exclusives.AutoCounter import AutoCounter
-from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
-from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
+from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
-
+from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
+from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
+from recognition.exclusives.MainStoryQualified import MainStoryQualified
 from sink.resolution_check import AspectRatioChecker
+from sink.uid_module_reset import UidModuleReset
+
 
 @AgentServer.tasker_sink()
 class Tasker_AspectRatioChecker(AspectRatioChecker):
+    pass
+
+
+@AgentServer.tasker_sink()
+class Tasker_UidModuleReset(UidModuleReset):
     pass
 
 @AgentServer.custom_action("LoadROIZone")
@@ -75,6 +81,16 @@ class Agent_PostStop(PostStop):
     pass
 
 
+@AgentServer.custom_action("CheckUID")
+class Agent_CheckUID(CheckUID):
+    pass
+
+
+@AgentServer.custom_action("ResPPOverride")
+class Agent_ResPPOverride(ResPPOverride):
+    pass
+
+
 @AgentServer.custom_action("SiegePickRole")
 class Agent_SiegePickRole(SiegePickRole):
     pass
@@ -82,6 +98,11 @@ class Agent_SiegePickRole(SiegePickRole):
 
 @AgentServer.custom_recognition("MainStoryLatestLevel")
 class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
+    pass
+
+
+@AgentServer.custom_recognition("MainStoryQualified")
+class Agent_MainStoryQualified(MainStoryQualified):
     pass
 
 

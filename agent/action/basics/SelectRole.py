@@ -23,10 +23,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection import cache as box_cache
+from action.basics.selection.action_guard import guarded
+from action.basics.selection.logging_util import get_logger
 from action.basics.selection.params import normalize_pick, resolve_params
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
@@ -37,10 +36,10 @@ from action.basics.selection.pick_role import (
     RolePicker,
 )
 from action.basics.selection.types import ELEMENTS, base_name
+from action.basics.uid_cache import CachePrefixMissing, get_cache_prefix
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-
-from action.basics.selection.action_guard import guarded
-from action.basics.selection.logging_util import get_logger
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 
 def _log():
@@ -51,14 +50,26 @@ def _log():
 __all__ = ["SelectRole", "derive_element", "normalize_pick", "resolve_params"]
 
 
-def _target_power(params: dict[str, Any], target: str) -> int | None:
-    """目标角色的战力（缓存里扫描时读到的），给"目标在上还是在下"做判据。"""
-    if target in (MAX_POWER, MASTERY_UNFINISHED) or base_name(target) not in ROLE_ACTIONS:
+def _target_power(context: Any, params: dict[str, Any], target: str) -> int | None:
+    """目标角色的战力（缓存里扫描时读到的），给"目标在上还是在下"做判据。
+
+    什么时候要读缓存：按名字找具体角色时（要查战力），且不是矩阵卡面。
+    ``@weight`` / ``@max_power`` / ``@mastery_unfinished`` 扫全表挑卡，不查单卡战力。
+
+    取不到前缀就抛 ``CachePrefixMissing``——当前账号未知时不能装作没战力，
+    由调用方把本节点判失败（见 issue §3.3）。
+    """
+    if target in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
+        return None
+    if base_name(target) not in ROLE_ACTIONS:
         return None
     if bool(params.get("matrix", False)):
         return None  # 矩阵卡面没有「战斗参数」
-    prefix = str(params.get("cache_prefix") or "").strip()
-    card = box_cache.load(box_cache.cache_path(prefix or None)).find(base_name(target))
+
+    # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+    prefix = get_cache_prefix(context)
+    path = box_cache.cache_path(prefix)
+    card = box_cache.load(path).find(base_name(target))
     return card.power if card else None
 
 
@@ -95,10 +106,17 @@ class SelectRole(CustomAction):
         if not element and target not in (WEIGHT_PICK, MAX_POWER, MASTERY_UNFINISHED):
             element = derive_element(ROLE_ACTIONS.get(base_name(target)))
 
+        try:
+            power = _target_power(context, params, target)
+        except CachePrefixMissing as exc:
+            # 当前账号未知：不能拿"没战力"去选人（会选错），明确失败本节点。
+            _log().error("SelectRole: %s", exc)
+            return CustomAction.RunResult(success=False)
+
         request = PickRequest(
             target=target,
             element=element,
-            power=_target_power(params, target),
+            power=power,
             allow_trial=bool(params.get("allow_trial", True)),
             max_pages=int(params.get("max_pages", 16) or 16),
             matrix=bool(params.get("matrix", False)),
@@ -120,7 +138,7 @@ class SelectRole(CustomAction):
                 {argv.node_name: {"attach": {"picked": result.name}}}
             )
             _log().info("SelectRole: 选中 %s", result.name)
-            self._writeback_cage(params, result)
+            self._writeback_cage(context, params, result)
         else:
             # 区分"没这张卡"和"有卡但次数不够"：手动模式（排他单选）两者都直接失败，
             # 但日志要能一眼看出是哪一种，否则会当成"角色不在这页"去查模板。
@@ -133,11 +151,11 @@ class SelectRole(CustomAction):
         return CustomAction.RunResult(success=result.ok)
 
     @staticmethod
-    def _writeback_cage(params: dict[str, Any], result: PickResult) -> None:
+    def _writeback_cage(context: Any, params: dict[str, Any], result: PickResult) -> None:
         """把预检读到的次数写回缓存（实测值，不做预测）。
 
         预检跳过的卡读到的通常是 0，正好把"缓存说还有、游戏里已经用完"的漂移纠正回来。
-        缓存里没有这个角色（还没扫过 / 前缀不对）只警告，不影响选人结果。
+        缓存里没有这个角色（还没扫过）只警告，不影响选人结果。
         """
         if not bool(params.get("cage")):
             return
@@ -145,8 +163,9 @@ class SelectRole(CustomAction):
         if not observed:
             return
 
-        prefix = str(params.get("cache_prefix") or "").strip()
-        path = box_cache.cache_path(prefix or None)
+        # 回写必须定位到当前账号的缓存：前缀取不到就直接失败，不能写进公共缓存。
+        prefix = get_cache_prefix(context)
+        path = box_cache.cache_path(prefix)
         cached = box_cache.load(path)
         changed = False
         for name, count in observed.items():

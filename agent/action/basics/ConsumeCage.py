@@ -17,23 +17,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection import cache as box_cache
-from action.basics.selection.params import (
-    attach_of,
-    first_attach_value,
-    slot_attach_flag,
-)
-
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
+from action.basics.selection.params import (
+    attach_of,
+    slot_attach_flag,
+)
+from action.basics.uid_cache import get_cache_prefix
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 ROSTER_NODE = "战斗队伍色位"
 PLAN_NODE = "计划队伍"
 TEAM_COLORS = ("R", "Y", "B")
-CACHE_PREFIX_NODES = ("选人_R", "选人_Y", "选人_B", "扫描角色", "检查box缓存")
 
 
 def _log():
@@ -96,9 +93,8 @@ class ConsumeCage(CustomAction):
             self._mark_charged(context, node)
             return CustomAction.RunResult(success=True)
 
-        prefix = str(
-            first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "") or ""
-        ).strip()
+        # 前缀来自 UID 模块（取不到就失败，不回退公共缓存）。
+        prefix = get_cache_prefix(context)
         path = box_cache.cache_path(prefix or None)
         cached = box_cache.load(path)
         changed = False
