@@ -44,12 +44,17 @@ def _log():
 
 
 def _read_text(context: Context, image: Any, node: str) -> str:
-    """对一个低代码 OCR 节点跑一次识别，取最可信的文本；没命中返回空串。"""
+    """对一个低代码 OCR 节点跑一次识别，取最可信的文本；没命中返回空串。
+
+    直接取 ``hit`` / ``best_result`` / ``text``：三者分别是 ``RecognitionDetail``
+    的必填字段和 ``OCRResult`` 的字段。节点要是被改成非 OCR，这里就该当场抛错，
+    而不是用 ``getattr`` 静默返回空串——那会把配置错误报成"UID 读不到"。
+    """
     reco = context.run_recognition(node, image)
-    if reco is None or not getattr(reco, "hit", False):
+    if reco is None or not reco.hit:
         return ""
-    best = getattr(reco, "best_result", None)
-    return str(getattr(best, "text", "") if best is not None else "").strip()
+    best = reco.best_result
+    return best.text.strip() if best is not None else ""
 
 
 def _parse_level(raw: str) -> int | None:
