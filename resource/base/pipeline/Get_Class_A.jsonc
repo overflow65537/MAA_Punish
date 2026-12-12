@@ -1,3 +1,20 @@
+// 刷A级碎片：多选角色 → 逐个刷取 → 全部刷完提前收尾
+//
+// 每个角色固定三个节点（加角色时三处一起加；扫描顺序即这里 next 的顺序）：
+//   A级角色_<角色>       角色卡 OCR + 点击。enabled 默认 false，由「选择A级角色」多选框逐项打开；
+//                        max_hit 1 保证一次运行里只刷一次。
+//   A级角色_刷取_<角色>   点中后把 A级角色_完成_<角色> 刷回「恒 true」（Custom: PPOverride），再进自动作战流程。
+//   A级角色_完成_<角色>   And 的子识别：恒 true = 该角色已处理完；被勾选时选项把 count 改成 100000（恒 false = 还没刷）。
+//
+// A级角色_全部完成：全部「完成」子识别都 true 才命中。命中即收尾，
+// 这样只勾少量角色时不必把碎片列表从头滑到尾。
+// 刷取链除「补给包不足」外的出口都走 A级角色_回碎片列表（点返回）→ A级角色_继续下一个
+// （重置滑动次数 + 重新进碎片列表），继续刷下一个角色。
+//
+// 「恒 true / 恒 false」的写法：1x1 像素 ROI（必定命中）配全色域 ColorMatch，count 1 = 恒 true；
+// count 100000 远超 1x1 ROI 可能有的像素数（真机 ROI 会按分辨率缩放），= 恒 false。
+// 不要用「count 2」：720p/1080p 上碰巧可行，分辨率再高 1x1 会缩成多像素，count 2 反而命中，
+// 那样勾选的角色会被当成「已刷完」，任务会立刻收尾。
 {
     "刷A级碎片": {
         "next": [
@@ -22,7 +39,32 @@
         },
         "post_delay": 1000,
         "next": [
-            "A级角色",
+            "A级角色_破晓",
+            "A级角色_徊闪",
+            "A级角色_耀炎",
+            "A级角色_觅语",
+            "A级角色_擎驱",
+            "A级角色_清商",
+            "A级角色_琉璃",
+            "A级角色_XXI",
+            "A级角色_明觉",
+            "A级角色_游麟",
+            "A级角色_瑰丽",
+            "A级角色_弧光",
+            "A级角色_银牙",
+            "A级角色_溢彩",
+            "A级角色_重能",
+            "A级角色_零度",
+            "A级角色_流光",
+            "A级角色_夙星",
+            "A级角色_夜刃",
+            "A级角色_爆裂",
+            "A级角色_异火",
+            "A级角色_风暴",
+            "A级角色_蚀暗",
+            "A级角色_黎明",
+            "A级角色_红莲",
+            "A级角色_全部完成",
             "[JumpBack]滑动角色碎片界面",
             "返回主菜单"
         ]
@@ -81,7 +123,9 @@
         },
         "post_delay": 0
     },
-    "A级角色_自定义": {
+    "A级角色_破晓": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -93,23 +137,76 @@
                 ],
                 "expected": "破晓"
             }
-        }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_破晓"
+        ]
     },
-    "A级角色_破晓": {
+    "A级角色_刷取_破晓": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_破晓": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_破晓": {
         "recognition": {
-            "type": "OCR",
+            "type": "ColorMatch",
             "param": {
                 "roi": [
-                    253,
-                    467,
-                    1004,
-                    62
+                    0,
+                    0,
+                    1,
+                    1
                 ],
-                "expected": "破晓"
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
             }
         }
     },
     "A级角色_徊闪": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -121,9 +218,76 @@
                 ],
                 "expected": "徊闪"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_徊闪"
+        ]
+    },
+    "A级角色_刷取_徊闪": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_徊闪": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_徊闪": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_耀炎": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -135,9 +299,76 @@
                 ],
                 "expected": "耀炎"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_耀炎"
+        ]
+    },
+    "A级角色_刷取_耀炎": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_耀炎": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_耀炎": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_觅语": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -149,9 +380,76 @@
                 ],
                 "expected": "觅语"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_觅语"
+        ]
+    },
+    "A级角色_刷取_觅语": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_觅语": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_觅语": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_擎驱": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -163,9 +461,76 @@
                 ],
                 "expected": "擎驱"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_擎驱"
+        ]
+    },
+    "A级角色_刷取_擎驱": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_擎驱": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_擎驱": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_清商": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -177,9 +542,76 @@
                 ],
                 "expected": "清商"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_清商"
+        ]
+    },
+    "A级角色_刷取_清商": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_清商": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_清商": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_琉璃": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -191,9 +623,76 @@
                 ],
                 "expected": "琉璃"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_琉璃"
+        ]
+    },
+    "A级角色_刷取_琉璃": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_琉璃": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_琉璃": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_XXI": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -205,9 +704,76 @@
                 ],
                 "expected": "XXI"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_XXI"
+        ]
+    },
+    "A级角色_刷取_XXI": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_XXI": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_XXI": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_明觉": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -219,9 +785,76 @@
                 ],
                 "expected": "明觉"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_明觉"
+        ]
+    },
+    "A级角色_刷取_明觉": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_明觉": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_明觉": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_游麟": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -233,9 +866,76 @@
                 ],
                 "expected": "游麟"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_游麟"
+        ]
+    },
+    "A级角色_刷取_游麟": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_游麟": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_游麟": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_瑰丽": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -247,9 +947,76 @@
                 ],
                 "expected": "瑰丽"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_瑰丽"
+        ]
+    },
+    "A级角色_刷取_瑰丽": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_瑰丽": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_瑰丽": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_弧光": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -261,9 +1028,76 @@
                 ],
                 "expected": "弧光"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_弧光"
+        ]
+    },
+    "A级角色_刷取_弧光": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_弧光": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_弧光": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_银牙": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -275,9 +1109,76 @@
                 ],
                 "expected": "银牙"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_银牙"
+        ]
+    },
+    "A级角色_刷取_银牙": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_银牙": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_银牙": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_溢彩": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -289,9 +1190,76 @@
                 ],
                 "expected": "溢彩"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_溢彩"
+        ]
+    },
+    "A级角色_刷取_溢彩": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_溢彩": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_溢彩": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_重能": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -303,9 +1271,76 @@
                 ],
                 "expected": "重能"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_重能"
+        ]
+    },
+    "A级角色_刷取_重能": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_重能": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_重能": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_零度": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -317,9 +1352,76 @@
                 ],
                 "expected": "零度"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_零度"
+        ]
+    },
+    "A级角色_刷取_零度": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_零度": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_零度": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_流光": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -331,9 +1433,76 @@
                 ],
                 "expected": "流光"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_流光"
+        ]
+    },
+    "A级角色_刷取_流光": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_流光": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_流光": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_夙星": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -345,9 +1514,76 @@
                 ],
                 "expected": "夙星"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_夙星"
+        ]
+    },
+    "A级角色_刷取_夙星": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_夙星": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_夙星": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_夜刃": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -359,9 +1595,76 @@
                 ],
                 "expected": "夜刃"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_夜刃"
+        ]
+    },
+    "A级角色_刷取_夜刃": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_夜刃": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_夜刃": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_爆裂": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -373,9 +1676,76 @@
                 ],
                 "expected": "爆裂"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_爆裂"
+        ]
+    },
+    "A级角色_刷取_爆裂": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_爆裂": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_爆裂": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_异火": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -387,9 +1757,76 @@
                 ],
                 "expected": "异火"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_异火"
+        ]
+    },
+    "A级角色_刷取_异火": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_异火": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_异火": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_风暴": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -401,9 +1838,76 @@
                 ],
                 "expected": "风暴"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_风暴"
+        ]
+    },
+    "A级角色_刷取_风暴": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_风暴": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_风暴": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_蚀暗": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -415,9 +1919,76 @@
                 ],
                 "expected": "蚀暗"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_蚀暗"
+        ]
+    },
+    "A级角色_刷取_蚀暗": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_蚀暗": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_蚀暗": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_黎明": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -429,9 +2000,76 @@
                 ],
                 "expected": "黎明"
             }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_黎明"
+        ]
+    },
+    "A级角色_刷取_黎明": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_黎明": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_黎明": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
         }
     },
     "A级角色_红莲": {
+        "enabled": false,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -443,25 +2081,145 @@
                 ],
                 "expected": "红莲"
             }
-        }
-    },
-    "A级角色": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "A级角色_自定义"
-                ],
-                "box_index": 0
-            }
         },
         "action": {
             "type": "Click"
         },
         "post_delay": 1000,
         "next": [
+            "A级角色_刷取_红莲"
+        ]
+    },
+    "A级角色_刷取_红莲": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "A级角色_完成_红莲": {
+                        "recognition": {
+                            "param": {
+                                "lower": [
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "upper": [
+                                    255,
+                                    255,
+                                    255
+                                ],
+                                "count": 1
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
             "使用体力刷碎片",
             "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_红莲": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
+        }
+    },
+    "A级角色_全部完成": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "A级角色_完成_破晓",
+                    "A级角色_完成_徊闪",
+                    "A级角色_完成_耀炎",
+                    "A级角色_完成_觅语",
+                    "A级角色_完成_擎驱",
+                    "A级角色_完成_清商",
+                    "A级角色_完成_琉璃",
+                    "A级角色_完成_XXI",
+                    "A级角色_完成_明觉",
+                    "A级角色_完成_游麟",
+                    "A级角色_完成_瑰丽",
+                    "A级角色_完成_弧光",
+                    "A级角色_完成_银牙",
+                    "A级角色_完成_溢彩",
+                    "A级角色_完成_重能",
+                    "A级角色_完成_零度",
+                    "A级角色_完成_流光",
+                    "A级角色_完成_夙星",
+                    "A级角色_完成_夜刃",
+                    "A级角色_完成_爆裂",
+                    "A级角色_完成_异火",
+                    "A级角色_完成_风暴",
+                    "A级角色_完成_蚀暗",
+                    "A级角色_完成_黎明",
+                    "A级角色_完成_红莲"
+                ]
+            }
+        },
+        "next": [
+            "返回主菜单"
+        ]
+    },
+    "A级角色_回碎片列表": {
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    410,
+                    25
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_继续下一个"
+        ]
+    },
+    "A级角色_继续下一个": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "滑动角色碎片界面"
+                    ]
+                }
+            }
+        },
+        "next": [
+            "检查是否是资源副本界面",
+            "[JumpBack]进入资源副本",
+            "[JumpBack]打开战斗",
+            "[JumpBack]意外点击_限定活动",
+            "返回主菜单"
         ]
     },
     "未解锁自动作战": {
@@ -479,7 +2237,7 @@
         },
         "post_delay": 1000,
         "next": [
-            "返回主菜单"
+            "A级角色_回碎片列表"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.未解锁自动作战"
@@ -521,7 +2279,7 @@
             }
         },
         "next": [
-            "返回主菜单"
+            "A级角色_回碎片列表"
         ]
     },
     "A_MAX": {
@@ -703,7 +2461,7 @@
             "type": "Click"
         },
         "next": [
-            "返回主菜单"
+            "A级角色_回碎片列表"
         ]
     },
     "A_出战结束_确认": {
@@ -720,7 +2478,7 @@
         },
         "post_delay": 1000,
         "next": [
-            "返回主菜单"
+            "A级角色_回碎片列表"
         ]
     }
 }
