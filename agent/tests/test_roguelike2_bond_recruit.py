@@ -502,16 +502,37 @@ def test_pipeline_main_element_nodes_match_python_fallback():
 
 
 def test_element_read_is_pure_pipeline():
-    """选人时先按角色名认属性：读取属性 只是路由（没有 action），每局只跑一次（max_hit 1）。"""
+    """选人时先按角色名认属性：读取属性 只是路由（没有 action，也不靠命中计数）。"""
     nodes = _r2_nodes()
     node = nodes["读取属性_厄愿潮声"]
     assert "action" not in node
-    assert node["max_hit"] == 1
+    assert "max_hit" not in node  # max_hit 是按任务累计的，一次任务会打好几局，不能用它
     assert node["recognition"]["type"] == "DirectHit"
     assert node["next"][-1] == "招募人物_厄愿潮声"
     for name in ("选择人物1_厄愿潮声", "选择人物2_厄愿潮声", "选择人物3_厄愿潮声"):
         assert nodes[name]["next"][0] == "读取属性_厄愿潮声"
     assert "记录主羁绊_厄愿潮声" not in nodes  # 旧的 record 自定义动作入口已删
+
+
+def test_element_read_runs_once_per_run_structurally():
+    """「每局仅第一次」靠链路结构保证：选人链只在开局邀约选择时进入，
+    局中途买邀约 / 事件领人都是直接进「羁绊招募」自定义动作，不经过 选择人物。"""
+    nodes = dict(_r2_nodes())
+    nodes.update(json.loads((_R2_DIR / "Roguelike_2_Event.jsonc").read_text(encoding="utf-8")))
+
+    def parents(target: str) -> set[str]:
+        return {
+            k for k, v in nodes.items()
+            if target in [str(x).replace("[JumpBack]", "") for x in v.get("next") or []]
+        }
+
+    for target in ("选择人物1_厄愿潮声", "选择人物2_厄愿潮声", "选择人物3_厄愿潮声"):
+        assert parents(target) == {"选择角色_厄愿潮声", target}, target
+    assert parents("选择角色_厄愿潮声") == {"邀约选择_厄愿潮声", "邀约下一步_厄愿潮声"}
+    for name in ("购买邀约确认_厄愿潮声", "剩余招募_厄愿潮声", "领取人物_厄愿潮声"):
+        assert "羁绊招募_厄愿潮声" in [
+            str(x).replace("[JumpBack]", "") for x in nodes[name]["next"]
+        ], name
 
 
 def test_element_node_names_match_role_table():
