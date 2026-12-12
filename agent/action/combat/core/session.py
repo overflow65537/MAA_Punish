@@ -104,6 +104,12 @@ class CombatTask:
     # 3s 那种短窗口会把索敌反复叫起来乱走位。10s 与退战口径 ENEMY_GONE_CONFIRM_S
     # 对齐：短于它的空窗一律当「敌人还在」，不触发索敌。
     SEARCH_GRACE_S = 10.0
+    # 窗口内不干等：进战这么久还没见血条就原地点一下索敌（只转镜头、不前进），之后每隔
+    # EARLY_PROBE_EVERY_S 再点一次。前进走位仍要等窗口用完，不违背上面「不乱走位」的口径。
+    # 0.5s：2026-12-12 21 场实测，血条会自己出现的都在窗口开始后第一次截图（约 0.1s）就出现，
+    # 0.1~1.5s 之间自己冒出来的一次都没有；要索敌的 9 场都是点一下就锁到。
+    EARLY_PROBE_S = 0.5
+    EARLY_PROBE_EVERY_S = 2.0
     # 硬上限看门狗：单场超过这么久直接异常退战交回低代码。
     # 这是「盲按后退」删除后的替代品——卡死的正确处理是退出，不是乱按键。
     COMBAT_HARD_LIMIT_S = 480.0
@@ -834,11 +840,18 @@ class CombatTask:
         血条一旦出现就立刻返回，所以这里等的是一条**连续**空窗：中途看见一次就
         作废、正常开打。短于确认窗口的空窗（换波、HUD 被特效压住）不进索敌分支，
         避免索敌被反复触发、角色反复走位。
+
+        窗口内不干等：进战 `EARLY_PROBE_S` 还没见血条就原地点一下索敌（只转镜头锁定
+        最近的敌人，不前进），之后每 `EARLY_PROBE_EVERY_S` 再点一次。敌人刚开场常在视野外，
+        血条不会自己出现，干等会每场罚站满整个窗口（2026-12-12 实测进战后站 10 秒，
+        点一下索敌 0.5 秒就锁到）。前进走位仍然只在窗口用完后才开始。
         """
         if self.searcher is None:
             return True
 
-        deadline = time.monotonic() + self.SEARCH_GRACE_S
+        started = time.monotonic()
+        deadline = started + self.SEARCH_GRACE_S
+        next_probe = started + self.EARLY_PROBE_S
         while True:
             self._capture_frame()
             try:
@@ -847,8 +860,20 @@ class CombatTask:
             except Exception:
                 self.logger.exception("进战血条读取失败，跳过索敌")
                 return True
-            if self._should_stop() or time.monotonic() >= deadline:
+            now = time.monotonic()
+            if self._should_stop() or now >= deadline:
                 break
+            if now >= next_probe:
+                next_probe = now + self.EARLY_PROBE_EVERY_S
+                self.logger.debug(
+                    "进战 %.1fs 未见敌方血条，原地点一下索敌", now - started
+                )
+                try:
+                    if self.searcher._probe():
+                        return True
+                except Exception:
+                    self.logger.exception("进战原地索敌失败")
+                continue
             time.sleep(0.2)
         if self._should_stop():
             return True
