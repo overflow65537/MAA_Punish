@@ -1,4 +1,4 @@
-"""厄愿潮声招募页与「姜饼多先进商店」开关。"""
+"""厄愿潮声招募页与「姜饼多先进商店」的默认行为（开关已删除）。"""
 
 from __future__ import annotations
 
@@ -38,13 +38,11 @@ def test_remaining_recruit_uses_title_and_count():
     assert "[JumpBack]剩余招募_厄愿潮声" in _nodes()["厄愿潮声"]["next"]
 
 
-def test_ginger_shop_switch_defaults_on():
+def test_ginger_shop_is_default_behaviour():
+    # 用户 2026-12-12：开关删掉，姜饼多先进商店改成默认行为
     task = json.loads((ROOT / "tasks" / "厄愿潮声.json").read_text(encoding="utf-8"))
-    assert "厄愿潮声姜饼多先进商店" in task["task"][0]["option"]
-    opt = task["option"]["厄愿潮声姜饼多先进商店"]
-    assert opt["default_case"] == "Yes"
-    yes = next(c for c in opt["cases"] if c["name"] == "Yes")
-    assert yes["pipeline_override"] == {"商店事件_姜饼多_厄愿潮声": {"enabled": True}}
+    assert "厄愿潮声姜饼多先进商店" not in task["task"][0]["option"]
+    assert "厄愿潮声姜饼多先进商店" not in task["option"]
     nodes = _nodes()
-    assert nodes["商店事件_姜饼多_厄愿潮声"]["enabled"] is False
+    assert nodes["商店事件_姜饼多_厄愿潮声"].get("enabled", True) is True
     assert "[JumpBack]商店事件_姜饼多_厄愿潮声" in nodes["肉鸽内部_厄愿潮声"]["next"]

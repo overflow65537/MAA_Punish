@@ -1,4 +1,4 @@
-"""厄愿潮声「鲨鲨特卖」卡：点卡要等、没选中再点；确认后可能是「鲨鲨置物箱」事件（2026-12-11 两次丢局）。"""
+"""厄愿潮声「鲨鲨特卖」卡：点卡要等、没选中再点；卡名用末端锚定正则，别把「鲨鲨置物箱」事件卡当成商店。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ import json
 import re
 from pathlib import Path
 
-R2 = Path(__file__).resolve().parents[2] / "resource/base/pipeline/Roguelike_2"
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+R2 = ROOT / "resource/base/pipeline/Roguelike_2"
 
 
 def _nodes() -> dict:
@@ -22,11 +25,39 @@ def test_shop_card_waits_and_retries_like_other_cards():
     assert card["next"] == ["商店确认_厄愿潮声", "商店事件_厄愿潮声"]
 
 
-def test_shop_confirm_also_accepts_unknown_event():
+def test_shop_confirm_has_no_unknown_event_fallback():
+    # 用户 2026-12-12：兜底识别太宽（标题有字 + 右下有按钮），商店页本身也满足，挂着会被它抢走直接离开商店
     nxt = _nodes()["商店确认_厄愿潮声"]["next"]
-    assert nxt[0] == "商店_厄愿潮声"
-    assert "未知事件_厄愿潮声" in nxt
-    assert nxt.index("未知事件_厄愿潮声") < nxt.index("商店确认_厄愿潮声")
+    assert "未知事件_厄愿潮声" not in nxt
+    assert nxt == ["商店_厄愿潮声", "购买框_误开_厄愿潮声", "商店确认_厄愿潮声"]
+
+
+@pytest.mark.parametrize(
+    "text, hit",
+    [
+        ("鲨鲨特卖", True),
+        ("鲨鲨特", True),  # ROI 把名字裁掉一截
+        ("鲨鲨", True),
+        ("鲨鲨置物箱", False),  # 鲨鲨 + 三个字，是事件卡不是商店卡
+        ("莫名的卡片", False),
+    ],
+)
+def test_shop_card_name_regex_rejects_shark_box(text, hit):
+    expected = _nodes()["商店事件_厄愿潮声"]["recognition"]["param"]["expected"]
+    assert any(re.search(p, text) for p in expected) is hit
+
+
+def test_locale_overlays_also_reject_shark_box_card():
+    # 日文 / 繁中的 overlay 各自覆盖了这个节点的 expected，同样不能用裸「鲨鲨」。
+    # 两种写法都要认：嵌套 recognition.param.expected，以及节点级扁平 expected。
+    cases = {"ja_JP": ("シャメのロッカー", "シャメ特売"), "zh_TW": ("鯊鯊置物箱", "鯊鯊特賣")}
+    for locale, (box_name, shop_name) in cases.items():
+        path = ROOT / "resource" / locale / "pipeline/Roguelike_2/Roguelike_2.jsonc"
+        node = json.loads(path.read_text(encoding="utf-8"))["商店事件_厄愿潮声"]
+        raw = node.get("expected") or node["recognition"]["param"]["expected"]
+        expected = [raw] if isinstance(raw, str) else raw
+        assert not any(re.search(p, box_name) for p in expected), (locale, box_name)
+        assert any(re.search(p, shop_name) for p in expected), (locale, shop_name)
 
 
 def test_leave_option_covers_shark_box():
@@ -80,7 +111,7 @@ def test_shop_confirm_waits_before_retry_and_closes_stray_box():
     nodes = _nodes()
     confirm = nodes["商店确认_厄愿潮声"]
     assert confirm["post_delay"] >= 2000
-    assert confirm["next"] == ["商店_厄愿潮声", "购买框_误开_厄愿潮声", "未知事件_厄愿潮声", "商店确认_厄愿潮声"]
+    assert confirm["next"] == ["商店_厄愿潮声", "购买框_误开_厄愿潮声", "商店确认_厄愿潮声"]
     stray = nodes["购买框_误开_厄愿潮声"]
     assert stray["recognition"]["param"]["all_of"] == ["购买框_取消按钮_厄愿潮声", "购买框_购买按钮_厄愿潮声"]
     assert stray["recognition"]["param"]["box_index"] == 0  # 点「取消」
