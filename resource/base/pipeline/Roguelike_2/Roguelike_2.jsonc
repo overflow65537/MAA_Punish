@@ -649,7 +649,7 @@
         ]
     },
     "读取属性_厄愿潮声": {
-        "doc": "读编队之后按角色名判属性：红位（场上的人 = 主角色）属于哪个属性，就由 主属性_X 用 PPOverride 把秘藏品「本属性」档改成本属性。认不出属性（新角色 / 名字没认出来 / nihil 类）就跳过，直接关窗，不挡流程。每场战斗都会重读一次，队伍换了也能跟上。",
+        "doc": "读编队之后按名字判属性：进战斗前的「队长技设置」编队窗口里，红位（场上的人 = 主角色）的角色名属于哪个属性，就由 主属性_X 用 PPOverride 把秘藏品「本属性」档改成本属性。名字直接从窗口 OCR（位置沿用 ReadTeamRoster 压过的三条名字 ROI），认不出（新角色 / 名字没读全 / nihil 类）就跳过、直接关窗，不挡流程。每场战斗都会重读一次，队伍换了也能跟上。",
         "recognition": {
             "type": "DirectHit"
         },
@@ -1713,15 +1713,32 @@
         }
     },
     "主属性_火_厄愿潮声": {
-        "doc": "「读取编队」读完后的红位（场上的人=主角色）是这个属性时命中（识别走 Roguelike2Element，角色名→属性由 LoadSetting.ROLE_ACTIONS 的元数据决定，不在流水线里抄名单）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。",
+        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
         "recognition": {
-            "type": "Custom",
+            "type": "OCR",
             "param": {
-                "custom_recognition": "Roguelike2Element",
-                "custom_recognition_param": {
-                    "element": "火",
-                    "slot": "R"
-                }
+                "roi": [
+                    200,
+                    288,
+                    875,
+                    42
+                ],
+                "expected": [
+                    "七实·遥星之座",
+                    "不落日",
+                    "丽芙·极昼",
+                    "尘铭",
+                    "极昼",
+                    "渡边·尘铭",
+                    "灼惘",
+                    "神威·不落日",
+                    "薇拉·灼惘",
+                    "誓焰",
+                    "超刻",
+                    "遥星之座",
+                    "里·超刻",
+                    "露西亚·誓焰"
+                ]
             }
         },
         "action": {
@@ -1764,15 +1781,32 @@
         ]
     },
     "主属性_雷_厄愿潮声": {
-        "doc": "「读取编队」读完后的红位（场上的人=主角色）是这个属性时命中（识别走 Roguelike2Element，角色名→属性由 LoadSetting.ROLE_ACTIONS 的元数据决定，不在流水线里抄名单）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。",
+        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
         "recognition": {
-            "type": "Custom",
+            "type": "OCR",
             "param": {
-                "custom_recognition": "Roguelike2Element",
-                "custom_recognition_param": {
-                    "element": "雷",
-                    "slot": "R"
-                }
+                "roi": [
+                    200,
+                    288,
+                    875,
+                    42
+                ],
+                "expected": [
+                    "21号·森息",
+                    "七实·芒星之迹",
+                    "丽芙·流光",
+                    "丽芙·霁梦",
+                    "安魂",
+                    "森息",
+                    "流光",
+                    "海伦汀·安魂",
+                    "深红囚影",
+                    "绯耀",
+                    "芒星之迹",
+                    "薇拉·绯耀",
+                    "霁梦",
+                    "露西亚·深红囚影"
+                ]
             }
         },
         "action": {
@@ -1815,15 +1849,30 @@
         ]
     },
     "主属性_冰_厄愿潮声": {
-        "doc": "「读取编队」读完后的红位（场上的人=主角色）是这个属性时命中（识别走 Roguelike2Element，角色名→属性由 LoadSetting.ROLE_ACTIONS 的元数据决定，不在流水线里抄名单）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。",
+        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
         "recognition": {
-            "type": "Custom",
+            "type": "OCR",
             "param": {
-                "custom_recognition": "Roguelike2Element",
-                "custom_recognition_param": {
-                    "element": "冰",
-                    "slot": "R"
-                }
+                "roi": [
+                    200,
+                    288,
+                    875,
+                    42
+                ],
+                "expected": [
+                    "万事·明晰梦",
+                    "万事·明觉",
+                    "万华",
+                    "启明",
+                    "布偶熊·骇影",
+                    "明晰梦",
+                    "明觉",
+                    "曲·启明",
+                    "艾拉·万华",
+                    "逆冕",
+                    "露西亚·逆冕",
+                    "骇影"
+                ]
             }
         },
         "action": {
@@ -1866,15 +1915,32 @@
         ]
     },
     "主属性_暗_厄愿潮声": {
-        "doc": "「读取编队」读完后的红位（场上的人=主角色）是这个属性时命中（识别走 Roguelike2Element，角色名→属性由 LoadSetting.ROLE_ACTIONS 的元数据决定，不在流水线里抄名单）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。",
+        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
         "recognition": {
-            "type": "Custom",
+            "type": "OCR",
             "param": {
-                "custom_recognition": "Roguelike2Element",
-                "custom_recognition_param": {
-                    "element": "暗",
-                    "slot": "R"
-                }
+                "roi": [
+                    200,
+                    288,
+                    875,
+                    42
+                ],
+                "expected": [
+                    "卡列尼娜·辉晓",
+                    "幻奏",
+                    "拉弥亚·深谣",
+                    "晖暮",
+                    "极锋",
+                    "比安卡·晖暮",
+                    "深谣",
+                    "瑰丽",
+                    "罗塞塔·极锋",
+                    "莉莉丝·谬影",
+                    "薇拉·瑰丽",
+                    "谬影",
+                    "赛琳娜·幻奏",
+                    "辉晓"
+                ]
             }
         },
         "action": {
@@ -1917,15 +1983,36 @@
         ]
     },
     "主属性_物理_厄愿潮声": {
-        "doc": "「读取编队」读完后的红位（场上的人=主角色）是这个属性时命中（识别走 Roguelike2Element，角色名→属性由 LoadSetting.ROLE_ACTIONS 的元数据决定，不在流水线里抄名单）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。",
+        "doc": "进战斗前「队长技设置」编队窗口里，红位（场上的人=主角色）的名字是本属性角色时命中：名字由 ReadTeamRoster 已经压过的三条名字 ROI 直接 OCR（并集 200..1075 / 288..330），名单由 agent/action/combat/config/LoadSetting.py 的 ROLE_ACTIONS 生成）→ 用 PPOverride 把秘藏品「本属性」档改成本属性。新角色记得补进名单。",
         "recognition": {
-            "type": "Custom",
+            "type": "OCR",
             "param": {
-                "custom_recognition": "Roguelike2Element",
-                "custom_recognition_param": {
-                    "element": "物理",
-                    "slot": "R"
-                }
+                "roi": [
+                    200,
+                    288,
+                    875,
+                    42
+                ],
+                "expected": [
+                    "丽芙·仰光",
+                    "丽芙·蚀暗",
+                    "亚里莎·回音",
+                    "仰光",
+                    "凛冽",
+                    "卡列尼娜·烬航",
+                    "含英·檀心",
+                    "回音",
+                    "希声",
+                    "檀心",
+                    "比安卡·深痕",
+                    "深痕",
+                    "烬航",
+                    "维罗妮卡·铮骨",
+                    "罗塞塔·凛冽",
+                    "蚀暗",
+                    "赛琳娜·希声",
+                    "铮骨"
+                ]
             }
         },
         "action": {
