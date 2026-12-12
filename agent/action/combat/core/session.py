@@ -42,6 +42,7 @@ from action.combat.core.role import (
 )
 from action.combat.core.role_detect import is_dodge_button_visible
 from action.combat.core.role_factory import create_role
+from action.combat.core.opening_switch import keep_main_only, opening_switch_to_red
 from action.combat.core.switch import attempt_switch_to_color
 from action.combat.core.team import TEAM_COLORS, TeamSnapshot
 from action.combat.search import EnemySearcher
@@ -245,6 +246,9 @@ class CombatTask:
         else:
             self.logger.debug("敌方血条参与退战判定（ENEMY_AXIS_ENABLED=True）")
 
+        # 队友首发时先切到红位（主角色），之后照旧单人作战；开关见 core/opening_switch.py
+        self._opening_switched = opening_switch_to_red(self.context, self.logger)
+
         if not self._search_enemy_if_needed():
             self.out_of_combat_reason = "search_failed"
             self.combat_end()
@@ -345,6 +349,10 @@ class CombatTask:
     def load_team(self) -> bool:
         """进战组队：只认战前名单，零截屏零模板匹配。"""
         snapshot = self.combat_check.detect_team(self.context, self)
+        # 队友首发：名单只留红位，队友不进战斗名单（见 opening_switch.keep_main_only）
+        snapshot = keep_main_only(
+            self.context, snapshot, getattr(self, "_opening_switched", None), self.logger
+        )
         if snapshot is None:
             self.logger.warning("队伍信息缺失")
             return False
