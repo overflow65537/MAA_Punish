@@ -8,7 +8,8 @@
             "entry": "厄愿潮声",
             "option": [
                 "选择难度",
-                "调查团组建"
+                "调查团组建",
+                "厄愿潮声优先事件"
             ],
             "pipeline_override": {
                 "检查主界面2": {
@@ -176,6 +177,81 @@
                 }
             ],
             "type": "select"
+        },
+        "厄愿潮声优先事件": {
+            "label": "$option.厄愿潮声优先事件.label",
+            "description": "$option.厄愿潮声优先事件.description",
+            "type": "select",
+            "default_case": "优先战斗",
+            "cases": [
+                {
+                    "name": "优先战斗",
+                    "pipeline_override": {
+                        "肉鸽内部_厄愿潮声": {
+                            "next": [
+                                "肉鸽失败_厄愿潮声",
+                                "[JumpBack]点击继续",
+                                "[JumpBack]商店事件_姜饼多_厄愿潮声",
+                                "[JumpBack]战斗事件_厄愿潮声",
+                                "[JumpBack]对话事件_厄愿潮声",
+                                "[JumpBack]特殊事件_厄愿潮声",
+                                "[JumpBack]商店事件_厄愿潮声",
+                                "[JumpBack]BOSS战_厄愿潮声",
+                                "[JumpBack]战斗完成_厄愿潮声"
+                            ]
+                        },
+                        "困难战斗事件_厄愿潮声": {
+                            "enabled": false
+                        }
+                    },
+                    "label": "$case.厄愿潮声优先事件.优先战斗"
+                },
+                {
+                    "name": "优先困难",
+                    "pipeline_override": {
+                        "肉鸽内部_厄愿潮声": {
+                            "next": [
+                                "肉鸽失败_厄愿潮声",
+                                "[JumpBack]点击继续",
+                                "[JumpBack]商店事件_姜饼多_厄愿潮声",
+                                "[JumpBack]困难战斗事件_厄愿潮声",
+                                "[JumpBack]战斗事件_厄愿潮声",
+                                "[JumpBack]对话事件_厄愿潮声",
+                                "[JumpBack]特殊事件_厄愿潮声",
+                                "[JumpBack]商店事件_厄愿潮声",
+                                "[JumpBack]BOSS战_厄愿潮声",
+                                "[JumpBack]战斗完成_厄愿潮声"
+                            ]
+                        },
+                        "困难战斗事件_厄愿潮声": {
+                            "enabled": true
+                        }
+                    },
+                    "label": "$case.厄愿潮声优先事件.优先困难"
+                },
+                {
+                    "name": "优先事件",
+                    "pipeline_override": {
+                        "肉鸽内部_厄愿潮声": {
+                            "next": [
+                                "肉鸽失败_厄愿潮声",
+                                "[JumpBack]点击继续",
+                                "[JumpBack]商店事件_姜饼多_厄愿潮声",
+                                "[JumpBack]对话事件_厄愿潮声",
+                                "[JumpBack]特殊事件_厄愿潮声",
+                                "[JumpBack]商店事件_厄愿潮声",
+                                "[JumpBack]战斗事件_厄愿潮声",
+                                "[JumpBack]BOSS战_厄愿潮声",
+                                "[JumpBack]战斗完成_厄愿潮声"
+                            ]
+                        },
+                        "困难战斗事件_厄愿潮声": {
+                            "enabled": false
+                        }
+                    },
+                    "label": "$case.厄愿潮声优先事件.优先事件"
+                }
+            ]
         }
     }
 }
