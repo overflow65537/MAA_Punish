@@ -502,14 +502,40 @@ def test_pipeline_main_element_nodes_match_python_fallback():
 
 
 def test_element_read_is_pure_pipeline():
-    """选人时先认属性：读取属性 只是路由（没有 action），5 个主属性都挂在它的 next 上。"""
+    """选人时先按角色名认属性：读取属性 只是路由（没有 action），每局只跑一次（max_hit 1）。"""
     nodes = _r2_nodes()
     node = nodes["读取属性_厄愿潮声"]
     assert "action" not in node
-    assert node["recognition"]["param"]["expected"] == ["当前羁绊"]
+    assert node["max_hit"] == 1
+    assert node["recognition"]["type"] == "DirectHit"
+    assert node["next"][-1] == "招募人物_厄愿潮声"
     for name in ("选择人物1_厄愿潮声", "选择人物2_厄愿潮声", "选择人物3_厄愿潮声"):
         assert nodes[name]["next"][0] == "读取属性_厄愿潮声"
     assert "记录主羁绊_厄愿潮声" not in nodes  # 旧的 record 自定义动作入口已删
+
+
+def test_element_node_names_match_role_table():
+    """主属性_X 的 expected 是角色名，必须和选人数据（ROLE_ACTIONS 的 metadata 元素分）一致。"""
+    from action.basics.selection.types import element_of
+    from action.combat.config.LoadSetting import ROLE_ACTIONS
+
+    cn = {"physical": "物理", "fire": "火", "ice": "冰", "lightning": "雷", "dark": "暗"}
+    nodes = _r2_nodes()
+    for element, chinese in cn.items():
+        expected = set(nodes[f"主属性_{chinese}_厄愿潮声"]["recognition"]["param"]["expected"])
+        want: set[str] = set()
+        for key, info in ROLE_ACTIONS.items():
+            if element_of(info) != element:
+                continue
+            want.add(key)
+            short = str(info.get("name") or "").strip()
+            if short:
+                want.add(short)
+        assert expected == want, chinese
+        # 每个属性节点都用 PPOverride 覆盖同一个属性
+        assert nodes[f"主属性_{chinese}_厄愿潮声"]["action"]["param"]["custom_action_param"] == B.relic_override(
+            {"物理": "物理", "火": "火", "冰": "冰", "雷": "雷", "暗": "暗"}[chinese]
+        )
 
 
 def test_no_custom_action_left_for_recording():
