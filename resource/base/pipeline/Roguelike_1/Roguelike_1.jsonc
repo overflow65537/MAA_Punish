@@ -1387,6 +1387,7 @@
             "type": "Click"
         },
         "next": [
+            "选择作品_宣叙妄响",
             "选定难度_宣叙妄响"
         ]
     },
@@ -1537,6 +1538,102 @@
         },
         "action": {
             "type": "Click"
+        }
+    },
+    "选择作品_宣叙妄响": {
+        "doc": "选完难度后带上指定作品（任务选项「携带作品」打开时启用，作品名由选项填入 custom_action_param.name）。找不到也不报错，回到难度页按原流程继续。",
+        "enabled": false,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    770,
+                    600,
+                    200,
+                    80
+                ],
+                "expected": [
+                    "选择作品"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRoguelikeWork",
+                "custom_action_param": {
+                    "name": ""
+                }
+            }
+        },
+        "next": [
+            "选定难度_宣叙妄响"
+        ]
+    },
+    "作品页_宣叙妄响": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    890,
+                    270,
+                    220,
+                    50
+                ],
+                "expected": [
+                    "附加效果",
+                    "获取途径"
+                ]
+            }
+        }
+    },
+    "作品名称_宣叙妄响": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    880,
+                    165,
+                    340,
+                    55
+                ],
+                "expected": [
+                    ".+"
+                ]
+            }
+        }
+    },
+    "作品满级_宣叙妄响": {
+        "doc": "作品页右侧「获取途径」下面写着「已满级，无法继续提升」：这件作品满级了，选作品时换下一件。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    880,
+                    430,
+                    360,
+                    55
+                ],
+                "expected": [
+                    "已满级"
+                ]
+            }
+        }
+    },
+    "作品使用按钮_宣叙妄响": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    940,
+                    600,
+                    260,
+                    70
+                ],
+                "expected": [
+                    "^使用$"
+                ]
+            }
         }
     }
 }
