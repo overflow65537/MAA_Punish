@@ -17,26 +17,23 @@ from __future__ import annotations
 
 from typing import Any
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection import cache as box_cache
+from action.basics.selection.action_guard import guarded
+from action.basics.selection.logging_util import get_logger
 from action.basics.selection.params import (
     attach_of,
-    first_attach_value,
     resolve_params,
     slot_attach_flag,
 )
 from action.basics.selection.plan_team import next_for_slot
 from action.basics.selection.types import TEAM_COLORS, LevelCondition, base_name
+from action.basics.uid_cache import get_cache_prefix
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-
-from action.basics.selection.action_guard import guarded
-from action.basics.selection.logging_util import get_logger
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 DEFAULT_MAX_TRIES = 2
 PLAN_NODE = "计划队伍"
-CACHE_PREFIX_NODES = ("选人_R", "选人_Y", "选人_B", "扫描角色", "检查box缓存")
 
 
 def _log():
@@ -107,11 +104,8 @@ class NextCandidate(CustomAction):
         element = str(plan_attach.get("element") or "").strip()
         need_cage = bool(plan_attach.get("need_cage")) or slot_attach_flag(context, "cage")
         size = int(plan_attach.get("size", len(TEAM_COLORS)) or len(TEAM_COLORS))
-        prefix = str(
-            params.get("cache_prefix")
-            or first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "")
-            or ""
-        ).strip()
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         path = box_cache.cache_path(prefix or None)
         cache = box_cache.load(path)

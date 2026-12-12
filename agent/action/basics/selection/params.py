@@ -17,24 +17,6 @@ def attach_of(context: Any, node_name: str) -> dict[str, Any]:
     return attach if isinstance(attach, dict) else {}
 
 
-def first_attach_value(
-    context: Any,
-    node_names: Iterable[str],
-    key: str,
-    default: Any = None,
-) -> Any:
-    """按顺序在若干节点的 attach 里找 ``key``，返回第一个非空值。
-
-    用于"全局选项只写到一个节点、但多个动作都要读"的共享参数（例如
-    ``cache_prefix``）：任何一个节点上有值就够，避免选项漏配某个节点时静默失效。
-    """
-    for name in node_names:
-        value = attach_of(context, name).get(key)
-        if value not in (None, ""):
-            return value
-    return default
-
-
 SELECTION_NODES = ("选人_R", "选人_Y", "选人_B")
 
 

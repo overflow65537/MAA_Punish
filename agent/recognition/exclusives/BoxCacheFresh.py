@@ -16,24 +16,23 @@
 - ``monthly``：月份不同就重扫；
 - ``never``：只有缓存为空时才扫，之后再不主动扫（另留手动刷新任务）。
 
-``update_frequency`` / ``refresh_hour`` / ``cache_prefix`` 只读本节点 attach；旧节点
-``选择角色程序`` 的兼容桥在 P6 之后已删除。
+``update_frequency`` / ``refresh_hour`` 只读本节点 attach；缓存前缀只认 UID 模块
+写的数据节点（``uid_cache.get_cache_prefix``），旧节点 ``选择角色程序`` 的兼容桥在
+P6 之后已删除。
 """
 
 from __future__ import annotations
 
 import datetime
 import json
-import logging
 from typing import Any
-
-from maa.context import Context
-from maa.custom_recognition import CustomRecognition
 
 from action.basics import role_cache_policy as cache_policy
 from action.basics.selection import cache as box_cache
 from action.basics.selection.logging_util import get_logger
-
+from action.basics.uid_cache import CachePrefixMissing, get_cache_prefix
+from maa.context import Context
+from maa.custom_recognition import CustomRecognition
 
 
 def _parse_param(raw: Any) -> dict[str, Any]:
@@ -94,10 +93,15 @@ class BoxCacheFresh(CustomRecognition):
         param = _parse_param(getattr(argv, "custom_recognition_param", ""))
         attach = dict(_node_attach(context, getattr(argv, "node_name", "")))
 
-        prefix = str(
-            attach.get("cache_prefix") or param.get("cache_prefix") or ""
-        ).strip()
-        path = box_cache.cache_path(prefix or None)
+        # 前缀来自 UID 模块；取不到说明当前账号未知——Custom Recognition 没有
+        # "失败"语义，只能记 error 后返回不命中，让下游（计划队伍 / 选人）明确失败，
+        # 绝不读公共的 box_cache.json。
+        try:
+            prefix = get_cache_prefix(context)
+            path = box_cache.cache_path(prefix)
+        except CachePrefixMissing as exc:
+            log.error("[BoxCacheFresh] %s", exc)
+            return None
         cache = box_cache.load(path)
 
         if cache.is_empty:

@@ -1,4 +1,8 @@
-"""缓存相关全局选项的传输通道约定（选项写 attach、custom 读本节点 attach）。"""
+"""缓存相关全局选项的传输通道约定（选项写 attach、custom 读本节点 attach）。
+
+2026-12-10 起缓存前缀改由 UID 模块自动派生（见 ``action/basics/uid_cache.py``），
+"多账号缓存"开关与"角色缓存账号前缀"输入框已删除——本文件相应改为断言它们**不在**。
+"""
 
 from __future__ import annotations
 
@@ -12,16 +16,7 @@ CACHE_NODE = "检查box缓存"
 FREQ_OPTION = "角色缓存更新频率"
 HOUR_OPTION = "角色缓存刷新时间"
 PREFIX_OPTION = "角色缓存账号前缀"
-# 新链里会读 cache_prefix 的节点：选项必须全部写到，否则会出现"扫描写了前缀、
-# 计划队伍读默认文件"这种半截生效（多账号下表现为缓存永远是空的）。
-PREFIX_NODES = (
-    "检查box缓存",
-    "扫描角色",
-    "计划队伍",
-    "选人_R",
-    "选人_Y",
-    "选人_B",
-)
+MULTI_ACCOUNT_OPTION = "多账号缓存"
 
 
 def _load_options() -> dict:
@@ -72,16 +67,20 @@ class TestOptionChannel:
         assert not (freq_keys & hour_keys)
 
     def test_prefix_option_targets_new_chain_nodes(self):
-        """账号前缀要写到新链的每个消费节点上（扫描/计划/写入都读自己的 attach）。"""
+        """手填前缀已删除：前缀改由 UID 模块算好写进「UID信息」，消费方自己读。"""
         data = _load_options()
 
-        covered = {
-            node
-            for node in PREFIX_NODES
-            if _attach_keys(data["option"][PREFIX_OPTION], node) == {"cache_prefix"}
-        }
+        assert PREFIX_OPTION not in data["option"]
+        assert MULTI_ACCOUNT_OPTION not in data["option"]
+        assert MULTI_ACCOUNT_OPTION not in data["global_option"]
 
-        assert covered == set(PREFIX_NODES), f"前缀没写到: {sorted(set(PREFIX_NODES) - covered)}"
+        # 频率 / 刷新时间两个选项保留，继续写「检查box缓存」
+        assert FREQ_OPTION in data["option"]
+        assert HOUR_OPTION in data["option"]
+        assert _attach_keys(data["option"][FREQ_OPTION], CACHE_NODE) == {
+            "update_frequency"
+        }
+        assert _attach_keys(data["option"][HOUR_OPTION], CACHE_NODE) == {"refresh_hour"}
 
     def test_at_most_one_option_writes_param_on_cache_node(self):
         data = _load_options()
