@@ -24,6 +24,7 @@ from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
+from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryQualified import MainStoryQualified
@@ -47,6 +48,11 @@ class Agent_LoadROIZone(LoadRoiZone):
 
 @AgentServer.custom_recognition("CheckROIZoneCache")
 class Agent_CheckROIZoneCache(CheckROIZoneCache):
+    pass
+
+
+@AgentServer.custom_recognition("TeamRosterNeeded")
+class Agent_TeamRosterNeeded(TeamRosterNeeded):
     pass
 
 

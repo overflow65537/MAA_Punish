@@ -414,6 +414,62 @@ class TestPipelineChainWiring:
         assert "anchor" not in nodes[gate], "门节点不写 anchor，入口靠 next 区分"
 
 
+class TestHighRankMappingRosterRoute:
+    """历战映射：任务开始时已经停在关卡信息页，也要能读一次编队（2026-12-12 加）。
+
+    现场：``开始挑战`` 先命中 → 直接开打，``作战开始 → 点击更换 → 读取编队`` 整条链
+    都轮不到 → 整场 R=通用作战（Boss 血条 45 秒没动过）。这条路由是
+    「名单还空着 → 退回作战准备页 → 走 作战开始 读编队 → 再回去开战」，
+    且**绝不能**顺手点「清除队伍」——那是重建队伍的路，会把这一轮的配队洗掉。
+    """
+
+    GATE = "历战_战前读编队"
+    BACK = "历战_退回作战准备"
+    ENTRY = "成员整备_读编队"
+
+    def test_gate_is_checked_before_start_challenge(self):
+        nodes = _pipeline_nodes("HighRankMapping.jsonc")
+        nxt = nodes["历战映射"]["next"]
+
+        assert f"[JumpBack]{self.GATE}" in nxt
+        assert nxt.index(f"[JumpBack]{self.GATE}") < nxt.index("[JumpBack]开始挑战"), (
+            "读编队入口必须排在「开始挑战」前面，否则还是被 开始挑战 抢先命中"
+        )
+
+    def test_gate_uses_roster_needed_recognition(self):
+        gate = _pipeline_nodes("HighRankMapping.jsonc")[self.GATE]
+
+        assert gate["recognition"]["type"] == "Custom"
+        assert (
+            gate["recognition"]["param"]["custom_recognition"] == "TeamRosterNeeded"
+        )
+        assert "max_hit" in gate, "读失败要有次数上限，否则会来回绕圈"
+        assert self.BACK in gate["next"] and "作战开始" in gate["next"]
+
+    def test_back_step_only_clicks_from_stage_info_page(self):
+        back = _pipeline_nodes("HighRankMapping.jsonc")[self.BACK]
+
+        assert back["recognition"]["param"]["expected"] == "开始挑战", (
+            "只允许在关卡信息页点「返回」，别在别的页面乱退"
+        )
+        assert back["action"]["type"] == "Click"
+
+    def test_route_never_clicks_clear_team(self):
+        nodes = _pipeline_nodes("HighRankMapping.jsonc")
+
+        for name in (self.GATE, self.BACK, self.ENTRY):
+            nexts = nodes[name].get("next", [])
+            assert "清除队伍" not in nexts, f"{name} 不能接「清除队伍」：读编队是只读路由"
+            assert "清零队伍色位" not in nexts, f"{name} 不能接「清零队伍色位」"
+
+    def test_entry_goes_through_shared_read_chain(self):
+        nodes = _pipeline_nodes("HighRankMapping.jsonc")
+
+        assert nodes[self.ENTRY]["next"] == ["作战开始"], (
+            "作战开始（War_Zone.jsonc）自带 点击更换 → 读取编队 → 关闭窗口"
+        )
+
+
 # -- 合并策略（纯函数） -----------------------------------------------
 
 
