@@ -11,6 +11,7 @@
                 "调查团组建",
                 "厄愿潮声打通关",
                 "厄愿潮声姜饼多先进商店",
+                "厄愿潮声队友首发",
                 "厄愿潮声优先事件"
             ],
             "pipeline_override": {
@@ -281,6 +282,7 @@
                                 "[JumpBack]点击继续",
                                 "[JumpBack]战斗中",
                                 "[JumpBack]未选人_寒境曙光",
+                                "[JumpBack]补队友_厄愿潮声",
                                 "[JumpBack]作战开始",
                                 "[JumpBack]关闭编队窗口_厄愿潮声",
                                 "[JumpBack]进入战斗_厄愿潮声",
@@ -316,6 +318,33 @@
                     "pipeline_override": {
                         "商店事件_姜饼多_厄愿潮声": {
                             "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No"
+                }
+            ]
+        },
+        "厄愿潮声队友首发": {
+            "label": "$option.厄愿潮声队友首发.label",
+            "description": "$option.厄愿潮声队友首发.description",
+            "type": "switch",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "开局切回红位": {
+                            "attach": {
+                                "enabled": true
+                            }
+                        },
+                        "补队友_厄愿潮声": {
+                            "enabled": true,
+                            "attach": {
+                                "want": true
+                            }
                         }
                     }
                 },

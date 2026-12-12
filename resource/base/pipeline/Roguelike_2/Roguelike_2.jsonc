@@ -566,6 +566,7 @@
             "[JumpBack]点击继续",
             "[JumpBack]战斗中",
             "[JumpBack]未选人_寒境曙光",
+            "[JumpBack]补队友_厄愿潮声",
             "[JumpBack]作战开始",
             "[JumpBack]关闭编队窗口_厄愿潮声",
             "[JumpBack]战斗卡片确认_厄愿潮声",
@@ -612,6 +613,7 @@
             "[JumpBack]点击继续",
             "[JumpBack]战斗中",
             "[JumpBack]未选人_寒境曙光",
+            "[JumpBack]补队友_厄愿潮声",
             "[JumpBack]作战开始",
             "[JumpBack]关闭编队窗口_厄愿潮声",
             "[JumpBack]困难战斗卡片确认_厄愿潮声",
@@ -622,6 +624,12 @@
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.战斗事件_厄愿潮声"
+        }
+    },
+    "开局切回红位": {
+        "doc": "战斗框架读的开关（agent/action/combat/core/opening_switch.py）：attach.enabled 为 true 时，进战后若换人区有红位头像（队友首发、主角色在红位），先切到红位再照旧单人作战。让「离群」「升变」这类要换人 / 同时上阵的羁绊生效，又不让框架在试玩队友之间轮换。由任务选项「厄愿潮声队友首发」打开。",
+        "attach": {
+            "enabled": false
         }
     },
     "关闭编队窗口_厄愿潮声": {

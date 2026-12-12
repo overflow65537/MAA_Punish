@@ -5,6 +5,7 @@ from action.basics.ChainLoopCircuit import ChainLoopCircuit
 from action.basics.SelectRole import SelectRole
 from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.Roguelike2BondRecruit import Roguelike2BondRecruit
+from action.basics.Roguelike2FillTeam import Roguelike2FillTeam
 from action.basics.ScanRoles import ScanRoles
 from action.basics.PlanTeamAction import PlanTeam
 from action.basics.ClearBoxCache import ClearBoxCache
@@ -98,6 +99,11 @@ class Agent_ReadTeamRoster(ReadTeamRoster):
 
 @AgentServer.custom_action("Roguelike2BondRecruit")
 class Agent_Roguelike2BondRecruit(Roguelike2BondRecruit):
+    pass
+
+
+@AgentServer.custom_action("Roguelike2FillTeam")
+class Agent_Roguelike2FillTeam(Roguelike2FillTeam):
     pass
 
 

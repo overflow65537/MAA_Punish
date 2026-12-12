@@ -324,6 +324,10 @@ class Roguelike2BondRecruit(CustomAction):
                 self._record(context)
             else:
                 self._pick(context)
+                # 招募后可能有新成员：重新打开「补队友」入口（编队有空位时下一场再补）
+                from action.basics.Roguelike2FillTeam import rearm
+
+                rearm(context)
         except Exception:  # noqa: BLE001 - 招募失败也不能打断这一局，交回流水线
             _log().exception("羁绊招募出错（mode=%s），交回流水线", mode)
         return CustomAction.RunResult(success=True)
