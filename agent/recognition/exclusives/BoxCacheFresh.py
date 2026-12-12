@@ -16,8 +16,9 @@
 - ``monthly``：月份不同就重扫；
 - ``never``：只有缓存为空时才扫，之后再不主动扫（另留手动刷新任务）。
 
-``update_frequency`` / ``refresh_hour`` / ``cache_prefix`` 只读本节点 attach；旧节点
-``选择角色程序`` 的兼容桥在 P6 之后已删除。
+``update_frequency`` / ``refresh_hour`` 只读本节点 attach；缓存前缀只认 UID 模块
+写的数据节点（``uid_cache.get_cache_prefix``），旧节点 ``选择角色程序`` 的兼容桥在
+P6 之后已删除。
 """
 
 from __future__ import annotations
@@ -96,7 +97,7 @@ class BoxCacheFresh(CustomRecognition):
         # "失败"语义，只能记 error 后返回不命中，让下游（计划队伍 / 选人）明确失败，
         # 绝不读公共的 box_cache.json。
         try:
-            prefix = str(param.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+            prefix = get_cache_prefix(context)
             path = box_cache.cache_path(prefix)
         except CachePrefixMissing as exc:
             log.error("[BoxCacheFresh] %s", exc)

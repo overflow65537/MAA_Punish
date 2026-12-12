@@ -12,6 +12,7 @@ from action.basics.PPOverride import PPOverride
 from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.RedmeeCode import CheckRedeemCode, RedeemCode
 from action.basics.ResetCount import ResetCount
+from action.basics.ResPPOverride import ResPPOverride
 from action.basics.ScanRoles import ScanRoles
 from action.basics.ScreenShot import ScreenShot
 from action.basics.SelectRole import SelectRole
@@ -23,11 +24,10 @@ from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
-from recognition.exclusives.UidSessionReady import UidSessionReady
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from sink.resolution_check import AspectRatioChecker
-from sink.uid_session_reset import UidSessionReset
+from sink.uid_module_reset import UidModuleReset
 
 
 @AgentServer.tasker_sink()
@@ -36,7 +36,7 @@ class Tasker_AspectRatioChecker(AspectRatioChecker):
 
 
 @AgentServer.tasker_sink()
-class Tasker_UidSessionReset(UidSessionReset):
+class Tasker_UidModuleReset(UidModuleReset):
     pass
 
 @AgentServer.custom_action("LoadROIZone")
@@ -56,11 +56,6 @@ class Agent_CheckBlueZone(CheckBlueZone):
 
 @AgentServer.custom_recognition("BoxCacheFresh")
 class Agent_BoxCacheFresh(BoxCacheFresh):
-    pass
-
-
-@AgentServer.custom_recognition("UidSessionReady")
-class Agent_UidSessionReady(UidSessionReady):
     pass
 
 
@@ -86,6 +81,11 @@ class Agent_PostStop(PostStop):
 
 @AgentServer.custom_action("CheckUID")
 class Agent_CheckUID(CheckUID):
+    pass
+
+
+@AgentServer.custom_action("ResPPOverride")
+class Agent_ResPPOverride(ResPPOverride):
     pass
 
 

@@ -160,8 +160,8 @@ class TestAnalyze:
         assert result is not None
         assert result.detail["reason"] == "stale"
 
-    def test_cache_prefix_from_attach(self, tmp_path, monkeypatch):
-        """前缀优先读「检查UID」；没有时按消费节点顺序兜底。"""
+    def test_cache_prefix_comes_from_uid_node(self, tmp_path, monkeypatch):
+        """前缀只认 UID 模块写的「UID信息」节点。"""
         seen: dict[str, str | None] = {}
 
         def fake_path(prefix=None, **kw):
@@ -169,13 +169,23 @@ class TestAnalyze:
             return tmp_path / "box_cache.json"
 
         monkeypatch.setattr(box_cache, "cache_path", fake_path)
-        ctx = FakeContext(
-            node_data={"检查box缓存": {"attach": {"cache_prefix": "账号1"}}},
-            uid_prefix="",
-        )
+        ctx = FakeContext(uid_prefix="u_test")
 
         BoxCacheFresh().analyze(
             ctx, _Arg(node_name="检查box缓存", custom_recognition_param=json.dumps({}))
         )
 
-        assert seen["prefix"] == "账号1"
+        assert seen["prefix"] == "u_test"
+
+    def test_prefix_on_business_node_is_ignored(self):
+        """别的节点 attach 上写着 cache_prefix 也不认——那不是 UID 写的。"""
+        ctx = FakeContext(
+            node_data={"检查box缓存": {"attach": {"cache_prefix": "账号1"}}},
+            uid_prefix="",
+        )
+
+        result = BoxCacheFresh().analyze(
+            ctx, _Arg(node_name="检查box缓存", custom_recognition_param=json.dumps({}))
+        )
+
+        assert result is None

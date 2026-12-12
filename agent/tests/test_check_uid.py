@@ -1,32 +1,24 @@
-"""CheckUID：读 UID → 派生前缀 → 注入消费节点（导航由 pipeline 负责）。
+"""CheckUID：读三块 OCR → 校验/派生前缀 → 写 UID信息（导航由 pipeline 负责）。
 
 必须钉死的行为：
-- **不编排导航**：不 run_task、不判断主界面、不点返回；只 run_recognition 读三节点；
-- **失败只失败当前任务**：success=False，不调 post_stop；
-- **预热模式**失败也返回 success=True（不阻断「进入游戏」）；
-- **会话命中**不再读 OCR，直接注入；
-- **注入**写全「检查UID」+ 6 个消费节点，attach 是 merge（不清旧键）。
+- **不编排导航**：不 run_task、不判断主界面、不点返回；
+- **只写一个节点**：``UID信息.attach``，不往任何消费节点推数据；
+- **失败只失败当前任务**：success=False，由链上的 ``检查UID_失败`` 兜底；
+- 等级 / 勋阶读不到只告警，不影响 UID。
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
-from action.basics.CheckUID import (
-    CACHE_CONSUMER_NODES,
-    LEVEL_NODE,
-    RANK_NODE,
-    UID_NODE,
-    CheckUID,
-)
-from action.basics.uid_session import clear_session
+from action.basics.CheckUID import LEVEL_NODE, RANK_NODE, UID_NODE, CheckUID
+from action.basics.uid_module import UID_DATA_NODE
 from test_support.fakes import FakeBestResult, FakeContext, FakeRecognitionResult
 
 
 @dataclass
 class _Arg:
-    node_name: str = "检查UID"
+    node_name: str = "检查UID_读取"
     custom_action_param: str = ""
 
 
@@ -45,114 +37,70 @@ def _context(uid_text: str = "123456789", **kwargs) -> FakeContext:
     return ctx
 
 
-def _run(ctx: FakeContext, param: str = "") -> object:
-    return CheckUID().run(ctx, _Arg(custom_action_param=param))
+def _run(ctx: FakeContext) -> object:
+    return CheckUID().run(ctx, _Arg())
 
 
 class TestSuccess:
-    def test_injects_prefix_to_all_nodes(self):
-        clear_session()
+    def test_writes_only_the_data_node(self):
         ctx = _context()
 
         result = _run(ctx)
 
         assert result.success is True
-        patch = ctx.pipeline_overrides[-1]
-        assert set(patch) == {"检查UID", *CACHE_CONSUMER_NODES}
-        prefix = patch["检查UID"]["attach"]["cache_prefix"]
-        assert prefix.startswith("u_")
-        for node in CACHE_CONSUMER_NODES:
-            assert patch[node]["attach"]["cache_prefix"] == prefix
+        patch = ctx.tasker.resource.overrides[-1]
+        assert set(patch) == {UID_DATA_NODE}
+        attach = patch[UID_DATA_NODE]["attach"]
+        assert attach["cache_prefix"].startswith("u_")
+        assert attach["level"] == 70
+        assert attach["rank"] == "S"
 
-    def test_only_reads_three_nodes_no_navigation(self):
-        """只读三个低代码节点；不 run_task（导航在 pipeline 的 next 链）。"""
-        clear_session()
+    def test_reads_three_nodes_with_one_screencap(self):
+        """三个识别节点共用同一次截图；不调 run_task。"""
         ctx = _context()
 
         _run(ctx)
 
         entries = [call["entry"] for call in ctx.recognition_calls]
         assert entries == [UID_NODE, LEVEL_NODE, RANK_NODE]
-        assert ctx.tasks == []  # 没有任何 run_task
+        assert ctx.tasker.controller.screencap_count == 1
+        assert ctx.tasks == []
 
-    def test_records_level_and_rank(self):
-        clear_session()
+    def test_publish_merges_existing_attach(self):
         ctx = _context()
+        ctx.node_data[UID_DATA_NODE] = {"attach": {"note": "keep"}}
 
         _run(ctx)
 
-        attach = ctx.pipeline_overrides[-1]["检查UID"]["attach"]
-        assert attach["level"] == 70
-        assert attach["rank"] == "S"
+        attach = ctx.node_data[UID_DATA_NODE]["attach"]
+        assert attach["note"] == "keep"
+        assert attach["cache_prefix"].startswith("u_")
 
-    def test_attach_merge_keeps_existing_keys(self):
-        """注入只写 cache_prefix/level/rank，不清掉节点上已有的键。"""
-        clear_session()
+
+class TestPartialFailure:
+    def test_level_and_rank_missing_only_warns(self):
         ctx = _context()
-        ctx.node_data["检查UID"] = {"attach": {"update_frequency": "weekly"}}
+        ctx.recognition_map[LEVEL_NODE] = FakeRecognitionResult(hit=False)
+        ctx.recognition_map[RANK_NODE] = FakeRecognitionResult(hit=False)
 
-        _run(ctx)
+        result = _run(ctx)
 
-        assert ctx.node_data["检查UID"]["attach"]["update_frequency"] == "weekly"
-        assert "cache_prefix" in ctx.node_data["检查UID"]["attach"]
+        assert result.success is True
+        attach = ctx.tasker.resource.overrides[-1][UID_DATA_NODE]["attach"]
+        assert attach["level"] is None
+        assert attach["rank"] is None
 
 
 class TestFailure:
-    def test_uid_failure_fails_current_task_without_post_stop(self):
-        clear_session()
+    def test_bad_uid_fails_without_publishing(self):
         ctx = _context(uid_text="not-a-number")
 
         result = _run(ctx)
 
         assert result.success is False
-        # 不调 post_stop：FakeTasker 没有这个方法，调了会炸
-        assert ctx.pipeline_overrides == []  # 失败不写会话也不注入
+        assert ctx.tasker.resource.overrides == []
 
     def test_empty_uid_is_failure(self):
-        clear_session()
         ctx = _context(uid_text="")
 
         assert _run(ctx).success is False
-
-    def test_level_failure_does_not_fail_task(self):
-        """等级读不到只告警，UID 有效就照常成功。"""
-        clear_session()
-        ctx = _context()
-        ctx.recognition_map[LEVEL_NODE] = FakeRecognitionResult(hit=False)
-
-        result = _run(ctx)
-
-        assert result.success is True
-        assert ctx.pipeline_overrides[-1]["检查UID"]["attach"]["level"] is None
-
-
-class TestWarmup:
-    def test_warmup_failure_returns_success(self):
-        """预热失败不阻断「进入游戏」。"""
-        clear_session()
-        ctx = _context(uid_text="bad")
-
-        result = _run(ctx, json.dumps({"warmup": True}))
-
-        assert result.success is True
-        assert ctx.pipeline_overrides == []
-
-
-class TestSessionReuse:
-    def test_session_hit_skips_ocr(self):
-        """同一轮队列里已读过 → 直接注入，不再读 OCR。"""
-        clear_session()
-        ctx = _context()
-
-        first = _run(ctx)
-        assert first.success is True
-        assert len(ctx.recognition_calls) == 3
-
-        # 第二个任务：会话命中（由链路的 UidSessionReady 识别器分流到此）
-        ctx2 = _context()
-        second = _run(ctx2)
-
-        assert second.success is True
-        assert ctx2.recognition_calls == []  # 没读 OCR
-        assert ctx2.tasks == []
-        assert "cache_prefix" in ctx2.pipeline_overrides[-1]["检查UID"]["attach"]

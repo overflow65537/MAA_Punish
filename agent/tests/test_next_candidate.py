@@ -240,7 +240,7 @@ class TestNextCandidate:
         assert result.success is False
 
     def test_uses_cache_prefix(self, tmp_path, monkeypatch):
-        """多账号：前缀从选人节点兜底，别读成默认缓存。"""
+        """多账号：前缀只认 UID 模块写的数据节点，别读成默认缓存。"""
         seen: list[str | None] = []
         path = tmp_path / "main_box_cache.json"
         save(path, BoxCache(elements={"ice": [Card(TANK), Card(TANK2)]}))
@@ -248,6 +248,7 @@ class TestNextCandidate:
             box_cache, "cache_path", lambda prefix=None, **kw: (seen.append(prefix), path)[1]
         )
         context = FakeContext(
+            uid_prefix="main",
             node_data={
                 "计划队伍": {
                     "attach": {"element": "ice", "need_cage": True, "planned": True}
@@ -256,10 +257,9 @@ class TestNextCandidate:
                     "attach": {
                         "pick": TANK,
                         "picked": TANK,
-                        "cache_prefix": "main",
                     }
                 },
-            }
+            },
         )
 
         result = NextCandidate().run(

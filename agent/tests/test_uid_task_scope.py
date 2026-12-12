@@ -1,26 +1,49 @@
-"""UID 检查的任务范围：只有真正消费 box_cache 的任务才挂「检查UID」。
+"""UID 模块的接入方式：入口不改，只在入口节点的 next 首位挂 ``[JumpBack]检查UID``。
 
-范围写死在这里，防止以后有人给无关任务也挂上——每挂一个就多一次开个人主页。
+范围写死在这里：只有真正消费 box_cache 的任务才接；多加一个就多一次开个人主页。
+
+接线放在 pipeline 的入口节点上（不放在任务的 ``pipeline_override``）：``next`` 是
+替换语义，任务里重写一遍就要把整个 next 列表抄一遍，抄漏一个节点整条任务链就断了。
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
-TASKS_DIR = Path(__file__).resolve().parents[2] / "tasks"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PIPELINE_ROOT = REPO_ROOT / "resource" / "base" / "pipeline"
+TASKS_DIR = REPO_ROOT / "tasks"
 
-# 消费 box_cache 的任务：入口必须是「检查UID」。
+UID_ENTRY = "[JumpBack]检查UID"
+
+# 消费 box_cache 的任务：entry 保持原任务入口，入口节点的 next 首位挂 UID 模块。
 CACHE_TASKS = {
-    "幻痛囚笼": "幻痛囚笼",
-    "纷争战区": "纷争战区",
-    "历战映射": "历战映射",
-    "自动主线": "自动主线",
-    "手动更新角色缓存": "缓存角色",
+    "幻痛囚笼": ("Phantom_Pain_Cage.jsonc", "幻痛囚笼"),
+    "纷争战区": ("War_Zone.jsonc", "纷争战区"),
+    "历战映射": ("HighRankMapping.jsonc", "历战映射"),
+    "自动主线": ("Auto_Main_Story/Main.json", "自动主线"),
+    "手动更新角色缓存": ("Role_Selection.jsonc", "缓存角色"),
 }
 
-# 明确不挂的：跟 UID / 缓存无关。
+# 明确不接的：跟 UID / 缓存无关。
 NO_UID_TASKS = ("拟真围剿", "诺曼复兴战", "刷A级碎片", "进入游戏")
+
+
+def _strip_jsonc(text: str) -> str:
+    """复用仓库自带的 JSONC 去注释实现。"""
+    path = REPO_ROOT / "tools" / "gen_select_role_i18n.py"
+    spec = importlib.util.spec_from_file_location("gen_select_role_i18n", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.strip_jsonc(text)
+
+
+def _nodes(relative: str) -> dict:
+    return json.loads(
+        _strip_jsonc((PIPELINE_ROOT / relative).read_text(encoding="utf-8"))
+    )
 
 
 def _tasks() -> dict[str, dict]:
@@ -32,49 +55,34 @@ def _tasks() -> dict[str, dict]:
     return out
 
 
-def _entry_of(task: dict) -> str:
-    return str(task.get("entry") or "")
-
-
 class TestTaskScope:
-    def test_cache_tasks_use_check_uid_entry(self):
+    def test_cache_tasks_keep_their_own_entry(self):
         tasks = _tasks()
-        for name in CACHE_TASKS:
+        for name, (_file, node) in CACHE_TASKS.items():
             assert name in tasks, f"任务不存在: {name}"
-            assert _entry_of(tasks[name]) == "检查UID", (
-                f"{name} 的 entry 应是「检查UID」，实际是 {_entry_of(tasks[name])}"
+            assert tasks[name].get("entry") == node, (
+                f"{name} 的 entry 应是 {node}，实际是 {tasks[name].get('entry')}"
             )
 
-    def test_check_uid_next_points_to_original_entry(self):
+    def test_uid_hangs_off_entry_next_first(self):
+        for name, (relative, node) in CACHE_TASKS.items():
+            nodes = _nodes(relative)
+            assert node in nodes, f"{relative} 里没有节点 {node}"
+            next_list = nodes[node].get("next") or []
+            assert next_list[:1] == [UID_ENTRY], (
+                f"{name} 的 {node}.next 首位应是 {UID_ENTRY}，实际是 {next_list[:1]}"
+            )
+
+    def test_nobody_overrides_check_uid(self):
+        """检查UID 的分发在 pipeline 里，任务 override 它会整条覆盖掉。"""
         tasks = _tasks()
-        for name, original in CACHE_TASKS.items():
-            override = tasks[name].get("pipeline_override") or {}
-            assert "检查UID" in override, f"{name} 缺 pipeline_override.检查UID"
-            assert override["检查UID"].get("next") == [original], (
-                f"{name} 的 检查UID.next 应指向 {original}"
-            )
+        for name, task in tasks.items():
+            override = task.get("pipeline_override") or {}
+            assert "检查UID" not in override, f"{name} 不该 override 检查UID"
+            assert task.get("entry") != "检查UID", f"{name} 不该以检查UID为 entry"
 
-    def test_other_tasks_do_not_use_check_uid_entry(self):
+    def test_unrelated_tasks_stay_untouched(self):
         tasks = _tasks()
         for name in NO_UID_TASKS:
             assert name in tasks, f"任务不存在: {name}"
-            assert _entry_of(tasks[name]) != "检查UID", (
-                f"{name} 不该以「检查UID」为 entry"
-            )
-
-    def test_startup_warms_up_instead_of_entry(self):
-        """「进入游戏」不改 entry，只在 检查主界面2.next 里插预热。"""
-        tasks = _tasks()
-        startup = tasks["进入游戏"]
-        assert _entry_of(startup) == "启动"
-
-        override = startup.get("pipeline_override") or {}
-        next_list = (override.get("检查主界面2") or {}).get("next") or []
-        assert "预热UID" in next_list
-        assert next_list.index("预热UID") == 0
-
-    def test_only_expected_tasks_use_check_uid(self):
-        """全局扫描：挂「检查UID」的只有白名单里那几个。"""
-        tasks = _tasks()
-        actual = {name for name, task in tasks.items() if _entry_of(task) == "检查UID"}
-        assert actual == set(CACHE_TASKS), f"多余的 / 缺少的任务: {actual ^ set(CACHE_TASKS)}"
+            assert tasks[name].get("entry") != "检查UID"

@@ -150,8 +150,8 @@ class TestWritebackCage:
         )
 
         SelectRole._writeback_cage(
-            FakeContext(),
-            {"cage": True, "cache_prefix": "main"},
+            FakeContext(uid_prefix="main"),
+            {"cage": True},
             PickResult(True, "", observed={R_NAME: 2}),
         )
 

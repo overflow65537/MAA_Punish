@@ -54,7 +54,6 @@ def _context(
     *,
     roster: dict | None = None,
     node_attach: dict | None = None,
-    prefix_nodes: dict | None = None,
     cage: bool = True,
     prefix: str | None = "main",
 ) -> tuple[FakeContext, object]:
@@ -66,11 +65,9 @@ def _context(
         TEAM_ROSTER_NODE: {"attach": roster if roster is not None else _roster()},
         NODE: {"attach": dict(node_attach or {})},
     }
-    # 缓存前缀现在由 UID 模块写进「检查UID」节点；默认给一份，模拟已识别。
+    # 缓存前缀由 UID 模块写进「UID信息」节点；默认给一份，模拟已识别。
     if prefix:
-        node_data["检查UID"] = {"attach": {"cache_prefix": prefix}}
-    for node, attach in (prefix_nodes or {}).items():
-        node_data[node] = {"attach": attach}
+        node_data["UID信息"] = {"attach": {"cache_prefix": prefix}}
     if cage:
         node_data.setdefault("选人_R", {"attach": {}})["attach"]["cage"] = True
     return FakeContext(node_data=node_data), path
@@ -235,11 +232,12 @@ class TestConsumeCage:
             box_cache, "cache_path", lambda prefix=None, **kw: (seen.append(prefix), path)[1]
         )
         context = FakeContext(
+            uid_prefix="main",
             node_data={
                 TEAM_ROSTER_NODE: {"attach": _roster(names={"R": R_NAME}, cls={"R": R_CLS, "Y": "", "B": ""})},
                 NODE: {"attach": {}},
-                "选人_R": {"attach": {"cache_prefix": "main", "cage": True}},
-            }
+                "选人_R": {"attach": {"cage": True}},
+            },
         )
 
         _run(context)

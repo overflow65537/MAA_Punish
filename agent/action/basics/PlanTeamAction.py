@@ -5,7 +5,7 @@
     "计划队伍": {
         "recognition": {"type": "DirectHit"},
         "action": {"type": "Custom", "param": {"custom_action": "PlanTeam"}},
-        "attach": {"element": "", "need_cage": false, "size": 3, "cache_prefix": ""},
+        "attach": {"element": "", "need_cage": false, "size": 3},
         "next": ["选人_R"]
     }
 
@@ -18,8 +18,7 @@
    空蓝位。
 
 参数取值 attach 优先；``need_cage`` 缺省时跟随 ``选人_R/Y/B.attach.cage``（囚笼的区域
-节点写在那里），``cache_prefix`` 缺省时按"选人_R → 扫描角色 → 检查box缓存"兜底，避免
-多账号选项漏配某个节点就整条链读错缓存。
+节点写在那里）。缓存前缀不在参数里兜底：只认 UID 模块写的数据节点，取不到就失败。
 """
 
 from __future__ import annotations
@@ -100,8 +99,8 @@ class PlanTeam(CustomAction):
         # 写在选人节点上的 cage；否则默认值会把过滤关掉。
         need_cage = bool(params.get("need_cage")) or _slot_cage(context)
         size = int(params.get("size", len(("R", "Y", "B"))) or 3)
-        # 前缀来自 UID 模块（取不到就失败，不回退公共缓存）；param 里显式给了才算覆盖。
-        prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         condition = LevelCondition(element=element, need_cage=need_cage, size=size)
         path = box_cache.cache_path(prefix or None)

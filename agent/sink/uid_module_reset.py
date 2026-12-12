@@ -1,7 +1,8 @@
-"""队列结束时清空 UID 会话。
+"""队列结束时复位 UID 模块：清空数据、重新打开入口。
 
-会话只跨"本轮队列"，不跨"下次运行"：队列结束（``MaaTaskerPostStop``）就清掉，
-下次运行重新读 UID，避免把上次的账号带到这次。
+模块的"这次运行已经读过"状态记在两处：``UID信息`` 的 attach（数据）和
+``检查UID`` 的 ``enabled``（开关）。两者都只跨"本轮队列"，队列结束
+（``MaaTaskerPostStop``）就复位，下次运行重新读 UID，避免把上次的账号带进来。
 
 写法参照 ``agent/sink/resolution_check.py``（同样靠识别
 ``NotificationType.Starting`` 里的 ``detail.entry`` 判断事件）。
@@ -9,7 +10,7 @@
 
 from __future__ import annotations
 
-from action.basics.uid_session import clear_session
+from action.basics.uid_module import reset
 from logger_component import LoggerComponent
 from maa.event_sink import NotificationType
 from maa.tasker import Tasker, TaskerEventSink
@@ -18,8 +19,8 @@ logger_component = LoggerComponent(__name__)
 logger = logger_component.logger
 
 
-class UidSessionReset(TaskerEventSink):
-    """收到 MaaTaskerPostStop 就清空 UID 会话。"""
+class UidModuleReset(TaskerEventSink):
+    """收到 MaaTaskerPostStop 就把 UID 模块复位。"""
 
     def on_tasker_task(
         self,
@@ -33,5 +34,5 @@ class UidSessionReset(TaskerEventSink):
         if detail.entry != "MaaTaskerPostStop":
             return
 
-        clear_session()
-        logger.debug("队列结束，已清空 UID 会话")
+        reset(tasker.resource)
+        logger.debug("队列结束，UID 模块已复位（数据清空、入口重新打开）")

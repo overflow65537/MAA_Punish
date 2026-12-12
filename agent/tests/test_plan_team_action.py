@@ -184,8 +184,25 @@ class TestRun:
         patch = context.pipeline_overrides[-1]
         assert patch["选人_R"]["attach"]["pick"] == Y_NAME  # 逆冕次数用尽被过滤
 
-    def test_cache_prefix_falls_back_to_selection_node(self, tmp_path, monkeypatch):
-        """选项漏写 ``计划队伍`` 时，前缀从选人节点兜底，不能读成默认缓存。"""
+    def test_cache_prefix_comes_from_uid_node(self, tmp_path, monkeypatch):
+        """前缀只认 UID 模块写的数据节点，不看业务节点的 attach。"""
+        seen: list[str | None] = []
+        path = tmp_path / "main_box_cache.json"
+        save(path, _cache_with([Card(R_NAME)]))
+        monkeypatch.setattr(
+            box_cache,
+            "cache_path",
+            lambda prefix=None: (seen.append(prefix), path)[1],
+        )
+        context = FakeContext(uid_prefix="main")
+
+        result = PlanTeam().run(context, _argv({"element": "ice"}))
+
+        assert result.success is True
+        assert seen == ["main"]
+
+    def test_prefix_on_business_node_is_ignored(self, tmp_path, monkeypatch):
+        """业务节点自己写 cache_prefix 不算数：取不到就失败。"""
         seen: list[str | None] = []
         path = tmp_path / "main_box_cache.json"
         save(path, _cache_with([Card(R_NAME)]))
@@ -195,13 +212,14 @@ class TestRun:
             lambda prefix=None: (seen.append(prefix), path)[1],
         )
         context = FakeContext(
-            node_data={"选人_R": {"attach": {"cache_prefix": "main"}}}
+            node_data={"选人_R": {"attach": {"cache_prefix": "main"}}},
+            uid_prefix="",
         )
 
         result = PlanTeam().run(context, _argv({"element": "ice"}))
 
-        assert result.success is True
-        assert seen == ["main"]
+        assert result.success is False
+        assert seen == []  # 根本没走到 cache_path
 
     def test_no_candidate_fails(self, tmp_path, monkeypatch):
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")

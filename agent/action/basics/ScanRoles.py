@@ -5,7 +5,7 @@
     "扫描角色": {
         "recognition": {"type": "DirectHit"},
         "action": {"type": "Custom", "param": {"custom_action": "ScanRoles"}},
-        "attach": {"read_cage": false, "max_pages": 20, "cache_prefix": "",
+        "attach": {"read_cage": false, "max_pages": 20,
                    "restore_top": true}
     }
 
@@ -39,8 +39,8 @@ class ScanRoles(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = resolve_params(context, argv)
         read_cage = bool(params.get("read_cage")) or slot_attach_flag(context, "cage")
-        # 前缀来自 UID 模块（取不到就失败，不回退公共缓存）；param 里显式给了才算覆盖。
-        prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         request = ScanRequest(
             read_cage=read_cage,

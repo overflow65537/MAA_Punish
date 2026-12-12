@@ -104,8 +104,8 @@ class NextCandidate(CustomAction):
         element = str(plan_attach.get("element") or "").strip()
         need_cage = bool(plan_attach.get("need_cage")) or slot_attach_flag(context, "cage")
         size = int(plan_attach.get("size", len(TEAM_COLORS)) or len(TEAM_COLORS))
-        # 前缀来自 UID 模块（取不到就失败，不回退公共缓存）；param 里显式给了才算覆盖。
-        prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         path = box_cache.cache_path(prefix or None)
         cache = box_cache.load(path)

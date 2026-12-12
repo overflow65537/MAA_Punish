@@ -66,7 +66,8 @@ def _target_power(context: Any, params: dict[str, Any], target: str) -> int | No
     if bool(params.get("matrix", False)):
         return None  # 矩阵卡面没有「战斗参数」
 
-    prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+    # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+    prefix = get_cache_prefix(context)
     path = box_cache.cache_path(prefix)
     card = box_cache.load(path).find(base_name(target))
     return card.power if card else None
@@ -163,7 +164,7 @@ class SelectRole(CustomAction):
             return
 
         # 回写必须定位到当前账号的缓存：前缀取不到就直接失败，不能写进公共缓存。
-        prefix = str(params.get("cache_prefix") or "").strip() or get_cache_prefix(context)
+        prefix = get_cache_prefix(context)
         path = box_cache.cache_path(prefix)
         cached = box_cache.load(path)
         changed = False
