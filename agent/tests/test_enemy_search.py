@@ -129,3 +129,37 @@ class TestSearchGate:
 
         assert combat._search_enemy_if_needed() is False
         assert searcher.PROBE_ACT in combat.context.actions
+
+
+class TestEarlyProbe:
+    """窗口内不干等：进战一会儿还没见血条就原地点索敌（不前进），前进仍要等窗口用完。"""
+
+    def test_early_probe_finds_bar_without_walking(self):
+        """开场血条没出现 → 原地点一下索敌就锁到 → 直接开打，不走位。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([False, True]))
+        combat.SEARCH_GRACE_S = 5.0
+        combat.EARLY_PROBE_S = 0.0
+        searcher = EnemySearcher(combat)
+        searcher.PROBE_SETTLE_S = 0.0
+        combat.searcher = searcher
+
+        assert combat._search_enemy_if_needed() is True
+        assert combat.context.actions == [searcher.PROBE_ACT]
+
+    def test_early_probe_repeats_then_full_search_after_window(self):
+        """原地索敌一直没锁到 → 按间隔重复点，窗口用完才进带前进的搜索。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        combat.SEARCH_GRACE_S = 0.5
+        combat.EARLY_PROBE_S = 0.0
+        combat.EARLY_PROBE_EVERY_S = 0.1
+        searcher = EnemySearcher(combat)
+        searcher.PROBE_SETTLE_S = 0.0
+        searcher.WALK_STEP_S = 0.02
+        searcher.MAX_TOTAL_S = 0.05
+        combat.searcher = searcher
+
+        assert combat._search_enemy_if_needed() is False
+        actions = combat.context.actions
+        first_walk = actions.index(searcher.WALK_ACT)
+        early = actions[:first_walk]
+        assert len(early) >= 3 and set(early) == {searcher.PROBE_ACT}
