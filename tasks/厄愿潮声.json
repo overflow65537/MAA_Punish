@@ -9,6 +9,7 @@
             "option": [
                 "选择难度",
                 "调查团组建",
+                "厄愿潮声打通关",
                 "厄愿潮声姜饼多先进商店",
                 "厄愿潮声优先事件"
             ],
@@ -251,6 +252,56 @@
                         }
                     },
                     "label": "$case.厄愿潮声优先事件.优先事件"
+                }
+            ]
+        },
+        "厄愿潮声打通关": {
+            "label": "$option.厄愿潮声打通关.label",
+            "description": "$option.厄愿潮声打通关.description",
+            "type": "switch",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "BOSS战_厄愿潮声": {
+                            "action": {
+                                "type": "Click"
+                            },
+                            "timeout": 300000,
+                            "rate_limit": 0,
+                            "next": [
+                                "战斗完成_厄愿潮声",
+                                "战斗失败_厄愿潮声",
+                                "肉鸽失败_厄愿潮声",
+                                "潮噬结算_厄愿潮声",
+                                "[JumpBack]重启_寒境曙光",
+                                "[JumpBack]跳过战斗对话",
+                                "[JumpBack]跳过剧情",
+                                "[JumpBack]点击继续",
+                                "[JumpBack]战斗中",
+                                "[JumpBack]未选人_寒境曙光",
+                                "[JumpBack]作战开始",
+                                "[JumpBack]关闭编队窗口_厄愿潮声",
+                                "[JumpBack]进入战斗_厄愿潮声",
+                                "[JumpBack]终局_遵从_厄愿潮声",
+                                "[JumpBack]BOSS对话_厄愿潮声",
+                                "[JumpBack]载入中",
+                                "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+                                "[JumpBack]意外点击_选择人物"
+                            ]
+                        },
+                        "进入战斗_厄愿潮声": {
+                            "next": [
+                                "确认进入作战界面",
+                                "[JumpBack]终局_遵从_厄愿潮声",
+                                "[JumpBack]BOSS对话_厄愿潮声"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "No"
                 }
             ]
         },
