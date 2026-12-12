@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from action.basics.role_cache_policy import normalize_cache_prefix
-from action.basics.selection.types import Card, ELEMENTS, base_name
+from action.basics.selection.types import ELEMENTS, Card, base_name
+from action.basics.uid_cache import CachePrefixMissing
 
 logger = logging.getLogger(__name__)
 
@@ -24,10 +25,21 @@ CACHE_VERSION = 4  # v4：去掉 id（改用 power）；v2/v3 旧文件按缺字
 DEFAULT_CAGE = 3
 
 
-def cache_path(prefix: str | None = None) -> Path:
-    """缓存文件路径：仓库根目录，多账号加前缀。"""
+def cache_path(prefix: str | None = None, allow_default: bool = False) -> Path:
+    """缓存文件路径：仓库根目录，多账号加前缀。
+
+    **前缀必填**：多账号隔离改由 UID 自动派生前缀后，取不到前缀就意味着
+    "当前是哪个账号还没搞清楚"——此时读写公共的 ``box_cache.json`` 会静默串号，
+    所以直接抛 ``CachePrefixMissing``，不再回退默认文件。
+
+    默认文件只留给迁移 / 诊断工具显式访问（``allow_default=True``）。
+    """
     base_dir = Path(__file__).resolve().parents[4]
     norm = normalize_cache_prefix(prefix) if prefix else ""
+    if not norm and not allow_default:
+        raise CachePrefixMissing(
+            "缓存前缀为空：当前账号未知，不能读写公共缓存 box_cache.json"
+        )
     name = f"{norm}_box_cache.json" if norm else "box_cache.json"
     return base_dir / name
 

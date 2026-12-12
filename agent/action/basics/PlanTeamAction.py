@@ -5,7 +5,7 @@
     "计划队伍": {
         "recognition": {"type": "DirectHit"},
         "action": {"type": "Custom", "param": {"custom_action": "PlanTeam"}},
-        "attach": {"element": "", "need_cage": false, "size": 3, "cache_prefix": ""},
+        "attach": {"element": "", "need_cage": false, "size": 3},
         "next": ["选人_R"]
     }
 
@@ -18,29 +18,26 @@
    空蓝位。
 
 参数取值 attach 优先；``need_cage`` 缺省时跟随 ``选人_R/Y/B.attach.cage``（囚笼的区域
-节点写在那里），``cache_prefix`` 缺省时按"选人_R → 扫描角色 → 检查box缓存"兜底，避免
-多账号选项漏配某个节点就整条链读错缓存。
+节点写在那里）。缓存前缀不在参数里兜底：只认 UID 模块写的数据节点，取不到就失败。
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection import cache as box_cache
+from action.basics.selection.action_guard import guarded
+from action.basics.selection.logging_util import get_logger
 from action.basics.selection.params import (
-    first_attach_value,
     resolve_params,
     slot_attach_flag,
 )
 from action.basics.selection.plan_team import plan_team
 from action.basics.selection.types import LevelCondition, TeamPlan
+from action.basics.uid_cache import get_cache_prefix
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-
-from action.basics.selection.action_guard import guarded
-from action.basics.selection.logging_util import get_logger
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 
 def _log():
@@ -52,7 +49,6 @@ NODE_R, NODE_Y, NODE_B = "选人_R", "选人_Y", "选人_B"
 OPEN_Y, OPEN_B, BATTLE = "打开黄位_选人", "打开蓝位_选人", "作战开始"
 SKIP_Y, FINISH = "返回_为下一位", "返回_收尾"
 PLAN_NODE = "计划队伍"
-CACHE_PREFIX_NODES = (NODE_R, "扫描角色", "检查box缓存")
 
 
 def next_after(plan: TeamPlan) -> dict[str, str]:
@@ -103,11 +99,8 @@ class PlanTeam(CustomAction):
         # 写在选人节点上的 cage；否则默认值会把过滤关掉。
         need_cage = bool(params.get("need_cage")) or _slot_cage(context)
         size = int(params.get("size", len(("R", "Y", "B"))) or 3)
-        prefix = str(
-            params.get("cache_prefix")
-            or first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "")
-            or ""
-        ).strip()
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         condition = LevelCondition(element=element, need_cage=need_cage, size=size)
         path = box_cache.cache_path(prefix or None)

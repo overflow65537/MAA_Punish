@@ -4,7 +4,6 @@
         "缓存组件信息",
         "角色缓存更新频率",
         "角色缓存刷新时间",
-        "多账号缓存",
         "自定义键位",
         "启动重试次数",
         "战斗换人"
@@ -73,23 +72,6 @@
                 }
             }
         },
-        "多账号缓存": {
-            "label": "$option.多账号缓存.label",
-            "description": "$option.多账号缓存.description",
-            "type": "switch",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "option": [
-                        "角色缓存账号前缀"
-                    ]
-                },
-                {
-                    "name": "No"
-                }
-            ]
-        },
         "缓存组件信息": {
             "label": "$option.缓存组件信息.label",
             "description": "$option.缓存组件信息.description",
@@ -113,54 +95,6 @@
                     }
                 }
             ]
-        },
-        "角色缓存账号前缀": {
-            "label": "$option.角色缓存账号前缀.label",
-            "description": "$option.角色缓存账号前缀.description",
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "账号前缀",
-                    "label": "$input.角色缓存账号前缀.账号前缀.label",
-                    "description": "$input.角色缓存账号前缀.账号前缀.description",
-                    "default": "main",
-                    "pipeline_type": "string",
-                    "verify": "^[A-Za-z0-9_\\u4e00-\\u9fff\\-]{1,32}$",
-                    "pattern_msg": "$input.角色缓存账号前缀.账号前缀.pattern_msg"
-                }
-            ],
-            "pipeline_override": {
-                "检查box缓存": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "扫描角色": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "计划队伍": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "选人_R": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "选人_Y": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "选人_B": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                }
-            }
         },
         "切换服务器": {
             "label": "$option.切换服务器.label",

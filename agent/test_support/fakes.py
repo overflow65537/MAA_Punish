@@ -40,6 +40,9 @@ class FakeController:
     image: bytes = b"fake"
     image_seq: list = field(default_factory=list)
     screencap_count: int = 0
+    # 控制器标识：UID 模块按 info["type"] 分支取硬件码
+    info: dict[str, Any] = field(default_factory=lambda: {"type": "adb", "adb_serial": "test-serial"})
+    uuid: str = "fake-uuid"
 
     def post_screencap(self) -> FakeJob:
         self.screencap_count += 1
@@ -58,9 +61,42 @@ class FakeController:
         return FakeJob()
 
 
+def _merge_nodes(node_data: dict[str, dict[str, Any]], patch: dict[str, Any]) -> None:
+    """按真框架的语义把 patch 合进节点表：字段替换、attach 按 key merge。"""
+    for node_name, node_patch in patch.items():
+        current = node_data.setdefault(node_name, {})
+        if not isinstance(node_patch, dict):
+            continue
+        # 真框架对 attach 是「按 key merge」，缺键不会清空旧值（见
+        # action/basics/selection/roster.py 的说明）；这里要一模一样，
+        # 否则「只写 attach 里的单个键」的用例会被假象坑掉。
+        attach = node_patch.get("attach")
+        old_attach = current.get("attach")
+        if isinstance(attach, dict) and isinstance(old_attach, dict):
+            merged = dict(node_patch)
+            merged["attach"] = {**old_attach, **attach}
+            current.update(merged)
+            continue
+        current.update(node_patch)
+
+
+@dataclass
+class FakeResource:
+    """resource 级 override：和 context 级写到同一份节点表（真框架也是这样）。"""
+
+    node_data: dict[str, dict[str, Any]] = field(default_factory=dict)
+    overrides: list[dict[str, Any]] = field(default_factory=list)
+
+    def override_pipeline(self, patch: dict[str, Any]) -> bool:
+        self.overrides.append(patch)
+        _merge_nodes(self.node_data, patch)
+        return True
+
+
 @dataclass
 class FakeTasker:
     controller: FakeController = field(default_factory=FakeController)
+    resource: FakeResource = field(default_factory=FakeResource)
     stopping: bool = False
 
 
@@ -81,6 +117,18 @@ class FakeContext:
     actions: list[str] = field(default_factory=list)
     tasks: list[str] = field(default_factory=list)
     tasker: FakeTasker = field(default_factory=FakeTasker)
+    # 缓存前缀现在由 UID 模块写进「UID信息」节点（resource 级）。默认给一份，
+    # 模拟"已识别"；测"前缀缺失"的行为时显式传空串。
+    uid_prefix: str = "main"
+
+    def __post_init__(self) -> None:
+        # resource 级覆盖和 context 级覆盖在真框架里都落到同一份节点表上，
+        # 这里让 FakeResource 直接写 context 的 node_data，读起来才和真框架一致。
+        self.tasker.resource.node_data = self.node_data
+        if self.uid_prefix:
+            node = self.node_data.setdefault("UID信息", {})
+            attach = node.setdefault("attach", {})
+            attach.setdefault("cache_prefix", self.uid_prefix)
 
     def run_recognition(
         self,
@@ -117,21 +165,7 @@ class FakeContext:
 
     def override_pipeline(self, patch: dict[str, Any]) -> None:
         self.pipeline_overrides.append(patch)
-        for node_name, node_patch in patch.items():
-            current = self.node_data.setdefault(node_name, {})
-            if not isinstance(node_patch, dict):
-                continue
-            # 真框架对 attach 是「按 key merge」，缺键不会清空旧值（见
-            # action/basics/selection/roster.py 的说明）；这里要一模一样，
-            # 否则「只写 attach 里的单个键」的用例会被假象坑掉。
-            attach = node_patch.get("attach")
-            old_attach = current.get("attach")
-            if isinstance(attach, dict) and isinstance(old_attach, dict):
-                merged = dict(node_patch)
-                merged["attach"] = {**old_attach, **attach}
-                current.update(merged)
-                continue
-            current.update(node_patch)
+        _merge_nodes(self.node_data, patch)
 
     def run_action(
         self,
