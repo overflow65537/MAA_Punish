@@ -4,45 +4,17 @@
             "[JumpBack]检查UID",
             "[JumpBack]覆盖布局菜单",
             "你够资格吗",
-            "再看看吧",
             "也许不够",
             "[JumpBack]返回主菜单"
         ]
     },
     "你够资格吗": {
+        // 等级 / 勋阶在 UID 模块进个人主页那一次就采好了，这里直接读 UID信息：
+        // 等级 > 80，或者已经转生读到勋阶（勋阶是 120 级后转生才有的）。
         "recognition": {
-            "type": "And",
+            "type": "Custom",
             "param": {
-                "all_of": [
-                    "主界面_战斗节点",
-                    "等级检查颜色",
-                    "检查通过"
-                ]
-            }
-        },
-        "next": [
-            "自动主线_中继节点开始"
-        ]
-    },
-    "再看看吧": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    0,
-                    145,
-                    109
-                ],
-                "expected": [
-                    "勋阶"
-                ],
-                "replace": [
-                    [
-                        "助",
-                        "勋"
-                    ]
-                ]
+                "custom_recognition": "MainStoryQualified"
             }
         },
         "next": [
@@ -70,15 +42,6 @@
                     255
                 ],
                 "count": 10
-            }
-        }
-    },
-    "检查通过": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "等级检查颜色",
-                "expected": "^(?:8[1-9]|9\\d|[1-9]\\d{2})$"
             }
         }
     },
