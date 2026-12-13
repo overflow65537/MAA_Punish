@@ -1,0 +1,122 @@
+"""自动主线：把章节多选框的结果收窄到 ``检查需要进入的关卡_章节名``。
+
+通道（只走 attach，不动别的字段）：
+
+1. 选项 ``章节选择_自动主线``（checkbox）的每个 case 往 ``自动主线.attach`` 写
+   ``{<章节 key>: true}``。框架对 attach 是「按 key merge」，所以每个 case 写
+   自己的键，选几个就有几个键，互不覆盖。
+2. 本动作读 ``自动主线.attach``，把选中的章节写回
+   ``检查需要进入的关卡_章节名.recognition.param.expected``；没选的章节从识别
+   列表里去掉——那一章就不会再被 ``检查需要进入的关卡`` 认出来并进入。
+
+为什么基线取 ``检查需要进入的关卡.next`` 而不是当前 ``expected``：
+``override_pipeline`` 改的是 resource 里的节点，同一进程里再跑一次任务时
+``expected`` 已经被上一次收窄过，拿它当基线会「越跑越少」，取消勾选的章节再也
+回不来。``next`` 里的章节节点列表不会被本动作改动，永远是全量，每次运行都从它
+重建，所以反复跑、改选都稳定。
+
+没走选项（attach 里一个章节都没有）时保持全量，行为与加选项前一致。
+
+节点契约::
+
+    "自动主线": {
+        "action": {
+            "type": "Custom",
+            "param": {"custom_action": "MainStoryChapterSelect"}
+        }
+    }
+"""
+
+from __future__ import annotations
+
+from action.basics.selection.action_guard import guarded
+from action.basics.selection.logging_util import get_logger
+from maa.context import Context
+from maa.custom_action import CustomAction
+
+SOURCE_NODE = "自动主线"
+TARGET_NODE = "检查需要进入的关卡_章节名"
+LIST_NODE = "检查需要进入的关卡"
+
+
+def chapter_pattern(key: str) -> str:
+    """章节 key -> 章节名识别正则（``09_黑星坠落`` -> ``09\\s*黑星坠落``）。"""
+    return key.replace("_", r"\s*")
+
+
+def chapter_key(pattern: str) -> str:
+    """章节名识别正则 -> 章节 key（``09\\s*黑星坠落`` -> ``09_黑星坠落``）。"""
+    return pattern.replace(r"\s*", "_")
+
+
+def enabled_chapters(attach: object) -> list[str]:
+    """attach 里取值为真的章节 key，保持 attach 的写入顺序。"""
+    if not isinstance(attach, dict):
+        return []
+    return [str(key) for key, value in attach.items() if value]
+
+
+class MainStoryChapterSelect(CustomAction):
+    """按 attach 里勾选的章节重写章节识别列表。"""
+
+    @guarded
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        log = get_logger(__name__)
+
+        attach = (context.get_node_data(SOURCE_NODE) or {}).get("attach") or {}
+        enabled = enabled_chapters(attach)
+        if not enabled:
+            log.info("ChapterSelect: attach 里没有章节（没走选项），保持全量")
+            return CustomAction.RunResult(success=True)
+
+        order = self._chapter_order(context)
+        if not order:
+            log.warning("ChapterSelect: 取不到章节列表，保持全量")
+            return CustomAction.RunResult(success=True)
+
+        picked = [key for key in order if key in set(enabled)]
+        if not picked:
+            log.warning(
+                "ChapterSelect: 勾选的章节都不在章节列表里 %r，保持全量", enabled
+            )
+            return CustomAction.RunResult(success=True)
+        if len(picked) == len(order):
+            log.info("ChapterSelect: 全部 %d 章都勾选，无需改写", len(order))
+            return CustomAction.RunResult(success=True)
+
+        expected = [chapter_pattern(key) for key in picked]
+        target = context.get_node_data(TARGET_NODE) or {}
+        recognition = dict(target.get("recognition") or {})
+        param = dict(recognition.get("param") or {})
+        if param.get("expected") == expected:
+            log.info("ChapterSelect: 识别列表已经是勾选的 %d 章", len(expected))
+            return CustomAction.RunResult(success=True)
+
+        param["expected"] = expected
+        recognition["param"] = param
+        ok = context.override_pipeline({TARGET_NODE: {"recognition": recognition}})
+        log.info(
+            "ChapterSelect: 勾选 %d/%d 章 -> %s，改写识别列表=%s",
+            len(expected),
+            len(order),
+            picked,
+            ok,
+        )
+        # 假 context（单测）的 override_pipeline 不返回值，只有明确的 False 才算失败
+        return CustomAction.RunResult(success=ok is not False)
+
+    @staticmethod
+    def _chapter_order(context: Context) -> list[str]:
+        """全量的章节 key（按 ``检查需要进入的关卡.next`` 的顺序）。"""
+        node = context.get_node_data(LIST_NODE) or {}
+        keys = [
+            str(item)
+            for item in (node.get("next") or [])
+            if not str(item).startswith("[")
+        ]
+        if keys:
+            return keys
+        # 兜底：next 拿不到时用当前识别列表反推
+        target = context.get_node_data(TARGET_NODE) or {}
+        param = (target.get("recognition") or {}).get("param") or {}
+        return [chapter_key(str(item)) for item in (param.get("expected") or [])]

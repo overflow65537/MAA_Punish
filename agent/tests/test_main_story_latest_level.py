@@ -123,3 +123,63 @@ def test_no_level_label_returns_none() -> None:
 
     assert result is None
     assert overrides == []
+
+
+def test_order_param_picks_farthest_along_path() -> None:
+    # 28 章编号不单调：路径上 16 排在 25 之后，不能按编号取最大
+    param = {
+        "prefix": "28",
+        "target_prefix": "28_关卡_28-",
+        "max_level": 37,
+        "order": [0, 1, 2, 12, 15, 25, 16, 26, 13, 19],
+    }
+
+    _, overrides = _locate(param, ["28-25", "28-16"])
+
+    assert _override_next(overrides) == "28_关卡_28-16"
+
+
+def test_order_param_with_min_picks_earliest_along_path() -> None:
+    # min 模式下也要按路径序号比较：路径上 25 在 16 之前
+    param = {
+        "prefix": "28",
+        "target_prefix": "28_关卡_28-",
+        "order": [0, 1, 2, 12, 15, 25, 16, 26, 13, 19],
+        "pick": "min",
+    }
+
+    _, overrides = _locate(param, ["28-16", "28-25"])
+
+    assert _override_next(overrides) == "28_关卡_28-25"
+
+
+def test_order_param_ignores_levels_outside_order() -> None:
+    param = {
+        "prefix": "28",
+        "target_prefix": "28_关卡_28-",
+        "order": [0, 12, 15, 25],
+    }
+
+    _, overrides = _locate(param, ["28-30", "28-12"])
+
+    assert _override_next(overrides) == "28_关卡_28-12"
+
+
+def test_order_param_falls_back_to_max_when_nothing_in_order() -> None:
+    param = {
+        "prefix": "28",
+        "target_prefix": "28_关卡_28-",
+        "order": [0, 1, 2],
+    }
+
+    _, overrides = _locate(param, ["28-30", "28-31"])
+
+    assert _override_next(overrides) == "28_关卡_28-31"
+
+
+def test_empty_order_keeps_numeric_behavior() -> None:
+    param = {"prefix": "28", "target_prefix": "28_关卡_28-", "order": []}
+
+    _, overrides = _locate(param, ["28-2", "28-10"])
+
+    assert _override_next(overrides) == "28_关卡_28-10"

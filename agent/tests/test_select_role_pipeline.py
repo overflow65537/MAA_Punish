@@ -382,4 +382,6 @@ class TestScanAndPlan:
         assert attach["element"] == ""
         assert attach["need_cage"] is False  # 由选人节点的 cage 兜底
         assert attach["size"] == 3
-        assert attach["cache_prefix"] == ""
+        # 缓存前缀不落在业务节点上：UID 模块写自己的数据节点，消费方来读
+        assert "cache_prefix" not in attach
+        assert "cache_prefix" not in nodes["扫描角色"]["attach"]

@@ -97,12 +97,11 @@ class CombatTask:
     # 日志直接给出真实色值，不用再等截图。
     ENEMY_BAR_SNIFF_AFTER_S = 20.0
     ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
-    # 进战后的索敌分支（点索敌 + 前进，见 search.py）：先等血条，等不到才搜。
+    # 进战后的索敌分支（点索敌 + 前进，见 search.py）：先照常打，打不着才搜。
     SEARCH_ENABLED = True
-    # 进战确认窗口：敌方血条要**连续**丢够这么久才允许进索敌分支。
-    # 换波空窗、大招特效压住 HUD、走图阶段的目标文字，都只能凑出几秒没有血条——
-    # 3s 那种短窗口会把索敌反复叫起来乱走位。10s 与退战口径 ENEMY_GONE_CONFIRM_S
-    # 对齐：短于它的空窗一律当「敌人还在」，不触发索敌。
+    # 搜索门槛：本场**一直没见到**敌方血条、且进战后已经过这么久，才停手去搜。
+    # 进战先照常战斗、攒满窗口再搜——干等窗口等于每场罚站（2026-12-13 实测进战
+    # 10 秒才开打）。见过血条之后的空窗归 ENEMY_GONE_CONFIRM_S 管（换波），这条不再触发。
     SEARCH_GRACE_S = 10.0
     # 硬上限看门狗：单场超过这么久直接异常退战交回低代码。
     # 这是「盲按后退」删除后的替代品——卡死的正确处理是退出，不是乱按键。
@@ -180,6 +179,8 @@ class CombatTask:
         # 敌方轴：本场最后一次看到敌方血条的时刻（None = 整场没见过 → 不据此判）
         self._enemy_last_seen: float | None = None
         self._enemy_bar_visible = False
+        # 血条识别本身在抛异常（模板/分辨率不符）→ 这条轴不可信，别再据此停手搜敌
+        self._enemy_bar_read_broken = False
         # 白＝当前血量、红＝掉血动画；两个数都来自「检查敌方血条*」两个 ColorMatch 节点
         self._enemy_bar_white = 0
         self._enemy_bar_red = 0
@@ -245,11 +246,6 @@ class CombatTask:
         else:
             self.logger.debug("敌方血条参与退战判定（ENEMY_AXIS_ENABLED=True）")
 
-        if not self._search_enemy_if_needed():
-            self.out_of_combat_reason = "search_failed"
-            self.combat_end()
-            return
-
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
             self.combat_end()
@@ -268,6 +264,13 @@ class CombatTask:
                 if exit_reason:
                     self.out_of_combat_reason = exit_reason
                     break
+
+                # 进战先照常打；本场一直没见血条且攒满窗口 → 停手搜敌，搜到接着打。
+                if self._should_search_enemy():
+                    if not self._run_enemy_search():
+                        self.out_of_combat_reason = "search_failed"
+                        break
+                    continue
 
                 # 每 tick 只采样一次血量（当前/上限），上限没变就绝不认人；
                 # 上限变了（自己换人 / 角色阵亡后游戏自动换人）才对一次身份。
@@ -707,6 +710,7 @@ class CombatTask:
         try:
             bar = self.combat_check.read_enemy_bar(self.context, self)
         except Exception:
+            self._enemy_bar_read_broken = True
             self.logger.exception("敌方血条识别失败")
             return
 
@@ -828,31 +832,26 @@ class CombatTask:
             return ""
         return ui_reason
 
-    def _search_enemy_if_needed(self) -> bool:
-        """进战后血条连续丢够 `SEARCH_GRACE_S` 没出现 → 才索敌（点索敌 + 前进）。
+    def _should_search_enemy(self) -> bool:
+        """本场一直没见到敌方血条、且攒满确认窗口 → 该停手搜敌了。
 
-        血条一旦出现就立刻返回，所以这里等的是一条**连续**空窗：中途看见一次就
-        作废、正常开打。短于确认窗口的空窗（换波、HUD 被特效压住）不进索敌分支，
-        避免索敌被反复触发、角色反复走位。
+        只在"整场没见过血条"时触发：见过一次之后，"敌人没了"归 `_check_enemy_axis`
+        （`ENEMY_GONE_CONFIRM_S`）管，两条口径不能抢同一段空窗（清完一波到下一波
+        刷新之间本来就没有血条）。
+
+        进战先照常战斗、攒满窗口再停手搜——干等窗口等于每场罚站（2026-12-12 实测
+        进战站满 10 秒才开始打）。
         """
-        if self.searcher is None:
-            return True
+        if (
+            self.searcher is None
+            or self._enemy_last_seen is not None
+            or self._enemy_bar_read_broken
+        ):
+            return False
+        return time.monotonic() - self._combat_started_at >= self.SEARCH_GRACE_S
 
-        deadline = time.monotonic() + self.SEARCH_GRACE_S
-        while True:
-            self._capture_frame()
-            try:
-                if self.combat_check.read_enemy_bar(self.context, self).visible:
-                    return True
-            except Exception:
-                self.logger.exception("进战血条读取失败，跳过索敌")
-                return True
-            if self._should_stop() or time.monotonic() >= deadline:
-                break
-            time.sleep(0.2)
-        if self._should_stop():
-            return True
-
+    def _run_enemy_search(self) -> bool:
+        """停手搜敌：点索敌 → 前进 → 再索敌，直到血条出现或超时（见 search.py）。"""
         self.logger.info(
             "进战后连续 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
         )
@@ -867,7 +866,12 @@ class CombatTask:
                 self.context,
                 f"索敌搜索失败：{self.searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
             )
-        return found
+            return False
+        # 搜索期间不在主循环里，界面轴时钟停着；不补这一步，回到循环的第一个 tick 就会
+        # 按"UI 已丢失整个搜索时长"直接退战（8s 阈值）。
+        self._last_in_combat_time = time.monotonic()
+        self.combat_ui_visible = True
+        return True
 
     def _check_enemy_axis(self) -> str:
         """

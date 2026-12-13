@@ -93,3 +93,58 @@ class TestEnergyReadyDoesNotStarveFarm:
 
         assert calls == ["attack"]
         assert role.phase == "ult"
+
+
+def _triple_snapshot(*, ball_count: int, energy_ready: bool = False) -> BattleSnapshot:
+    """球栏一直有三消、球数也够：纯看消球/普攻怎么交替。"""
+    return BattleSnapshot(
+        ball_sequence=("red", "red", "red", None, None, None, None, None),
+        ball_count=ball_count,
+        energy_ready=energy_ready,
+    )
+
+
+class TestEliminateAndAttackInterleave:
+    """消球穿插普攻：只点球不普攻 = 角色原地站着（历战映射 45 秒零输出的现场）。"""
+
+    def test_three_balls_then_one_attack(self) -> None:
+        role, calls = _make_role(_triple_snapshot(ball_count=8))
+
+        for _ in range(4):
+            role.do_perform()
+
+        assert calls == ["ball", "ball", "ball", "attack"]
+
+    def test_attack_resets_the_streak(self) -> None:
+        role, calls = _make_role(_triple_snapshot(ball_count=8))
+
+        for _ in range(8):
+            role.do_perform()
+
+        assert calls == ["ball", "ball", "ball", "attack"] * 2
+
+    def test_empty_ball_bar_attacks_instead_of_pinging(self) -> None:
+        """球数为 0 还去点球就是空点（历战映射 0/16 那 24 秒）。"""
+        role, calls = _make_role(_triple_snapshot(ball_count=0))
+
+        role.do_perform()
+
+        assert calls == ["attack"]
+
+    def test_first_tick_still_pings(self) -> None:
+        """刚进 farm 的第一拍不该被普攻吃掉。"""
+        role, calls = _make_role(_triple_snapshot(ball_count=8))
+
+        role.do_perform()
+
+        assert calls == ["ball"]
+
+    def test_reset_state_clears_streak(self) -> None:
+        role, _calls = _make_role(_triple_snapshot(ball_count=8))
+        for _ in range(3):
+            role.do_perform()
+        assert role._elim_streak == 3
+
+        role.reset_state()
+
+        assert role._elim_streak == 0

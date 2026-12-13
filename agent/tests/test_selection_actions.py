@@ -58,7 +58,7 @@ def _stub_picker(monkeypatch, *, result=None, exc=None):
 class TestScanRolesRun:
     def _patch_path(self, monkeypatch, tmp_path):
         path = tmp_path / "box_cache.json"
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         return path
 
     def test_success_writes_cache(self, monkeypatch, tmp_path):
@@ -213,7 +213,7 @@ class TestSelectRoleRun:
         from action.basics.selection.cache import save
 
         save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", cage=3)]}))
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         _stub_picker(monkeypatch, result=PickResult(True, "露西亚·逆冕"))
         context = FakeContext(
             node_data={"选人_R": {"attach": {"pick": "露西亚·逆冕", "cage": True}}}
@@ -230,7 +230,7 @@ class TestSelectRoleRun:
         from action.basics.selection.cache import save
 
         save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", cage=3)]}))
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         _stub_picker(
             monkeypatch,
             result=PickResult(True, "", observed={"露西亚·逆冕": 0}),
@@ -251,7 +251,7 @@ class TestTargetPower:
 
         path = tmp_path / "box_cache.json"
         save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]}))
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         seen: dict = {}
 
         class Stub:
@@ -274,7 +274,7 @@ class TestTargetPower:
 
         path = tmp_path / "box_cache.json"
         save(path, BoxCache(elements={"ice": [Card("露西亚·逆冕", power=7254)]}))
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None: path)
+        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
         seen: dict = {}
 
         class Stub:

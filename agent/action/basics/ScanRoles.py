@@ -5,7 +5,7 @@
     "扫描角色": {
         "recognition": {"type": "DirectHit"},
         "action": {"type": "Custom", "param": {"custom_action": "ScanRoles"}},
-        "attach": {"read_cage": false, "max_pages": 20, "cache_prefix": "",
+        "attach": {"read_cage": false, "max_pages": 20,
                    "restore_top": true}
     }
 
@@ -15,20 +15,18 @@
 
 from __future__ import annotations
 
-from maa.context import Context
-from maa.custom_action import CustomAction
-
 from action.basics.selection import cache as box_cache
+from action.basics.selection.action_guard import guarded
+from action.basics.selection.logging_util import get_logger
 from action.basics.selection.params import (
-    first_attach_value,
     resolve_params,
     slot_attach_flag,
 )
 from action.basics.selection.scan_roles import RoleScanner, ScanRequest
+from action.basics.uid_cache import get_cache_prefix
 from action.combat.config.LoadSetting import ROLE_ACTIONS
-
-from action.basics.selection.action_guard import guarded
-from action.basics.selection.logging_util import get_logger
+from maa.context import Context
+from maa.custom_action import CustomAction
 
 
 def _log():
@@ -36,19 +34,13 @@ def _log():
     return get_logger(__name__)
 
 
-CACHE_PREFIX_NODES = ("检查box缓存", "选人_R")
-
-
 class ScanRoles(CustomAction):
     @guarded
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = resolve_params(context, argv)
         read_cage = bool(params.get("read_cage")) or slot_attach_flag(context, "cage")
-        prefix = str(
-            params.get("cache_prefix")
-            or first_attach_value(context, CACHE_PREFIX_NODES, "cache_prefix", "")
-            or ""
-        ).strip()
+        # 前缀只认 UID 模块写的数据节点：取不到就失败，不回退公共缓存。
+        prefix = get_cache_prefix(context)
 
         request = ScanRequest(
             read_cage=read_cage,
