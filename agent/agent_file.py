@@ -4,6 +4,7 @@ from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.ClickAnchor import ClickAnchor
 from action.basics.ConsumeCage import ConsumeCage
 from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
+from action.basics.MainStoryChapterSelect import MainStoryChapterSelect
 from action.basics.NextCandidate import NextCandidate
 from action.basics.Notice import Notice
 from action.basics.PlanTeamAction import PlanTeam
@@ -108,6 +109,11 @@ class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
 
 @AgentServer.custom_recognition("MainStoryQualified")
 class Agent_MainStoryQualified(MainStoryQualified):
+    pass
+
+
+@AgentServer.custom_action("MainStoryChapterSelect")
+class Agent_MainStoryChapterSelect(MainStoryChapterSelect):
     pass
 
 
