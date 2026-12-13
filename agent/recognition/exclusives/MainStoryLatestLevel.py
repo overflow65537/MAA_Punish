@@ -34,7 +34,7 @@ from logger_component import LoggerComponent
 
 
 class MainStoryLatestLevel(CustomRecognition):
-    """识别当前章节地图上编号最大的关卡，并把本节点的 next 覆盖为该关卡的 pipeline 节点。
+    """识别当前章节地图上"最新"的关卡，并把本节点的 next 覆盖为该关卡的 pipeline 节点。
 
     custom_recognition_param:
         prefix:        关卡编号前缀（不含 "-"），如 "9" 匹配 9-1 ~ 9-13
@@ -43,7 +43,24 @@ class MainStoryLatestLevel(CustomRecognition):
         min_level:     关卡编号下限，默认 1；11 章隐藏关卡从 11-0 起，需传 0
         pick:          max（默认，取屏内最大关卡）| min（取屏内最小关卡，
                        配合"后继判定链"从最早可见关卡开始逐个判定到当前关）
+        order:         章节真实解锁顺序（关卡编号列表）。章节内编号不单调时
+                       （如 28 章 12 -> 15 -> 25 -> 16 -> …），按编号取最大
+                       会选到"编号大但解锁更早"的关卡；传 order 后改为取路径
+                       上最靠后的可见关卡。可省略（默认仍按 pick 取编号）。
     """
+
+    @staticmethod
+    def _order_rank(raw: object) -> dict[int, int]:
+        """把 order 列表转成 {关卡编号: 路径序号}；非法项忽略，空则返回 {}。"""
+        if not isinstance(raw, list) or not raw:
+            return {}
+        rank: dict[int, int] = {}
+        for index, entry in enumerate(raw):
+            try:
+                rank[int(entry)] = index
+            except (TypeError, ValueError):
+                continue
+        return rank
 
     def analyze(
         self,
@@ -113,10 +130,20 @@ class MainStoryLatestLevel(CustomRecognition):
             )
             return None
 
-        if pick == "min":
-            level, best = min(levels, key=lambda item: item[0])
+        order_rank = self._order_rank(param.get("order"))
+        ranked = [entry for entry in levels if entry[0] in order_rank] if order_rank else []
+        if ranked:
+            # 章节内编号不单调（如 28 章 12 -> 15 -> 25 -> 16 -> …），编号最大的
+            # 那个可能早就打完了，只能按真实解锁顺序比大小：
+            # max 取路径上最靠后的可见关卡，min 取路径上最早的那一关。
+            if pick == "min":
+                level, best = min(ranked, key=lambda entry: order_rank[entry[0]])
+            else:
+                level, best = max(ranked, key=lambda entry: order_rank[entry[0]])
+        elif pick == "min":
+            level, best = min(levels, key=lambda entry: entry[0])
         else:
-            level, best = max(levels, key=lambda item: item[0])
+            level, best = max(levels, key=lambda entry: entry[0])
         next_node = f"{target_prefix}{level}"
         overridden = context.override_next(argv.node_name, [next_node])
         logger.info(

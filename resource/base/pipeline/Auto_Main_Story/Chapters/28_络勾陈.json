@@ -50,7 +50,47 @@
                 "custom_recognition_param": {
                     "prefix": "28",
                     "target_prefix": "28_关卡_28-",
-                    "max_level": 37
+                    "max_level": 37,
+                    "order": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7,
+                        8,
+                        9,
+                        10,
+                        11,
+                        12,
+                        15,
+                        25,
+                        16,
+                        26,
+                        17,
+                        27,
+                        18,
+                        28,
+                        13,
+                        19,
+                        29,
+                        20,
+                        30,
+                        31,
+                        21,
+                        22,
+                        32,
+                        23,
+                        14,
+                        24,
+                        33,
+                        34,
+                        35,
+                        36,
+                        37
+                    ]
                 }
             }
         },
@@ -112,6 +152,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -187,6 +228,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -262,6 +304,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -337,6 +380,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -412,6 +456,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -487,6 +532,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -562,6 +608,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -637,6 +684,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -712,6 +760,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -727,9 +776,36 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-9"
+            "28_关卡_28-9",
+            "[JumpBack]28_关卡_28-8_哨兵_跳过"
         ],
         "timeout": 60000
+    },
+    "28_关卡_28-8_哨兵_跳过": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^28-7(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    500
+                ],
+                "end": [
+                    500,
+                    500
+                ],
+                "duration": 500,
+                "end_hold": 200
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "28_关卡_28-9": {
         "post_wait_freezes": {
@@ -787,6 +863,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -862,6 +939,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -937,6 +1015,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -952,9 +1031,36 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-12"
+            "28_关卡_28-12",
+            "[JumpBack]28_关卡_28-11_哨兵_跳过"
         ],
         "timeout": 60000
+    },
+    "28_关卡_28-11_哨兵_跳过": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^28-10(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    500
+                ],
+                "end": [
+                    500,
+                    500
+                ],
+                "duration": 500,
+                "end_hold": 200
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "28_关卡_28-12": {
         "post_wait_freezes": {
@@ -1012,6 +1118,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1027,7 +1134,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-13"
+            "28_关卡_28-15"
         ],
         "timeout": 60000
     },
@@ -1087,6 +1194,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1102,7 +1210,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-14"
+            "28_关卡_28-19"
         ],
         "timeout": 60000
     },
@@ -1162,6 +1270,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1177,7 +1286,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-15"
+            "28_关卡_28-24"
         ],
         "timeout": 60000
     },
@@ -1237,6 +1346,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1252,7 +1362,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-16"
+            "28_关卡_28-25"
         ],
         "timeout": 60000
     },
@@ -1312,6 +1422,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1327,7 +1438,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-17"
+            "28_关卡_28-26"
         ],
         "timeout": 60000
     },
@@ -1387,6 +1498,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1402,7 +1514,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-18"
+            "28_关卡_28-27"
         ],
         "timeout": 60000
     },
@@ -1462,6 +1574,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1477,7 +1590,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-19"
+            "28_关卡_28-28"
         ],
         "timeout": 60000
     },
@@ -1537,6 +1650,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1552,7 +1666,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-20"
+            "28_关卡_28-29"
         ],
         "timeout": 60000
     },
@@ -1612,6 +1726,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1627,7 +1742,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-21"
+            "28_关卡_28-30"
         ],
         "timeout": 60000
     },
@@ -1687,6 +1802,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1762,6 +1878,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1777,7 +1894,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-23"
+            "28_关卡_28-32"
         ],
         "timeout": 60000
     },
@@ -1837,6 +1954,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1852,7 +1970,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-24"
+            "28_关卡_28-14"
         ],
         "timeout": 60000
     },
@@ -1912,6 +2030,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -1927,7 +2046,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-25"
+            "28_关卡_28-33"
         ],
         "timeout": 60000
     },
@@ -1987,6 +2106,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2002,7 +2122,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-26"
+            "28_关卡_28-16"
         ],
         "timeout": 60000
     },
@@ -2062,6 +2182,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2077,7 +2198,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-27"
+            "28_关卡_28-17"
         ],
         "timeout": 60000
     },
@@ -2137,6 +2258,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2152,7 +2274,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-28"
+            "28_关卡_28-18"
         ],
         "timeout": 60000
     },
@@ -2212,6 +2334,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2227,7 +2350,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-29"
+            "28_关卡_28-13"
         ],
         "timeout": 60000
     },
@@ -2287,6 +2410,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2302,7 +2426,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-30"
+            "28_关卡_28-20"
         ],
         "timeout": 60000
     },
@@ -2362,6 +2486,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2437,6 +2562,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2452,7 +2578,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-32"
+            "28_关卡_28-21"
         ],
         "timeout": 60000
     },
@@ -2512,6 +2638,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2527,7 +2654,7 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-33"
+            "28_关卡_28-23"
         ],
         "timeout": 60000
     },
@@ -2587,6 +2714,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2602,9 +2730,36 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "28_关卡_28-34"
+            "28_关卡_28-34",
+            "[JumpBack]28_关卡_28-33_哨兵_跳过"
         ],
         "timeout": 60000
+    },
+    "28_关卡_28-33_哨兵_跳过": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^28-32(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    500
+                ],
+                "end": [
+                    500,
+                    500
+                ],
+                "duration": 500,
+                "end_hold": 200
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "28_关卡_28-34": {
         "post_wait_freezes": {
@@ -2662,6 +2817,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2737,6 +2893,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2812,6 +2969,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
@@ -2887,6 +3045,7 @@
             "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
             "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
             "[JumpBack]确认跳过",
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",

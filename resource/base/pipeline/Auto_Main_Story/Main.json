@@ -1,5 +1,13 @@
 {
     "自动主线": {
+        // 章节多选框把选中的章节写进本节点的 attach，这里按它收窄
+        // 需要检查需要进入的关卡_章节名 的识别列表（见 MainStoryChapterSelect）。
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "MainStoryChapterSelect"
+            }
+        },
         "next": [
             "[JumpBack]检查UID",
             "[JumpBack]覆盖布局菜单",
@@ -73,6 +81,7 @@
         "next": [
             "开始自动主线",
             "[JumpBack]已经进入主线",
+            "[JumpBack]点击新版主线",
             "[JumpBack]打开主线",
             "[JumpBack]打开战斗"
         ]
@@ -89,6 +98,25 @@
                 ],
                 "expected": [
                     "主线"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "点击新版主线": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    233,
+                    0,
+                    341,
+                    125
+                ],
+                "expected": [
+                    "新版"
                 ]
             }
         },
@@ -207,7 +235,7 @@
                     "检查需要进入的关卡_章节名",
                     "检查需要进入的关卡_未满进度"
                 ],
-                "box_index": 0
+                "box_index": 1
             }
         },
         "action": {

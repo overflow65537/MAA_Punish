@@ -15,414 +15,413 @@
         }
     ],
     "option": {
-        "输入A级角色名": {
-            "label": "$option.输入A级角色名.label",
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "角色名",
-                    "label": "$input.输入A级角色名.角色名.label",
-                    "description": "$input.输入A级角色名.角色名.description",
-                    "default": "破晓",
-                    "pipeline_type": "string"
-                }
-            ],
-            "pipeline_override": {
-                "A级角色_自定义": {
-                    "recognition": {
-                        "param": {
-                            "expected": "{角色名}"
-                        }
-                    }
-                }
-            }
-        },
         "选择A级角色": {
             "label": "$option.选择A级角色.label",
-            "type": "select",
+            "description": "$option.选择A级角色.description",
+            "type": "checkbox",
+            "default_case": [
+                "破晓"
+            ],
             "cases": [
                 {
-                    "name": "自行输入角色名",
-                    "pipeline_override": {},
-                    "option": [
-                        "输入A级角色名"
-                    ],
-                    "label": "$case.选择A级角色.自行输入角色名"
-                },
-                {
                     "name": "破晓",
+                    "label": "$case.选择A级角色.破晓",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_破晓": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_破晓": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_破晓"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.破晓"
+                    }
                 },
                 {
                     "name": "徊闪",
+                    "label": "$case.选择A级角色.徊闪",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_徊闪": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_徊闪": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_徊闪"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.徊闪"
+                    }
                 },
                 {
                     "name": "耀炎",
+                    "label": "$case.选择A级角色.耀炎",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_耀炎": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_耀炎": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_耀炎"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.耀炎"
+                    }
                 },
                 {
                     "name": "觅语",
+                    "label": "$case.选择A级角色.觅语",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_觅语": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_觅语": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_觅语"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.觅语"
+                    }
                 },
                 {
                     "name": "擎驱",
+                    "label": "$case.选择A级角色.擎驱",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_擎驱": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_擎驱": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_擎驱"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.擎驱"
+                    }
                 },
                 {
                     "name": "清商",
+                    "label": "$case.选择A级角色.清商",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_清商": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_清商": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_清商"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.清商"
+                    }
                 },
                 {
                     "name": "琉璃",
+                    "label": "$case.选择A级角色.琉璃",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_琉璃": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_琉璃": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_琉璃"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.琉璃"
+                    }
                 },
                 {
                     "name": "XXI",
+                    "label": "$case.选择A级角色.XXI",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_XXI": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_XXI": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_XXI"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.XXI"
+                    }
                 },
                 {
                     "name": "明觉",
+                    "label": "$case.选择A级角色.明觉",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_明觉": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_明觉": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_明觉"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.明觉"
+                    }
                 },
                 {
                     "name": "游麟",
+                    "label": "$case.选择A级角色.游麟",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_游麟": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_游麟": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_游麟"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.游麟"
+                    }
                 },
                 {
                     "name": "瑰丽",
+                    "label": "$case.选择A级角色.瑰丽",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_瑰丽": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_瑰丽": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_瑰丽"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.瑰丽"
+                    }
                 },
                 {
                     "name": "弧光",
+                    "label": "$case.选择A级角色.弧光",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_弧光": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_弧光": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_弧光"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.弧光"
+                    }
                 },
                 {
                     "name": "银牙",
+                    "label": "$case.选择A级角色.银牙",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_银牙": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_银牙": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_银牙"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.银牙"
+                    }
                 },
                 {
                     "name": "溢彩",
+                    "label": "$case.选择A级角色.溢彩",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_溢彩": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_溢彩": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_溢彩"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.溢彩"
+                    }
                 },
                 {
                     "name": "重能",
+                    "label": "$case.选择A级角色.重能",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_重能": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_重能": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_重能"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.重能"
+                    }
                 },
                 {
                     "name": "零度",
+                    "label": "$case.选择A级角色.零度",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_零度": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_零度": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_零度"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.零度"
+                    }
                 },
                 {
                     "name": "流光",
+                    "label": "$case.选择A级角色.流光",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_流光": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_流光": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_流光"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.流光"
+                    }
                 },
                 {
                     "name": "夙星",
+                    "label": "$case.选择A级角色.夙星",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_夙星": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_夙星": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_夙星"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.夙星"
+                    }
                 },
                 {
                     "name": "夜刃",
+                    "label": "$case.选择A级角色.夜刃",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_夜刃": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_夜刃": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_夜刃"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.夜刃"
+                    }
                 },
                 {
                     "name": "爆裂",
+                    "label": "$case.选择A级角色.爆裂",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_爆裂": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_爆裂": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_爆裂"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.爆裂"
+                    }
                 },
                 {
                     "name": "异火",
+                    "label": "$case.选择A级角色.异火",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_异火": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_异火": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_异火"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.异火"
+                    }
                 },
                 {
                     "name": "风暴",
+                    "label": "$case.选择A级角色.风暴",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_风暴": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_风暴": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_风暴"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.风暴"
+                    }
                 },
                 {
                     "name": "蚀暗",
+                    "label": "$case.选择A级角色.蚀暗",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_蚀暗": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_蚀暗": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_蚀暗"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.蚀暗"
+                    }
                 },
                 {
                     "name": "黎明",
+                    "label": "$case.选择A级角色.黎明",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_黎明": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_黎明": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_黎明"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.黎明"
+                    }
                 },
                 {
                     "name": "红莲",
+                    "label": "$case.选择A级角色.红莲",
                     "pipeline_override": {
-                        "A级角色": {
+                        "A级角色_红莲": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_红莲": {
                             "recognition": {
                                 "param": {
-                                    "all_of": [
-                                        "A级角色_红莲"
-                                    ]
+                                    "count": 100000
                                 }
                             }
                         }
-                    },
-                    "label": "$case.选择A级角色.红莲"
+                    }
                 }
             ]
         },

@@ -689,6 +689,23 @@ class TestRetryRound:
         assert result.ok is False
         assert len(rounds) == 1
 
+    def test_mastery_unfinished_does_not_retry(self, monkeypatch):
+        """扫全表挑一张：第二轮必然是同一份列表，只跑一轮。"""
+        context = _PickContext([])
+        picker = RolePicker(context, ROLES)
+        rounds = []
+
+        monkeypatch.setattr(
+            picker,
+            "_search_pages",
+            lambda request: (rounds.append(1), (None, 0))[1],
+        )
+
+        result = picker.pick(PickRequest(MASTERY_UNFINISHED, max_pages=5))
+
+        assert result.ok is False
+        assert len(rounds) == 1
+
 
 class TestRequestValidation:
     def test_empty_target_rejected(self):

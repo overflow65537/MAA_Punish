@@ -4,6 +4,7 @@ from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.ClickAnchor import ClickAnchor
 from action.basics.ConsumeCage import ConsumeCage
 from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
+from action.basics.MainStoryChapterSelect import MainStoryChapterSelect
 from action.basics.NextCandidate import NextCandidate
 from action.basics.Notice import Notice
 from action.basics.PlanTeamAction import PlanTeam
@@ -24,6 +25,7 @@ from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
+from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryQualified import MainStoryQualified
@@ -47,6 +49,11 @@ class Agent_LoadROIZone(LoadRoiZone):
 
 @AgentServer.custom_recognition("CheckROIZoneCache")
 class Agent_CheckROIZoneCache(CheckROIZoneCache):
+    pass
+
+
+@AgentServer.custom_recognition("TeamRosterNeeded")
+class Agent_TeamRosterNeeded(TeamRosterNeeded):
     pass
 
 
@@ -102,6 +109,11 @@ class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
 
 @AgentServer.custom_recognition("MainStoryQualified")
 class Agent_MainStoryQualified(MainStoryQualified):
+    pass
+
+
+@AgentServer.custom_action("MainStoryChapterSelect")
+class Agent_MainStoryChapterSelect(MainStoryChapterSelect):
     pass
 
 
