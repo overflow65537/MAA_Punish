@@ -36,6 +36,8 @@ def _image(
 
 
 class TestMeasure:
+    # 旧的三个探针会把 2/3 读成 3（探针骑在 2/3 边界上）、把 1/3 读成 2，
+    # 所以 162/81 两个边界值必须单独钉住，不能只测满条和空条。
     @pytest.mark.parametrize(
         ("blue_len", "expected"),
         [
@@ -52,17 +54,6 @@ class TestMeasure:
 
         assert reading.known, "底槽在就应该读得出次数"
         assert reading.count == expected
-
-    def test_two_thirds_is_not_read_as_three(self):
-        """旧的三个探针会把 2/3 读成 3（探针骑在 2/3 边界上），这里必须读成 2。"""
-        image = _image(blue_len=162, track_len=FULL_BAR)
-
-        assert measure_cage(image, CARD).count == 2
-
-    def test_one_third_is_not_read_as_two(self):
-        image = _image(blue_len=81, track_len=FULL_BAR)
-
-        assert measure_cage(image, CARD).count == 1
 
     def test_unavailable_bar(self):
         image = _image(blue_len=0, track_len=FULL_BAR, color=UNAVAILABLE)

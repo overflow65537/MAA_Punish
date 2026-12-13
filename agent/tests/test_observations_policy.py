@@ -49,12 +49,6 @@ BLACK = np.zeros((720, 1280, 3), dtype=np.uint8)
 class TestHsvFirst:
     """HSV 主路径：与模板有无无关，识别结果一致。"""
 
-    def test_no_template_uses_hsv(self):
-        # N1 场景：泛用角色无模板，HSV 主路径必须工作
-        ca = _make_action()
-        seq = ca._observations(_image_with_ball(1))
-        assert seq[1] == "red"
-
     def test_with_template_still_hsv_first(self):
         # 有模板的专属角色同样 HSV 优先（模板不被调用）
         ca = _make_action(template={"red": {}})
@@ -64,6 +58,7 @@ class TestHsvFirst:
             m.assert_not_called()
 
     def test_detects_three_colors(self):
+        # N1 场景：泛用角色没有 skill_template，全靠 HSV 主路径
         img = _image_with_ball(0, (0, 0, 255))          # 红
         img |= _image_with_ball(2, (0, 255, 255))       # 黄
         img |= _image_with_ball(4, (255, 0, 0))         # 蓝

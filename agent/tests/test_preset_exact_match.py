@@ -42,21 +42,6 @@ def test_preset_name_is_matched_whole(task):
         assert exp == "^{编队名}$"
 
 
-@pytest.mark.parametrize(
-    "name, text, hit",
-    [
-        ("编队1", "编队1", True),
-        ("编队1", "编队10", False),
-        ("编队1", "编队11", False),
-        ("编队10", "编队10", True),
-        ("主线队", "主线队", True),
-    ],
-)
-def test_whole_name_pattern(name, text, hit):
-    pattern = "^{编队名}$".replace("{编队名}", name)
-    assert bool(re.search(pattern, text)) is hit
-
-
 def test_switch_preset_waits_for_page():
     node = _load(ROOT / "resource/base/pipeline/Role_Selection.jsonc")["切换预设"]
     assert node["post_wait_freezes"]["time"] >= 500

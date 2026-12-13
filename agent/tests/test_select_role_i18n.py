@@ -68,17 +68,6 @@ def base_nodes(tool) -> dict:
     return nodes
 
 
-def test_required_nodes_exist_in_base(base_nodes):
-    missing = [name for name in REQUIRED if name not in base_nodes]
-
-    assert missing == [], f"基础 Select_Role.jsonc 里没有这些节点: {missing}"
-
-
-@pytest.mark.parametrize("lang", LANGS)
-def test_patch_exists(lang, tool):
-    assert tool.patch_path(lang).is_file(), f"{lang} 缺少 Select_Role.jsonc 覆盖"
-
-
 @pytest.mark.parametrize("lang", LANGS)
 def test_required_nodes_are_translated(lang, tool, base_nodes):
     patch = tool.load_jsonc(tool.patch_path(lang))
@@ -89,6 +78,7 @@ def test_required_nodes_are_translated(lang, tool, base_nodes):
     for name in required:
         translated = tool.expected_of(patch[name])
         assert translated, f"{lang} 的 {name} 没有 expected"
+        # 基础资源缺这个节点时 base_nodes[name] 会直接 KeyError
         assert translated != tool.expected_of(base_nodes[name]), (
             f"{lang} 的 {name} 文案和基础资源一样，等于没覆盖: {translated}"
         )

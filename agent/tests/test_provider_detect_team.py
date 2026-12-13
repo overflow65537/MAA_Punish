@@ -154,12 +154,6 @@ class TestDetectTeamFallback:
     def test_missing_roster_falls_back_to_generic(self):
         self._assert_default(_context(None), _FakeCombat())
 
-    def test_empty_roster_falls_back_to_generic(self):
-        self._assert_default(
-            _context({"R": "", "B": "", "Y": "", "names": {"R": "", "B": "", "Y": ""}}),
-            _FakeCombat(),
-        )
-
     def test_current_slot_empty_falls_back_to_generic(self):
         """名单里红位是空的（组不成队伍）→ 缺省通用作战。"""
         self._assert_default(

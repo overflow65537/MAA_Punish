@@ -9,7 +9,6 @@ import pytest
 from action.basics.uid_cache import CachePrefixMissing
 from action.basics.selection.cache import (
     BoxCache,
-    DEFAULT_CAGE,
     cache_path,
     load,
     save,
@@ -18,7 +17,6 @@ from action.basics.selection.types import (
     Card,
     LevelCondition,
     TeamPlan,
-    base_name,
     templates_for,
 )
 
@@ -264,13 +262,6 @@ class TestPower:
         card = cache.find("露西亚·逆冕")
         assert card.cage == 0
         assert card.power == 7254
-
-    def test_set_power(self):
-        cache = BoxCache(elements={"ice": [Card("露西亚·逆冕")]})
-
-        assert cache.set_power("露西亚·逆冕", 7000) is True
-
-        assert cache.find("露西亚·逆冕").power == 7000
 
 
 class TestTemplatesFor:

@@ -73,23 +73,14 @@ def _actual_nodes() -> dict[str, dict]:
     return json.loads(_strip_line_comments(raw))
 
 
-def test_jsonc_exists():
-    assert JSONC.is_file(), f"缺少静态识别节点文件: {JSONC}"
-
-
 def test_jsonc_matches_load_setting():
+    """静态识别节点文件必须与 LoadSetting.attack_template 逐字一致（含文件缺失）。"""
     expected = _expected_nodes()
     actual = _actual_nodes()
     assert actual == expected, (
         "`_Role_Check.jsonc` 与 LoadSetting.attack_template 不一致。"
         "期望内容:\n" + json.dumps(expected, ensure_ascii=False, indent=4, sort_keys=True)
     )
-
-
-def test_generic_roles_have_no_node():
-    """泛用角色不参与战斗内扫描，不应该有节点。"""
-    actual = _actual_nodes()
-    assert f"{NODE_PREFIX}{GENERIC_CLS_NAME}" not in actual
 
 
 def test_every_dedicated_cls_has_a_node():

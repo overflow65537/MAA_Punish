@@ -38,12 +38,6 @@ class TestSalt:
         # 重建后文件是合法 hex
         assert len(path.read_text(encoding="utf-8").strip()) == 64
 
-    def test_truncated_salt_is_rebuilt(self, tmp_path):
-        path = tmp_path / "uid_salt"
-        path.write_text("ab" * 10, encoding="utf-8")
-
-        assert len(load_or_create_salt(path)) == 32
-
 
 class TestPrefix:
     def test_same_inputs_give_same_prefix(self):

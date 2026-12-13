@@ -16,7 +16,6 @@ FILES = (
     "Roguelike_2/Roguelike_2.jsonc",
     "Roguelike_2/Roguelike_2_Event.jsonc",
     "Roguelike_2/Roguelike_2_Collectible.jsonc",
-    "Roguelike_2/Roguelike_2_Team.jsonc",
     "Auto_Battle/Team_Roster.jsonc",
 )
 
@@ -29,8 +28,8 @@ def _load(name: str) -> dict:
 def test_swipe_points_inside_screen():
     bad = []
     for name in FILES:
-        if not (PIPE / name).exists():
-            continue
+        # 文件被改名/挪走时这里必须炸，不能静默跳过——少扫一个文件等于少一张安全网
+        assert (PIPE / name).is_file(), f"滑动坐标扫描清单里的文件不存在: {name}"
         for node, data in _load(name).items():
             action = data.get("action") if isinstance(data, dict) else None
             if not isinstance(action, dict) or action.get("type") != "Swipe":

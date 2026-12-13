@@ -123,16 +123,6 @@ def parse_hp_pair(text: str) -> tuple[int | None, int | None]:
     return None, None
 
 
-def parse_hp_current(text: str) -> int | None:
-    """从「当前/上限」OCR 文本解析当前血量；无法解析时返回 None。"""
-    return parse_hp_pair(text)[0]
-
-
-def parse_hp_max(text: str) -> int | None:
-    """从「当前/上限」OCR 文本解析血量上限；无法解析时返回 None。"""
-    return parse_hp_pair(text)[1]
-
-
 def _match_count(context: Context, node: str, image: Any) -> int:
     """ColorMatch 命中的像素数；未命中或结果不带 count 时返回 0。"""
     result = context.run_recognition(node, image)
@@ -187,11 +177,6 @@ class BaseCombatCheck(ABC):
         if text is None:
             return None, None
         return parse_hp_pair(text)
-
-    def read_current_hp(self, context: Context, combat: CombatTask) -> int | None:
-        """读取节点「检查血量」的当前值；未识别或无法解析时返回 None。"""
-        current, _ = self.read_hp_pair(context, combat)
-        return current
 
     def read_enemy_bar(self, context: Context, combat: CombatTask) -> EnemyBarReading:
         """

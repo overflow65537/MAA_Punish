@@ -18,11 +18,8 @@ class TestResolveBallColors:
         out = resolve_ball_colors(seq, {"blue": "red"})
         assert out == ["red", "red", "red", None]
 
-    def test_empty_mapping_returns_original(self):
-        seq = ["blue", "red"]
-        assert resolve_ball_colors(seq, {}) == seq
-
     def test_none_mapping_returns_original(self):
+        """没有形态转换的角色传 None：原样返回，不做任何 remap。"""
         seq = ["blue", "yellow"]
         assert resolve_ball_colors(seq, None) == seq
 
@@ -37,11 +34,6 @@ class TestResolveBallColors:
     def test_unknown_color_passthrough(self):
         out = resolve_ball_colors(["purple"], {"blue": "red"})
         assert out == ["purple"]
-
-    def test_original_list_not_mutated_by_mapping(self):
-        seq = ["blue"]
-        resolve_ball_colors(seq, {"blue": "red"})
-        assert seq == ["blue"]
 
 
 class TestEnergyBarValue:

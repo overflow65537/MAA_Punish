@@ -35,7 +35,6 @@ from action.combat.core.role_detect import (
     attack_templates_for_cls,
     is_switch_arrived,
 )
-from action.combat.timing import active_delay
 
 if TYPE_CHECKING:
     from maa.context import Context
@@ -71,10 +70,8 @@ COLOR_TO_LOWCODE_NODE: dict[str, str] = {
     "B": "切换蓝",
 }
 
-_CLICK_QTE_MAX_LOOPS = 100
 _DEFAULT_VERIFY_TIMEOUT = 12.0
 _DEFAULT_VERIFY_POLL = 0.05
-_QTE_CLICK_BURST = 3
 # 角色搜索的盲发节奏：搜一条模板点两次攻击。
 # 不加消球、不加大招——搜索发生在「意外切人（角色死亡）」之后，场上是谁还不知道，
 # 乱消球和抢大招只会打乱接下来真正该跑的手法轴，收益远小于风险。
@@ -285,36 +282,3 @@ def attempt_switch_to_color(
     logger.debug("切人超时: 色位=%s cls=%s", target, target_cls)
     return False
 
-
-def click_qte_until_done(
-    context: Context,
-    color: str,
-    image: Any | None = None,
-    *,
-    tick_callback: Callable[[], Any] | None = None,
-    max_loops: int = _CLICK_QTE_MAX_LOOPS,
-) -> bool:
-    """
-    点击 QTE 并在动画期间持续跟进，直到 QTE 区消失（对齐旧 switch _click_qte）。
-    """
-    if not click_qte_by_color(context, color, image):
-        return False
-
-    for _ in range(max_loops):
-        if tick_callback is not None:
-            tick_callback()
-        image = context.tasker.controller.post_screencap().wait().get()
-        result = _recognize_qte(context, color, image)
-        if result:
-            box = result.best_result.box  # type: ignore[attr-defined]
-            for _ in range(_QTE_CLICK_BURST):
-                _click_box(context, box)
-        else:
-            return True
-        if not active_delay(
-            _DEFAULT_VERIFY_POLL,
-            on_tick=tick_callback,
-        ):
-            return False
-
-    return True

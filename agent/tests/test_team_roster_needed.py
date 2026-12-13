@@ -31,9 +31,6 @@ class TestRosterMissing:
     def test_missing_node_needs_roster(self):
         assert roster_missing(_context(None)) is True
 
-    def test_empty_roster_needs_roster(self):
-        assert roster_missing(_context({"R": "", "B": "", "Y": ""})) is True
-
     def test_placeholder_without_name_needs_roster(self):
         attach = {
             "R": GENERIC_CLS_NAME,

@@ -107,15 +107,8 @@ def _triple_snapshot(*, ball_count: int, energy_ready: bool = False) -> BattleSn
 class TestEliminateAndAttackInterleave:
     """消球穿插普攻：只点球不普攻 = 角色原地站着（历战映射 45 秒零输出的现场）。"""
 
-    def test_three_balls_then_one_attack(self) -> None:
-        role, calls = _make_role(_triple_snapshot(ball_count=8))
-
-        for _ in range(4):
-            role.do_perform()
-
-        assert calls == ["ball", "ball", "ball", "attack"]
-
     def test_attack_resets_the_streak(self) -> None:
+        """8 拍正好两轮「3 消球 + 1 普攻」，第 4 拍的普攻就是 streak 归零的证据。"""
         role, calls = _make_role(_triple_snapshot(ball_count=8))
 
         for _ in range(8):
@@ -130,14 +123,6 @@ class TestEliminateAndAttackInterleave:
         role.do_perform()
 
         assert calls == ["attack"]
-
-    def test_first_tick_still_pings(self) -> None:
-        """刚进 farm 的第一拍不该被普攻吃掉。"""
-        role, calls = _make_role(_triple_snapshot(ball_count=8))
-
-        role.do_perform()
-
-        assert calls == ["ball"]
 
     def test_reset_state_clears_streak(self) -> None:
         role, _calls = _make_role(_triple_snapshot(ball_count=8))

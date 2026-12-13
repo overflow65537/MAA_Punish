@@ -15,7 +15,7 @@
 
 from __future__ import annotations
 
-__all__ = ["detect_form", "detect_form_by_rules"]
+__all__ = ["detect_form"]
 
 # all_<color> 规则的最少有效槽数：只有 1 个槽被判成该色、其余为空时，
 # 多半是识别噪声（例如霁梦 P1 下镜刃球图标被误判成蓝球），
@@ -55,27 +55,3 @@ def detect_form(ball_sequence, form_map: dict[str, str]) -> str | None:
                 return form_name
     return None
 
-
-def detect_form_by_rules(
-    ball_sequence,
-    rules: list[tuple[str, str]],
-) -> str | None:
-    """按有序规则列表判定形态（第一个命中即返回）。
-
-    :param ball_sequence: 颜色序列
-    :param rules: [(判定函数名, 形态名)]，判定函数接受颜色列表
-    """
-    colors = [c for c in (ball_sequence or ()) if c]
-    if not colors:
-        return None
-    for checker, form_name in rules:
-        if checker == "all_blue":
-            if (
-                len(colors) >= _MIN_SLOTS_FOR_ALL_RULE
-                and all(c == "blue" for c in colors)
-            ):
-                return form_name
-        elif checker == "has_warm":
-            if any(c in ("red", "yellow") for c in colors):
-                return form_name
-    return None

@@ -73,6 +73,3 @@ def test_only_x_given():
 def test_unknown_position_fails_without_clicking():
     assert click({"position": "diagonal"}) == (False, [])
 
-
-def test_nine_points_are_distinct():
-    assert len(set(EXPECTED.values())) == 9

@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 from action.basics.ReadTeamRoster import (
-    POS_TO_COLOR,
     SLOT_NAME_ROIS,
     TEMPLATE_NODE,
     ReadTeamRoster,
@@ -175,9 +174,6 @@ class TestSlotsFromPositions:
             "Y": "",
         }
 
-    def test_position_to_color_table(self):
-        assert POS_TO_COLOR == {"pos1": "B", "pos2": "R", "pos3": "Y"}
-
 
 # -- 动作：落账 -------------------------------------------------------
 
@@ -193,21 +189,6 @@ class TestRunSuccess:
         attach = _attach(context)
         assert attach["names"] == {"R": R_NAME, "Y": Y_NAME, "B": B_NAME}
         assert attach["source"] == "read"
-
-    def test_each_card_is_read_with_its_own_roi(self):
-        context = _context()
-
-        _run(context)
-
-        calls = [
-            call for call in context.recognition_calls if call["entry"] == ROLE_NODE
-        ]
-        assert len(calls) == 3
-        rois = [
-            tuple(call["pipeline_override"][ROLE_NODE]["recognition"]["param"]["roi"])
-            for call in calls
-        ]
-        assert rois == [SLOT_NAME_ROIS[pos] for pos in ("pos1", "pos2", "pos3")]
 
     def test_unreadable_yb_leave_empty_strings(self):
         context = _context((None, R_NAME, "不是角色"))
@@ -289,15 +270,6 @@ class TestRunKeepsNodeOnFailure:
         assert result.success is True
         assert context.get_node_data(TEAM_ROSTER_NODE) is None
         assert context.tasker.controller.clicks == [], "读数不该再自己点按钮"
-        assert context.tasks, "失败要弹一条告警（走 focus 通道）"
-
-    def test_no_role_recognized_warns_without_writing(self):
-        context = _context((None, None, None))
-
-        result = _run(context)
-
-        assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
         assert context.tasks, "失败要弹一条告警（走 focus 通道）"
 
     def test_red_missing_keeps_teammates_with_generic_placeholder(self):

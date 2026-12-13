@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from action.combat.core import switch
 from action.combat.core.switch import (
-    SEARCH_ATTACK_COUNT,
     attempt_switch_to_color,
     click_qte_by_color,
-    click_qte_until_done,
     detect_visible_team_colors,
     search_action_tick,
 )
@@ -33,9 +31,6 @@ class TestSearchActionTick:
         context = FakeContext()
         search_action_tick(context, attack_count=1)
         assert context.actions == ["攻击"]
-
-    def test_constant_is_two(self):
-        assert SEARCH_ATTACK_COUNT == 2
 
 
 class TestDetectVisibleTeamColors:
@@ -180,30 +175,3 @@ class TestAttemptSwitchGenericTarget:
         context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
         assert attempt_switch_to_color(context, "R", "GeneralFight") is False
 
-
-class TestClickQteUntilDone:
-    def test_returns_true_when_qte_disappears(self, monkeypatch):
-        context = FakeContext(
-            recognition_map={
-                "切换红色QTE": make_hit((100, 200, 40, 40)),
-            }
-        )
-        seen = {"n": 0}
-
-        def fake_recognize(_ctx, _color, _image):
-            seen["n"] += 1
-            if seen["n"] == 1:
-                return make_hit((100, 200, 40, 40))
-            return None
-
-        monkeypatch.setattr(switch, "_recognize_qte", fake_recognize)
-        monkeypatch.setattr(
-            switch,
-            "active_delay",
-            lambda *_args, **_kwargs: True,
-        )
-        assert click_qte_until_done(context, "R", b"img", max_loops=3) is True
-
-    def test_returns_false_when_initial_qte_missing(self):
-        context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
-        assert click_qte_until_done(context, "R", b"img") is False

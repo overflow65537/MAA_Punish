@@ -12,7 +12,6 @@ import numpy as np
 
 from action.combat.actions.signal_ball_layout import SIGNAL_BALL_SLOT_CENTERS
 from action.combat.actions.signal_ball_vision import (
-    BallObservation,
     bgr_to_hsv,
     ball_color_sequence,
     detect_balls_slotwise,
@@ -103,15 +102,3 @@ class TestDetectBallsSlotwise:
         assert seq[0] == "red" and seq[1] == "blue"
         assert len(seq) == 8
 
-    def test_observation_records_center(self):
-        obs = detect_balls_slotwise(make_image_with_ball(4, self.RED))
-        cx, cy = SIGNAL_BALL_SLOT_CENTERS[4]
-        assert obs[0].center == (cx, cy)
-
-
-class TestBallObservation:
-    def test_dataclass_fields(self):
-        o = BallObservation(
-            slot=0, color="red", center=(1, 2), width=48, area=100, votes={"red": 5}
-        )
-        assert o.slot == 0 and o.votes["red"] == 5

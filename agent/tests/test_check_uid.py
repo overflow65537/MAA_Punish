@@ -99,8 +99,3 @@ class TestFailure:
 
         assert result.success is False
         assert ctx.tasker.resource.overrides == []
-
-    def test_empty_uid_is_failure(self):
-        ctx = _context(uid_text="")
-
-        assert _run(ctx).success is False

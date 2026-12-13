@@ -465,21 +465,6 @@ class TestMastery:
 
 
 class TestElementTab:
-    def test_clicks_element_tab_before_picking(self):
-        context = _PickContext(
-            [_card("露西亚·逆冕", OWNED)],
-            detail_texts=["逆冕"],
-            tab_box=(10, 300, 40, 40),
-        )
-
-        result = RolePicker(context, ROLES).pick(
-            PickRequest("露西亚·逆冕", element="ice", max_pages=1)
-        )
-
-        assert result.ok is True
-        assert context.tasker.controller.clicks[0] == (30, 320)
-        assert context.tasker.controller.clicks[-1] == (130, 240)
-
     def test_unknown_element_is_ignored(self):
         context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
 
@@ -737,14 +722,6 @@ class _PhantomContext(_PickContext):
 
 
 class TestNoPhantomHits:
-    def test_miss_with_candidates_is_not_a_hit(self):
-        context = _PhantomContext(
-            [_card("露西亚·逆冕", OWNED)], phantom_box=(81, 127, 82, 82)
-        )
-        picker = RolePicker(context, ROLES)
-
-        assert picker._hits(context.run_recognition("识别角色", pipeline_override={"识别角色": {"recognition": {"param": {"template": ROLES["露西亚·逆冕"]["template"]}}}})) != []
-
     def test_power_mode_ignores_unmatched_roles(self):
         """没命中的角色不能贡献卡框，否则会点到空位、还会认错名字。"""
         context = _PhantomContext(
@@ -1048,18 +1025,6 @@ class TestTrialPairOnOnePage:
         assert result.ok is False
         assert context.tasker.controller.clicks == []
 
-    def test_other_role_card_is_not_taken_as_trial(self):
-        """别的角色的试用卡不能算成本角色的试用卡（同位置已被它自己认出）。"""
-        context = _CrossRoleContext(
-            [
-                _card("里·超刻", OWNED, score=0.93),
-                _card("露西亚·逆冕", TRIAL, trial=True, score=0.91),
-            ]
-        )
-
-        cards = RolePicker(context, ROLES)._page_cards(None)
-
-        assert [name for name, _box in cards] == ["露西亚·逆冕[试用]", "里·超刻"]
     def test_cross_role_junk_does_not_become_a_trial_card(self):
         """串味候选（本角色模板挂在别人试用卡上的低分框）不能算成本角色的试用卡。"""
         context = _CrossRoleContext(

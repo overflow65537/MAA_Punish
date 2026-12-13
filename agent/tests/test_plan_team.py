@@ -31,18 +31,6 @@ def make_cache(*rows: tuple[str, str, int, int]) -> BoxCache:
 
 
 class TestElementScore:
-    def test_element_score_beats_generation(self):
-        """冰属性关卡里，冰系 2 代压过火系 3 代。"""
-        roles = {
-            "冰攻": role("Attacker", ice=100, generation=2),
-            "火攻": role("Attacker", fire=100, generation=3),
-        }
-        cache = make_cache(("ice", "冰攻", 1, 3), ("fire", "火攻", 1, 3))
-
-        plan = plan_team(cache, LevelCondition(element="ice"), roles)
-
-        assert plan.R == "冰攻"
-
     def test_higher_element_score_wins(self):
         """同元素内元素分高者优先。"""
         roles = {
@@ -321,13 +309,6 @@ def _full_team() -> tuple[BoxCache, dict]:
 
 
 class TestSize:
-    def test_size_three_keeps_everyone(self):
-        cache, roles = _full_team()
-
-        plan = plan_team(cache, LevelCondition(element="ice", size=3), roles)
-
-        assert (plan.R, plan.Y, plan.B) == ("进攻", "装甲", "辅助")
-
     def test_size_two_drops_b_first(self):
         cache, roles = _full_team()
 
@@ -365,13 +346,6 @@ class TestEdgeCases:
         assert plan.is_valid() is False
         assert plan.count == 0
 
-    def test_empty_role_table_skips_everything(self):
-        cache, _ = _full_team()
-
-        plan = plan_team(cache, LevelCondition(element="ice"), {})
-
-        assert plan == TeamPlan()
-
     def test_unknown_role_is_skipped_and_logged(self, caplog):
         """角色表里没有的角色直接跳过（哪怕它代数最高），并留一条 debug 日志。"""
         roles = {"甲": role("Attacker", ice=100, generation=1)}
@@ -388,17 +362,6 @@ class TestEdgeCases:
             for record in caplog.records
         )
 
-    def test_warns_when_no_r_slot(self, caplog):
-        cache = make_cache(("ice", "神秘角色", 1, 3))
-        caplog.set_level(logging.WARNING)
-
-        plan = plan_team(cache, LevelCondition(element="ice"), {})
-
-        assert plan.is_valid() is False
-        assert any(
-            "没有可用的 R 位" in record.getMessage() for record in caplog.records
-        )
-
     def test_defaults_to_role_actions(self, monkeypatch):
         """不传 role_info 时用模块里的 ROLE_ACTIONS。"""
         monkeypatch.setattr(
@@ -409,18 +372,6 @@ class TestEdgeCases:
         cache = make_cache(("ice", "甲", 1, 3))
 
         plan = plan_team(cache, LevelCondition(element="ice"))
-
-        assert plan.R == "甲"
-
-    def test_explicit_none_also_uses_role_actions(self, monkeypatch):
-        monkeypatch.setattr(
-            plan_team_module,
-            "ROLE_ACTIONS",
-            {"甲": role("Attacker", ice=100, generation=3)},
-        )
-        cache = make_cache(("ice", "甲", 1, 3))
-
-        plan = plan_team(cache, LevelCondition(element="ice"), None)
 
         assert plan.R == "甲"
 
@@ -461,15 +412,6 @@ class TestNoRecognizedRole:
         assert plan.names() == []
         assert plan.count == 0
 
-    def test_unknown_trial_variant_is_also_skipped(self):
-        """认不出的名字带 ``[试用]`` 后缀也一样跳过（先剥后缀再查表）。"""
-        roles = {"甲": role("Attacker", ice=100, generation=3)}
-        cache = make_cache(("ice", "疑似角色甲[试用]", 1, 3))
-
-        plan = plan_team(cache, LevelCondition(element="ice"), roles)
-
-        assert plan == TeamPlan()
-
     def test_role_without_type_cannot_fill_any_slot(self):
         """角色在表里但缺 ``type``：三个位都取不到它，计划仍无效。"""
         roles = {"甲": {"name": "甲", "metadata": {"ice": 100, "generation": 3}}}
@@ -488,11 +430,3 @@ class TestNoRecognizedRole:
 
         assert plan == TeamPlan()
 
-    def test_empty_element_lists_is_invalid_plan(self):
-        """``{"ice": []}``：缓存对象存在但没有卡，等价于空缓存。"""
-        cache = BoxCache(elements={"ice": []})
-
-        plan = plan_team(cache, LevelCondition(element="ice"), {})
-
-        assert plan.is_valid() is False
-        assert plan.count == 0

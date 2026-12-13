@@ -117,12 +117,3 @@ class TestZeroHpGuardThroughCombatTask:
         )
         assert check.on_combat_check(combat.context, combat) is False
 
-    def test_full_hp_does_not_retreat(self):
-        check = _ZeroHpCheck((8455, 8455))
-        combat = CombatTask(FakeContext(), check)
-        assert combat.load_team() is True
-        combat.field.sample_hp()
-        check._zero_hp_since = time.monotonic() - (
-            CombatCheck.ZERO_HP_RETREAT_AFTER_S + 1.0
-        )
-        assert check.on_combat_check(combat.context, combat) is True

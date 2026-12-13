@@ -76,16 +76,12 @@ class TestTaskScope:
     def test_nobody_overrides_check_uid(self):
         """检查UID 的分发在 pipeline 里，任务 override 它会整条覆盖掉。"""
         tasks = _tasks()
+        for name in NO_UID_TASKS:
+            assert name in tasks, f"任务不存在: {name}"
         for name, task in tasks.items():
             override = task.get("pipeline_override") or {}
             assert "检查UID" not in override, f"{name} 不该 override 检查UID"
             assert task.get("entry") != "检查UID", f"{name} 不该以检查UID为 entry"
-
-    def test_unrelated_tasks_stay_untouched(self):
-        tasks = _tasks()
-        for name in NO_UID_TASKS:
-            assert name in tasks, f"任务不存在: {name}"
-            assert tasks[name].get("entry") != "检查UID"
 
     def test_check_uid_falls_back_to_main_menu(self):
         """不在主界面时先 [JumpBack]返回主菜单，回来重扫找入口。"""

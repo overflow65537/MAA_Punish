@@ -9,12 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from action.combat.core.provider import (
-    CombatCheck,
-    parse_hp_current,
-    parse_hp_max,
-    parse_hp_pair,
-)
+from action.combat.core.provider import CombatCheck, parse_hp_pair
 
 from test_support.fakes import FakeBestResult, FakeContext, FakeRecognitionResult
 
@@ -53,10 +48,6 @@ class TestParseHpPair:
     def test_empty_is_none(self):
         assert parse_hp_pair("") == (None, None)
 
-    def test_current_and_max_helpers(self):
-        assert parse_hp_current("1234/5678") == 1234
-        assert parse_hp_max("1234/5678") == 5678
-
 
 class TestParseHpDirtyReadings:
     """串读一律按「读不到」处理：不能把脏读当成「还活着」，也不能伪造上限。"""
@@ -81,17 +72,13 @@ class TestParseHpDirtyReadings:
 class TestParseHpSlashLostZero:
     """阵亡后 OCR 常把 0/8455 读成 08455，必须能认出"血量为 0"。"""
 
-    def test_zero_with_slash_lost(self):
-        assert parse_hp_current("08455") == 0
-
     def test_zero_with_space_separator(self):
-        assert parse_hp_current("0 8455") == 0
+        """分隔符被读成空格：0 8455 仍是「当前 0、上限 8455」。"""
+        assert parse_hp_pair("0 8455") == (0, 8455)
 
     def test_zero_with_pipe_separator(self):
-        assert parse_hp_current("0|8455") == 0
-
-    def test_still_rejects_plain_number_without_leading_zero(self):
-        assert parse_hp_current("8455") is None
+        """分隔符被读成竖线：同上。"""
+        assert parse_hp_pair("0|8455") == (0, 8455)
 
     def test_slash_lost_keeps_max_for_switch_detection(self):
         assert parse_hp_pair("08455") == (0, 8455)
@@ -126,10 +113,6 @@ class TestReadHpPair:
     def test_miss_is_none_pair(self):
         assert CombatCheck().read_hp_pair(FakeContext(), _FakeCombat()) == (None, None)
 
-    def test_reads_current_from_ocr(self):
-        context = _hp_context("321/999")
-        assert CombatCheck().read_current_hp(context, _FakeCombat()) == 321
-
     def test_falls_back_when_strict_node_filters_zero(self):
         """严格节点把「08455」过滤成未命中时，宽松再识别一次仍要读出 0 和上限。"""
         context = FakeContext(
@@ -148,7 +131,3 @@ class TestReadHpPair:
         assert CombatCheck().read_hp_pair(context, _FakeCombat()) == (0, 8455)
         assert len(context.recognition_calls) == 2
 
-    def test_no_second_pass_when_strict_node_hits(self):
-        context = _hp_context("321/999")
-        assert CombatCheck().read_current_hp(context, _FakeCombat()) == 321
-        assert len(context.recognition_calls) == 1

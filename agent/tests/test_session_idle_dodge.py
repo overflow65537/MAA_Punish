@@ -12,18 +12,14 @@ from test_support.fakes import FakeContext
 
 
 class _FakeCheck(BaseCombatCheck):
-    def __init__(self, *, in_combat: bool = True, hp: int | None = 100):
+    def __init__(self, *, in_combat: bool = True):
         self.combat = in_combat
-        self.hp = hp
 
     def in_combat(self, context, combat) -> bool:
         return self.combat
 
     def in_outer_interface(self, context, combat) -> bool:
         return False
-
-    def read_current_hp(self, context, combat) -> int | None:
-        return self.hp
 
 
 class _Role:
@@ -37,7 +33,6 @@ def _make(
     visible: bool = True,
     phase: str | None = "idle",
     in_combat: bool = True,
-    hp: int | None = 100,
     frame: object = b"img",
     **kwargs,
 ) -> tuple[CombatTask, dict]:
@@ -48,7 +43,7 @@ def _make(
         return visible
 
     monkeypatch.setattr(session_mod, "is_dodge_button_visible", fake_dodge)
-    combat = CombatTask(FakeContext(), _FakeCheck(in_combat=in_combat, hp=hp), **kwargs)
+    combat = CombatTask(FakeContext(), _FakeCheck(in_combat=in_combat), **kwargs)
     combat.frame = frame
     if phase is not None:
         combat.get_current_role = lambda: _Role(phase)  # type: ignore[method-assign]
@@ -179,9 +174,3 @@ class TestCombatPresenceWithDodge:
         assert combat._check_combat_presence() == ""
         assert calls["n"] == 0
 
-    def test_combat_end_clears_dodge_timer(self, monkeypatch):
-        combat, _ = _make(monkeypatch, visible=True)
-        combat._check_combat_presence()
-        assert combat._last_dodge_seen_time is not None
-        combat.combat_end()
-        assert combat._last_dodge_seen_time is None

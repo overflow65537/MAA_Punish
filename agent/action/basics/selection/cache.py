@@ -84,17 +84,6 @@ class BoxCache:
                     hit = True
         return hit
 
-    def set_power(self, name: str, value: int | None) -> bool:
-        """更新某角色的战力（扫描/选人时读到的新值）。"""
-        target = base_name(name)
-        hit = False
-        for el, cards in self.elements.items():
-            for index, card in enumerate(cards):
-                if card.base_name == target:
-                    cards[index] = replace(card, power=value)
-                    hit = True
-        return hit
-
     @property
     def is_empty(self) -> bool:
         return not any(self.elements.values())

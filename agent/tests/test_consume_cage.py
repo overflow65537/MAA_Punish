@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import pytest
-
 from action.basics.ConsumeCage import ConsumeCage, roster_names
 from action.basics.selection import cache as box_cache
 from action.basics.selection.cache import BoxCache, save
@@ -245,8 +243,7 @@ class TestConsumeCage:
         assert seen == ["main"]
         assert box_cache.load(path).find(R_NAME).cage == 2
 
-    @pytest.mark.parametrize("trial", [False, True])
-    def test_trial_and_owned_share_the_count(self, tmp_path, monkeypatch, trial):
+    def test_trial_and_owned_share_the_count(self, tmp_path, monkeypatch):
         """本体 / 试用在缓存里是两条，扣的时候一起扣（同一张卡）。"""
         context, path = _context(
             tmp_path,

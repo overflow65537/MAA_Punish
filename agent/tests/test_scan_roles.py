@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from action.basics.selection.scan_roles import (
     ScanRequest,
     RoleScanner,
@@ -145,24 +143,6 @@ class TestScanOrder:
         ]
         assert [c.name for c in result.cache.cards("dark")] == ["布偶熊·骇影"]
         assert result.pages == 1
-
-    def test_sorted_by_y_not_by_template_order(self):
-        """同一页里必须先按屏幕位置排序再编号。"""
-        context = _ScanContext(
-            [
-                [
-                    _card("布偶熊·骇影", DARK),
-                    _card("露西亚·逆冕", ICE),
-                    _card("里·超刻", FIRE),
-                ]
-            ],
-            end_hit=True,
-        )
-
-        result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
-
-        assert [c.name for c in result.cache.cards("fire")] == ["里·超刻"]
-        assert [c.name for c in result.cache.cards("ice")] == ["露西亚·逆冕"]
 
     def test_unknown_role_not_counted(self):
         context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)

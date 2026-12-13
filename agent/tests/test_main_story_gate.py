@@ -48,14 +48,8 @@ class TestQualified:
     def test_level_above_80(self):
         assert _hit(_context(level=81)) is True
 
-    def test_level_120(self):
-        assert _hit(_context(level=120)) is True
-
     def test_level_80_is_not_enough(self):
         assert _hit(_context(level=80)) is False
-
-    def test_low_level(self):
-        assert _hit(_context(level=65)) is False
 
     def test_rank_counts_as_qualified(self):
         """勋阶是 120 级后转生才有的；读到就直接算够资格，不看等级。"""

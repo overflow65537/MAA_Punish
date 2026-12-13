@@ -179,7 +179,7 @@ class TestColorSniffing:
 
 
 class TestEnemyAxisDisabled:
-    """默认配置：血条只观察，不参与任何退战决策。"""
+    """关掉敌方轴之后：血条只观察，不参与任何退战决策（默认是开着的，见 test_enabled_by_default）。"""
 
     def test_enabled_by_default(self):
         combat = CombatTask(FakeContext(), _FakeCheck())

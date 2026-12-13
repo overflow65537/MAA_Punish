@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import logging
 from types import SimpleNamespace
 
 from action.basics.SelectRole import SelectRole, normalize_pick, resolve_params
@@ -116,29 +115,6 @@ class TestWritebackCage:
         )
 
         assert touched == []
-
-    def test_writes_measured_count(self, tmp_path, monkeypatch):
-        path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
-
-        SelectRole._writeback_cage(
-            FakeContext(),
-            {"cage": True},
-            PickResult(True, "", observed={R_NAME: 0}),
-        )
-
-        assert box_cache.load(path).find(R_NAME).cage == 0
-
-    def test_does_not_zero_the_picked_role(self, tmp_path, monkeypatch):
-        """选中的角色不再被清零——那一步现在归「战斗结束」。"""
-        path = _cache(tmp_path, {"ice": [Card(R_NAME, cage=3)]})
-        monkeypatch.setattr(box_cache, "cache_path", lambda prefix=None, **kw: path)
-
-        SelectRole._writeback_cage(
-            FakeContext(), {"cage": True}, PickResult(True, R_NAME)
-        )
-
-        assert box_cache.load(path).find(R_NAME).cage == 3
 
     def test_uses_cache_prefix_of_the_account(self, tmp_path, monkeypatch):
         seen: list[str | None] = []

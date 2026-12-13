@@ -25,13 +25,6 @@ def test_shop_card_waits_and_retries_like_other_cards():
     assert card["next"] == ["商店确认_厄愿潮声", "商店事件_厄愿潮声"]
 
 
-def test_shop_confirm_has_no_unknown_event_fallback():
-    # 用户 2026-12-12：兜底识别太宽（标题有字 + 右下有按钮），商店页本身也满足，挂着会被它抢走直接离开商店
-    nxt = _nodes()["商店确认_厄愿潮声"]["next"]
-    assert "未知事件_厄愿潮声" not in nxt
-    assert nxt == ["商店_厄愿潮声", "购买框_误开_厄愿潮声", "商店确认_厄愿潮声"]
-
-
 @pytest.mark.parametrize(
     "text, hit",
     [
@@ -58,12 +51,6 @@ def test_locale_overlays_also_reject_shark_box_card():
         expected = [raw] if isinstance(raw, str) else raw
         assert not any(re.search(p, box_name) for p in expected), (locale, box_name)
         assert any(re.search(p, shop_name) for p in expected), (locale, shop_name)
-
-
-def test_leave_option_covers_shark_box():
-    expected = _nodes()["未知事件_离开选项_厄愿潮声"]["recognition"]["param"]["expected"]
-    assert any(re.search(p, "感觉不值，该走了") for p in expected)
-    assert not any(re.search(p, "投入7个姜饼") for p in expected)
 
 
 def test_buy_cancel_waits_and_retries():
@@ -108,6 +95,8 @@ def test_blood_purchase_flow():
 def test_shop_confirm_waits_before_retry_and_closes_stray_box():
     # 2026-12-12 11:25：点完「确认选择」过渡动画里它还在，补点打到商店页上开了秘血(大)购买框，
     # 购买框挡住商店标题，25 秒超时丢局。点完多等 2 秒再认；误开的购买框点「取消」回商店。
+    # 另：兜底「未知事件_厄愿潮声」识别太宽（标题有字 + 右下有按钮，商店页本身也满足），
+    # 挂在 next 上会被它抢走直接离开商店，所以 next 必须全等这个列表。
     nodes = _nodes()
     confirm = nodes["商店确认_厄愿潮声"]
     assert confirm["post_delay"] >= 2000
