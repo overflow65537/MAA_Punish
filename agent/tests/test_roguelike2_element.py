@@ -1,4 +1,4 @@
-"""厄愿潮声秘藏品「本属性」档：进战斗前读编队 → 按**角色名**路由 → PPOverride（纯流水线）。
+"""厄愿潮声秘藏品「本属性」档：进战斗前读编队 → 按**红位角色名**路由 → PPOverride（纯流水线）。
 
 只给厄愿潮声会出现的角色建节点（角色池来自招募页 `选择人物1/2/3_厄愿潮声` 的名单）。
 按羁绊挑人招募的自定义动作已经删掉，招募回到「领取人物_厄愿潮声」的颜色规则。
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from test_support.r2_pipeline import r2_nodes
+from test_support.r2_pipeline import REPO_ROOT, r2_nodes
 
 RELIC_NODES = tuple(f"藏品文字_本属性_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
 ELEMENT_EXPECTED = {
@@ -28,8 +28,8 @@ CHARACTERS = {
     "启明": "冰",
 }
 POOL_NODES = ("选择人物1_厄愿潮声", "选择人物2_厄愿潮声", "选择人物3_厄愿潮声")
-# ReadTeamRoster window 模式三条名字 ROI 的并集：pos1 200..480 / pos2 510..780 / pos3 815..1075，纵向 288..330
-NAME_ROI = [200, 288, 875, 42]
+# 只认红位（中格）：ReadTeamRoster window 模式三条名字 ROI 里 pos2 = 510..780，纵向 288..330
+NAME_ROI = [510, 288, 270, 42]
 
 
 def _nodes() -> dict:
@@ -65,7 +65,7 @@ def test_character_nodes_have_own_override():
         assert short in node["recognition"]["param"]["expected"]
         assert node["action"]["param"]["custom_action"] == "PPOverride"
         assert node["action"]["param"]["custom_action_param"] == _relic_override(element)
-        assert node["next"] == ["关闭编队窗口_厄愿潮声"]
+        assert node["next"] == ["关闭编队窗口_进战_厄愿潮声"]
     for relic in RELIC_NODES:
         assert relic in nodes  # 三格文字节点都在（默认 ^本属性未设置$，不会误命中）
 
@@ -98,16 +98,64 @@ def test_character_nodes_cover_exactly_the_roguelike2_pool():
 
 
 def test_element_judgement_hangs_off_roster_read():
-    """读完编队就直接按角色路由：读取编队 → 属性_<角色> → 关窗。"""
+    """读完编队就直接按角色路由：读取编队 → 属性_<角色> → 关窗开战。"""
     nodes = _nodes()
     read = nodes["读取编队_厄愿潮声"]
-    assert read["recognition"]["param"]["expected"] == ["队长技设置"]
+    # 识别复用「读取编队_战区」：窗口标题的 OCR 只写一份，语言包改了那边这里自动跟上
+    assert read["recognition"]["param"]["all_of"] == ["读取编队_战区"]
     assert read["action"]["param"]["custom_action"] == "ReadTeamRoster"
+    assert read["post_delay"] == 300
     assert read["next"] == [
         *(f"属性_{short}_厄愿潮声" for short in CHARACTERS),
-        "关闭编队窗口_厄愿潮声",
+        "关闭编队窗口_进战_厄愿潮声",
     ]
     assert not [k for k in nodes if k.startswith("主属性_")]  # 按属性的老节点已经换成按角色
+
+
+def test_battle_gate_owns_the_team_window():
+    """开战必须走厄愿潮声自己的门。
+
+    通用「作战开始」的 next 头是「点击更换_战区」：窗口它开、它读、它关，一条龙做完；
+    等「读取编队_厄愿潮声」轮到时「队长技设置」早没了，属性_<角色> 一次都不命中
+    （2026-12-13 22:48 实测 data.name=属性_* 命中 0 次）。
+    """
+    nodes = _nodes()
+    gate = nodes["作战开始_厄愿潮声"]
+    assert gate["recognition"]["param"]["all_of"] == ["作战开始识别", "作战开始背景颜色识别"]
+    assert gate["next"][0] == "点击更换_厄愿潮声"
+    assert "点击作战开始" in gate["next"]
+    assert nodes["点击更换_厄愿潮声"]["next"] == [
+        "确认更换界面开启_厄愿潮声",
+        "点击更换_厄愿潮声",
+    ]
+    assert nodes["确认更换界面开启_厄愿潮声"]["next"] == ["读取编队_厄愿潮声"]
+    # 识别复用战区那三条（语言包自带），别把「更换」「队长技设置」字面量再抄一份
+    for name, ref in (
+        ("点击更换_厄愿潮声", "点击更换_战区"),
+        ("确认更换界面开启_厄愿潮声", "确认更换界面开启_战区"),
+    ):
+        assert nodes[name]["recognition"]["param"]["all_of"] == [ref]
+
+    for name in (
+        "BOSS战_打通关_厄愿潮声",
+        "战斗事件_厄愿潮声",
+        "困难战斗事件_厄愿潮声",
+        "未知事件_厄愿潮声",
+    ):
+        nxt = [str(x).removeprefix("[JumpBack]") for x in nodes[name]["next"]]
+        assert "作战开始_厄愿潮声" in nxt, name
+        assert "作战开始" not in nxt, f"{name} 还在走通用作战开始，属性节点会被饿死"
+
+
+def test_close_before_battle_continues_to_start():
+    """关窗之后必须接「点击作战开始」：叶子节点会让整条任务链在这里结束。"""
+    nodes = _nodes()
+    closer = nodes["关闭编队窗口_进战_厄愿潮声"]
+    assert closer["recognition"]["param"]["all_of"] == ["关闭编队窗口_战区"]
+    assert closer["next"] == ["关闭编队窗口_进战_厄愿潮声", "点击作战开始"]
+    assert closer["pre_delay"] >= 500
+    # 未知事件用的那个仍然是只关窗、不开战的叶子
+    assert "next" not in nodes["关闭编队窗口_厄愿潮声"]
 
 
 def test_battle_entries_read_roster_first():
@@ -118,16 +166,71 @@ def test_battle_entries_read_roster_first():
         assert "读取编队_厄愿潮声" in nxt, name
 
 
-def test_only_battle_entries_and_event_fallback_close_window():
-    """指向「关闭编队窗口」的只允许是读编队 / 属性节点 / 未知事件（事件保持直连）。"""
+def test_task_override_routes_rogue_writeback_to_own_gate():
+    """选完人回编队页那条（``肉鸽_写色位`` 在共享的 Select_Role.jsonc）也必须走自己的门。
+
+    2026-12-13 23:05 实测：这条路直连通用「作战开始」，编队被 ``读取编队_战区`` 读走，
+    ``属性_*`` 命中 0 次，秘藏品「本属性」档没生效。共享节点只能按任务 override，
+    不能改 Select_Role.jsonc（寒境曙光 / 宣叙妄响还要用通用那条）。
+    """
+    task = json.loads((REPO_ROOT / "tasks" / "厄愿潮声.json").read_text(encoding="utf-8"))
+    overrides = task["task"][0]["pipeline_override"]
+    assert task["task"][0]["name"] == "厄愿潮声"
+    assert overrides["肉鸽_写色位"]["next"] == ["作战开始_厄愿潮声"]
+
+    for other in ("寒境曙光", "宣叙妄响"):
+        data = json.loads((REPO_ROOT / "tasks" / f"{other}.json").read_text(encoding="utf-8"))
+        assert "肉鸽_写色位" not in (data["task"][0].get("pipeline_override") or {}), other
+
+
+def _sentinel_patch() -> dict:
+    """把三格「本属性」档清回哨兵值的那份 PPOverride 参数。"""
+    return {
+        node: {"recognition": {"param": {"expected": ["^本属性未设置$"]}}}
+        for node in RELIC_NODES
+    }
+
+
+def test_element_tier_resets_every_battle():
+    """每场进战前先把「本属性」档清回哨兵值。
+
+    不清的话：同一局第 N 场红位认不出（角色不在 属性_<角色> 名单里 / OCR 读残），
+    上一场的属性会留下来继续按它挑秘藏品——拿错档比"没有本属性档"更糟。
+    """
     nodes = _nodes()
-    allowed = {"读取编队_厄愿潮声", "未知事件_厄愿潮声"} | {
+    reset = nodes["确认更换界面开启_厄愿潮声"]["action"]
+    assert reset["param"]["custom_action"] == "PPOverride"
+    assert reset["param"]["custom_action_param"] == _sentinel_patch()
+
+    # 链路顺序：点更换 → 确认窗口开启（清档）→ 读取编队 → 属性_<角色>（设档）
+    assert nodes["点击更换_厄愿潮声"]["next"][0] == "确认更换界面开启_厄愿潮声"
+    assert nodes["确认更换界面开启_厄愿潮声"]["next"] == ["读取编队_厄愿潮声"]
+
+    # 入口节点开局也兜一遍（它一局只跑一次，管不到局内第 N 场）
+    entry = nodes["厄愿潮声"]["action"]["param"]
+    assert entry["custom_action"] == "PPOverride"
+    assert entry["custom_action_param"] == _sentinel_patch()
+
+    # 清完不命中 属性_<角色> 就等于"没有本属性档"：默认 expected 就是哨兵
+    for relic in RELIC_NODES:
+        assert nodes[relic]["recognition"]["param"]["expected"] == ["^本属性未设置$"]
+
+
+def test_only_roster_route_closes_window():
+    """关窗入口收敛：未知事件那个只认兜底叶子，开战链只认「关闭编队窗口_进战_厄愿潮声」。"""
+    nodes = _nodes()
+    for name, node in nodes.items():
+        nxt = [str(x).removeprefix("[JumpBack]") for x in node.get("next") or []]
+        if "关闭编队窗口_厄愿潮声" in nxt:
+            assert name == "未知事件_厄愿潮声", f"{name} 不该直连只关窗的叶子"
+
+    closer_users = {"读取编队_厄愿潮声", "关闭编队窗口_进战_厄愿潮声"} | {
         f"属性_{short}_厄愿潮声" for short in CHARACTERS
     }
     for name, node in nodes.items():
-        nxt = [str(x).replace("[JumpBack]", "") for x in node.get("next") or []]
-        if "关闭编队窗口_厄愿潮声" in nxt:
-            assert name in allowed, name
+        nxt = [str(x).removeprefix("[JumpBack]") for x in node.get("next") or []]
+        if "关闭编队窗口_进战_厄愿潮声" in nxt:
+            assert name in closer_users, f"{name} 不该关窗后直接开战"
 
 
 def test_bond_recruit_action_is_gone():

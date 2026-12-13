@@ -5,7 +5,39 @@
             "type": "Custom",
             "param": {
                 "custom_action": "PPOverride",
-                "custom_action_param": {}
+                // 任务开始时先把秘藏品「本属性」档清回哨兵值（跟「确认更换界面开启_厄愿潮声」里那份一样）。
+                // PPOverride 是 context 级、任务结束就没了，这里只是开局兜一遍；
+                // 同一局内第 N 场认不出红位时不能沿用上一场的属性——那一步靠「确认更换界面开启_厄愿潮声」，
+                // 入口节点一局只跑一次，管不到局内。
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    }
+                }
             }
         },
         "next": [
