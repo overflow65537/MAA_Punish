@@ -8,15 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from test_support.r2_pipeline import r2_nodes
+
 ROOT = Path(__file__).resolve().parents[2]
-R2 = ROOT / "resource/base/pipeline/Roguelike_2"
 
 
 def _nodes() -> dict:
-    nodes: dict = {}
-    for name in ("Roguelike_2.jsonc", "Roguelike_2_Event.jsonc"):
-        nodes.update(json.loads((R2 / name).read_text(encoding="utf-8")))
-    return nodes
+    return r2_nodes()
 
 
 @pytest.mark.parametrize(

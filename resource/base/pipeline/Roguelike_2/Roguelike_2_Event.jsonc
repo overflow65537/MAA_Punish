@@ -1,2924 +1,2563 @@
-{
-    "下定决心_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1034,
-                    585,
-                    212,
-                    135
-                ],
-                "expected": "下定决心"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "事件完成_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1022,
-                    600,
-                    225,
-                    83
-                ],
-                "expected": "第[一二三四五六七八九十百千]+章"
-            }
-        },
-        "post_delay": 1000,
-        "next": [
-            "关闭事件奖励_厄愿潮声",
-            "事件完成_二次确认_厄愿潮声"
-        ]
-    },
-    "关闭事件奖励_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "获得奖励_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    600,
-                    80
-                ]
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声"
-        ]
-    },
-    "事件完成_二次确认_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1022,
-                    600,
-                    225,
-                    83
-                ],
-                "expected": "第[一二三四五六七八九十百千]+章"
-            }
-        },
-        "next": [
-            "关闭事件奖励_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "商店_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    507,
-                    52,
-                    466,
-                    115
-                ],
-                "expected": "鲨鲨特卖"
-            }
-        },
-        "next": [
-            "[JumpBack]姜饼不足_厄愿潮声",
-            "[JumpBack]购买折扣邀约_厄愿潮声",
-            "[JumpBack]购买邀约_厄愿潮声",
-            "[JumpBack]购买秘血_厄愿潮声",
-            "[JumpBack]下一步_厄愿潮声",
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]结束交易_厄愿潮声",
-            "[JumpBack]商店_对话2",
-            "[JumpBack]点击继续"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.商店_厄愿潮声"
-        }
-    },
-    "购买邀约_厄愿潮声": {
-        "doc": "鲨鲨特卖里有「…之邀约」且下面还有价格、上方没有「已售罄」就点它打开购买框；没弹出购买框就直接结束交易。只买邀约，其他商品不买（用户 2026-12-10 决定）。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "商店_邀约商品名_厄愿潮声",
-                    "商店_邀约价格_厄愿潮声",
-                    "商店_邀约未售_厄愿潮声"
-                ],
-                "box_index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "购买邀约确认_厄愿潮声",
-            "购买秘血_厄愿潮声",
-            "结束交易_厄愿潮声"
-        ]
-    },
-    "商店_邀约商品名_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    660,
-                    280,
-                    540,
-                    265
-                ],
-                "expected": [
-                    "之邀约"
-                ]
-            }
-        }
-    },
-    "商店_邀约价格_厄愿潮声": {
-        "doc": "邀约名字正下方的价格（如「X15」）；卖掉后没有价格就不会再买。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_邀约商品名_厄愿潮声",
-                "roi_offset": [
-                    -20,
-                    22,
-                    40,
-                    12
-                ],
-                "expected": [
-                    "\\d"
-                ]
-            }
-        }
-    },
-    "商店_邀约未售_厄愿潮声": {
-        "doc": "没卖掉：名字右上方图标上的数量「x1」还在（卖掉后被「已售罄」盖住）。And 里的子识别不支持 inverse，所以用正向条件。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_邀约商品名_厄愿潮声",
-                "roi_offset": [
-                    -10,
-                    -62,
-                    80,
-                    27
-                ],
-                "expected": [
-                    "^[xX×]\\d"
-                ]
-            }
-        }
-    },
-    "购买折扣邀约_厄愿潮声": {
-        "doc": "带折扣标签（如「7.2折」）的邀约优先买：标签下方的商品名含「之邀约」、有价格、没卖掉。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "商店_折扣标签_厄愿潮声",
-                    "商店_折扣邀约名_厄愿潮声",
-                    "商店_折扣邀约价格_厄愿潮声",
-                    "商店_折扣邀约未售_厄愿潮声"
-                ],
-                "box_index": 1
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "购买邀约确认_厄愿潮声",
-            "购买秘血_厄愿潮声",
-            "结束交易_厄愿潮声"
-        ]
-    },
-    "商店_折扣标签_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    660,
-                    145,
-                    540,
-                    270
-                ],
-                "expected": [
-                    "\\d(\\.\\d)?折"
-                ]
-            }
-        }
-    },
-    "商店_折扣邀约名_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_折扣标签_厄愿潮声",
-                "roi_offset": [
-                    -40,
-                    115,
-                    140,
-                    30
-                ],
-                "expected": [
-                    "之邀约"
-                ]
-            }
-        }
-    },
-    "商店_折扣邀约价格_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_折扣邀约名_厄愿潮声",
-                "roi_offset": [
-                    -20,
-                    22,
-                    40,
-                    12
-                ],
-                "expected": [
-                    "\\d"
-                ]
-            }
-        }
-    },
-    "商店_折扣邀约未售_厄愿潮声": {
-        "doc": "没卖掉：名字右上方图标上的数量「x1」还在（卖掉后被「已售罄」盖住）。And 里的子识别不支持 inverse，所以用正向条件。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_折扣邀约名_厄愿潮声",
-                "roi_offset": [
-                    -10,
-                    -62,
-                    80,
-                    27
-                ],
-                "expected": [
-                    "^[xX×]\\d"
-                ]
-            }
-        }
-    },
-    "购买邀约确认_厄愿潮声": {
-        "doc": "购买框（标题是「…之邀约」）：等动画结束后点「购买」，买不起时游戏会直接关掉购买框回到商店（2026-12-10 实测），由最后的「结束交易」接住离开；买到了就进入角色招募，交给「领取人物_厄愿潮声」按羁绊颜色招人。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "购买框_邀约标题_厄愿潮声",
-                    "购买框_购买按钮_厄愿潮声"
-                ],
-                "box_index": 1
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "pre_delay": 1000,
-        "post_delay": 1500,
-        "next": [
-            "姜饼不足_厄愿潮声",
-            "领取人物_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]点击继续",
-            "购买邀约取消_厄愿潮声",
-            "结束交易_厄愿潮声"
-        ]
-    },
-    "购买框_邀约标题_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    560,
-                    240,
-                    520,
-                    80
-                ],
-                "expected": [
-                    "之邀约"
-                ]
-            }
-        }
-    },
-    "购买框_购买按钮_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    890,
-                    480,
-                    220,
-                    70
-                ],
-                "expected": [
-                    "购\\s*买"
-                ]
-            }
-        }
-    },
-    "购买邀约取消_厄愿潮声": {
-        "doc": "点了「购买」购买框还在（姜饼不够等）：点「取消」，然后直接结束交易，不再回到商店列表重试。点之前等购买框动画结束；点完购买框还在（2026-12-12 10:10:59 实测点「取消」没点上，只等结束交易 20 秒超时 → 返回主菜单 → 终止整局）就再点一次。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "购买框_邀约标题_厄愿潮声",
-                    "购买框_取消按钮_厄愿潮声"
-                ],
-                "box_index": 1
-            }
-        },
-        "pre_delay": 1000,
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "结束交易_厄愿潮声",
-            "购买邀约取消_厄愿潮声"
-        ]
-    },
-    "购买框_取消按钮_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    700,
-                    480,
-                    200,
-                    70
-                ],
-                "expected": [
-                    "取\\s*消"
-                ]
-            }
-        }
-    },
-    "购买秘血_厄愿潮声": {
-        "doc": "邀约买完后，姜饼还有剩就买「量贩仿生秘血」（用户 2026-12-12：「可以加入购买量贩仿生秘血」；之前两次姜饼剩 80 多个就离店）。和邀约一样认名字 + 价格 + 右上「x1」（卖掉后被「已售罄」盖住），点名字打开购买框；没弹出就结束交易。排在邀约后面，姜饼不够两样都买时先保证邀约。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "商店_秘血商品名_厄愿潮声",
-                    "商店_秘血价格_厄愿潮声",
-                    "商店_秘血未售_厄愿潮声"
-                ],
-                "box_index": 0
-            }
-        },
-        "pre_delay": 500,
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "购买秘血确认_厄愿潮声",
-            "结束交易_厄愿潮声"
-        ]
-    },
-    "商店_秘血商品名_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    660,
-                    280,
-                    540,
-                    265
-                ],
-                "expected": [
-                    "秘血"
-                ]
-            }
-        }
-    },
-    "商店_秘血价格_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_秘血商品名_厄愿潮声",
-                "roi_offset": [
-                    -20,
-                    22,
-                    40,
-                    12
-                ],
-                "expected": [
-                    "\\d"
-                ]
-            }
-        }
-    },
-    "商店_秘血未售_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "商店_秘血商品名_厄愿潮声",
-                "roi_offset": [
-                    -10,
-                    -62,
-                    80,
-                    27
-                ],
-                "expected": [
-                    "^[xX×]\\d"
-                ]
-            }
-        }
-    },
-    "购买秘血确认_厄愿潮声": {
-        "doc": "秘血购买框（标题含「秘血」）：等动画结束后点「购买」。买到后回到商店列表，由「商店列表_厄愿潮声」收尾，JumpBack 回商店再看还有没有可买的；姜饼不够由「姜饼不足」或「购买秘血取消」接住后离店。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "购买框_秘血标题_厄愿潮声",
-                    "购买框_购买按钮_厄愿潮声"
-                ],
-                "box_index": 1
-            }
-        },
-        "pre_delay": 1000,
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1500,
-        "next": [
-            "姜饼不足_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]点击继续",
-            "购买秘血取消_厄愿潮声",
-            "商店列表_厄愿潮声"
-        ]
-    },
-    "购买框_秘血标题_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    560,
-                    240,
-                    520,
-                    80
-                ],
-                "expected": [
-                    "秘血"
-                ]
-            }
-        }
-    },
-    "购买秘血取消_厄愿潮声": {
-        "doc": "点了「购买」秘血购买框还在（姜饼不够等）：等 1 秒点「取消」，然后结束交易；没关上就再点一次（同「购买邀约取消」）。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "购买框_秘血标题_厄愿潮声",
-                    "购买框_取消按钮_厄愿潮声"
-                ],
-                "box_index": 1
-            }
-        },
-        "pre_delay": 1000,
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "结束交易_厄愿潮声",
-            "购买秘血取消_厄愿潮声"
-        ]
-    },
-    "商店列表_厄愿潮声": {
-        "doc": "回到商店列表（标题「鲨鲨特卖」）：什么都不做，结束这一段，JumpBack 回「商店_厄愿潮声」重新看下一件。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    507,
-                    52,
-                    466,
-                    115
-                ],
-                "expected": "鲨鲨特卖"
-            }
-        }
-    },
-    "商店_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "姜饼不足_厄愿潮声": {
-        "doc": "点「购买」后姜饼不够，屏幕中间弹「锡制姜饼不足」。提示还在时点「结束交易」只会关掉提示（2026-12-10 14:30 实测会一直循环买）。用户：先点一下「结束交易」关掉提示，等 1 秒左右再点「结束交易」。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    440,
-                    320,
-                    400,
-                    90
-                ],
-                "expected": "姜饼不足"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    1076,
-                    633,
-                    139,
-                    38
-                ]
-            }
-        },
-        "post_delay": 1000,
-        "next": [
-            "结束交易_厄愿潮声"
-        ]
-    },
-    "结束交易_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "结束交易"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1500
-    },
-    "布道者_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "布道者"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]布道者_对话1",
-            "[JumpBack]布道者_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.布道者_厄愿潮声"
-        }
-    },
-    "布道者_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "选择秘血"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "布道者_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收下物资"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "苦战之后_厄愿潮声": {
-        "doc": "打完第三章 BOSS 后的对话事件：选「进入隧道（继续旅途）」→ 下定决心 → 「继续旅途」→ 第四章开场「点击继续」→ 回到地图（事件完成）",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    636,
-                    135,
-                    523,
-                    83
-                ],
-                "expected": [
-                    "苦战之后",
-                    "守护者的气息已消失殆尽"
-                ]
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]苦战之后_继续_厄愿潮声",
-            "[JumpBack]苦战之后_进入隧道_厄愿潮声",
-            "[JumpBack]下定决心_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]确定"
-        ]
-    },
-    "苦战之后_继续_厄愿潮声": {
-        "doc": "入海口画面右下角的「继续」/「继续旅途」。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "继续"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "苦战之后_进入隧道_厄愿潮声": {
-        "doc": "选项「进入隧道（继续旅途）」",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": [
-                    "进入隧道"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "无之烙印_厄愿潮声": {
-        "doc": "第四章事件「无之烙印」：选「接受烙印」→ 下定决心 → 「吸收烙印」拿到五星秘藏品「无之烙印」→ 回地图（事件完成）",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "无之烙印"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]无之烙印_吸收_厄愿潮声",
-            "[JumpBack]无之烙印_接受_厄愿潮声",
-            "[JumpBack]下定决心_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]确定"
-        ]
-    },
-    "无之烙印_接受_厄愿潮声": {
-        "doc": "选项「接受烙印」。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": [
-                    "接受烙印"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "无之烙印_吸收_厄愿潮声": {
-        "doc": "右下角「吸收烙印」。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "吸收烙印"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "旅途结束之前_厄愿潮声": {
-        "doc": "第四章事件「在旅途结束之前……」（说话人柯蕾多尔，2026-12-10 用户截图 40–42）：选项「收下馈赠」→ 下定决心 → 右下「收下馈赠」→「请选择宝箱奖励」选藏品 → 回地图（事件完成）。第二屏没有标题，柯蕾多尔在「苦战之后」也出现，所以入口认 标题，或 说话人 + 右下「收下馈赠」。",
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [
-                                    632,
-                                    74,
-                                    443,
-                                    104
-                                ],
-                                "expected": "旅途结束之前"
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "And",
-                            "param": {
-                                "all_of": [
-                                    {
-                                        "recognition": {
-                                            "type": "OCR",
-                                            "param": {
-                                                "roi": [
-                                                    10,
-                                                    545,
-                                                    300,
-                                                    55
-                                                ],
-                                                "expected": "柯蕾多尔"
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "recognition": {
-                                            "type": "OCR",
-                                            "param": {
-                                                "roi": [
-                                                    1017,
-                                                    621,
-                                                    213,
-                                                    66
-                                                ],
-                                                "expected": "收下馈赠"
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                ]
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]选择宝箱奖励_厄愿潮声",
-            "[JumpBack]点击藏品_厄愿潮声",
-            "[JumpBack]旅途结束之前_收下_厄愿潮声",
-            "[JumpBack]旅途结束之前_选项_厄愿潮声",
-            "[JumpBack]下定决心_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]确定"
-        ]
-    },
-    "旅途结束之前_选项_厄愿潮声": {
-        "doc": "选项「收下馈赠」（只有这一项）。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    420
-                ],
-                "expected": [
-                    "收下馈赠"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "旅途结束之前_收下_厄愿潮声": {
-        "doc": "右下角「收下馈赠」。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "收下馈赠"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "未知事件_厄愿潮声": {
-        "doc": "通用兜底：作者 / 我们都没处理的事件（2026-12-10 第四章「最终医疗」「加冕者雕像」都因此 20 秒超时丢局）。事件标题区有字 + 右下角有按钮就进来：有「离开」选项选离开，否则选最上面一项，然后一路点右下按钮，回地图为止。事件里直接开战（右下「准备战斗！」）也能接住：挂了作战开始 / 编队 / 跳过对话 / 战斗完成，timeout 放宽到 5 分钟；之后接商店的话交给「商店_厄愿潮声」（测试发现商店页也满足入口条件）。挂在「事件确定」「特殊事件确定」next 的最后（已知事件都在它前面）。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [
-                                    632,
-                                    74,
-                                    443,
-                                    104
-                                ],
-                                "expected": [
-                                    ".{2,}"
-                                ]
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [
-                                    1017,
-                                    621,
-                                    213,
-                                    66
-                                ],
-                                "expected": [
-                                    ".{2,}"
-                                ]
-                            }
-                        }
-                    }
-                ]
-            }
-        },
-        "timeout": 300000,
-        "rate_limit": 0,
-        "next": [
-            "事件完成_厄愿潮声",
-            "战斗完成_厄愿潮声",
-            "战斗失败_厄愿潮声",
-            "[JumpBack]选择宝箱奖励_厄愿潮声",
-            "[JumpBack]点击藏品_厄愿潮声",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]商店_厄愿潮声",
-            "[JumpBack]跳过战斗对话",
-            "[JumpBack]战斗中",
-            "[JumpBack]未选人_寒境曙光",
-            "[JumpBack]作战开始",
-            "[JumpBack]关闭编队窗口_厄愿潮声",
-            "[JumpBack]载入中",
-            "[JumpBack]未知事件_离开选项_厄愿潮声",
-            "[JumpBack]未知事件_第一个选项_厄愿潮声",
-            "[JumpBack]未知事件_右下按钮_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]确定"
-        ]
-    },
-    "未知事件_离开选项_厄愿潮声": {
-        "doc": "选项里有「离开」（或「该走了」：鲨鲨置物箱的「感觉不值，该走了」）就选它（最稳妥）。点完直接按右下按钮：选项文字点完还在，回到列表再判断会一直重复点。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    740,
-                    300,
-                    540,
-                    320
-                ],
-                "expected": [
-                    "离开",
-                    "该走了"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "未知事件_右下按钮_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "未知事件_第一个选项_厄愿潮声": {
-        "doc": "没有「离开」就选最上面一项（按纵向排序取第一个）。点完直接按右下按钮。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    740,
-                    300,
-                    540,
-                    320
-                ],
-                "expected": [
-                    ".{3,}"
-                ],
-                "order_by": "Vertical",
-                "index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "未知事件_右下按钮_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "未知事件_右下按钮_厄愿潮声": {
-        "doc": "事件右下角的按钮（下定决心 / 继续 / 继续旅途 / 收下… / 离开…），有字就点。",
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    ".{2,}"
-                ]
-            }
-        },
-        "pre_delay": 500,
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "悠久之歌_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "悠久之歌"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]悠久之歌_对话1",
-            "[JumpBack]悠久之歌_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.悠久之歌_厄愿潮声"
-        }
-    },
-    "悠久之歌_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "不妨听听"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "悠久之歌_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "招募同伴"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_wait_freezes": {
-            "time": 500
-        }
-    },
-    "鲨鲨置物箱_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "鲨鲨置物箱"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]鲨鲨置物箱_对话1",
-            "[JumpBack]鲨鲨置物箱_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.鲨鲨置物箱_厄愿潮声"
-        }
-    },
-    "鲨鲨置物箱_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "感觉不值"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "鲨鲨置物箱_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "名为知识的诅咒_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": [
-                    "“知识”",
-                    "的诅咒"
-                ]
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]名为知识的诅咒_对话1",
-            "[JumpBack]名为知识的诅咒_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.名为知识的诅咒_厄愿潮声"
-        }
-    },
-    "名为知识的诅咒_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "无视并离开"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "名为知识的诅咒_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "集市_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "集市"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]集市_对话1",
-            "[JumpBack]集市_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.集市_厄愿潮声"
-        }
-    },
-    "集市_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    699,
-                    518,
-                    250,
-                    133
-                ],
-                "expected": [
-                    "离开这里",
-                    "继续旅途"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "集市_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "废弃庭院_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "废弃庭院"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]废弃庭院_对话1",
-            "[JumpBack]废弃庭院_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.废弃庭院_厄愿潮声"
-        }
-    },
-    "废弃庭院_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "探索储藏室"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "废弃庭院_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收入"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "恶魔配方_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "配方"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]恶魔配方_对话1",
-            "[JumpBack]恶魔配方_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.恶魔配方_厄愿潮声"
-        }
-    },
-    "恶魔配方_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "带走古"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "恶魔配方_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收获满满"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "军备库_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "军备库"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]军备库_对话2",
-            "[JumpBack]军备库_对话1",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.军备库_厄愿潮声"
-        }
-    },
-    "军备库_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": [
-                    "选择搜刮秘血"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "军备库_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "打开箱子",
-                    "收集秘血"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "迷雾之梦_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "迷雾之梦"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]迷雾之梦_对话1",
-            "[JumpBack]迷雾之梦_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.迷雾之梦_厄愿潮声"
-        }
-    },
-    "迷雾之梦_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": [
-                    "停在原地",
-                    "什么也不做"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "迷雾之梦_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "醒来"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "旅行剧团_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "旅行剧团"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]旅行剧团_对话1",
-            "[JumpBack]旅行剧团_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.旅行剧团_厄愿潮声"
-        }
-    },
-    "旅行剧团_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "你对剧目毫无兴趣"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "旅行剧团_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "返乡者_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "返乡者"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]返乡者_对话1",
-            "[JumpBack]返乡者_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.返乡者_厄愿潮声"
-        }
-    },
-    "返乡者_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "与他告别"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "返乡者_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "命运前路_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "命运前路"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]命运前路_对话1",
-            "[JumpBack]命运前路_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.命运前路_厄愿潮声"
-        }
-    },
-    "命运前路_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": [
-                    "接受占卜",
-                    "随便抽一张"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "命运前路_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收集物品"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "领取人物_厄愿潮声",
-            "意外点击_羁绊选择",
-            "空任务"
-        ]
-    },
-    "拾荒者派对_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "拾荒者派对"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]拾荒者派对_对话1",
-            "[JumpBack]拾荒者派对_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.拾荒者派对_厄愿潮声"
-        }
-    },
-    "拾荒者派对_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "还是算了"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "拾荒者派对_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "名为禁忌的睿智_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": [
-                    "“禁忌”",
-                    "的睿智"
-                ],
-                "replace": [
-                    [
-                        "餐",
-                        "智"
-                    ],
-                    [
-                        "香",
-                        "智"
-                    ]
-                ]
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]名为禁忌的睿智_对话1",
-            "[JumpBack]名为禁忌的睿智_对话2"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.名为禁忌的睿智_厄愿潮声"
-        }
-    },
-    "名为禁忌的睿智_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "取走诅咒的古籍"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "名为禁忌的睿智_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收下古籍"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "遗骨之滨_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "遗骨之滨"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]遗骨之滨_对话1",
-            "[JumpBack]遗骨之滨_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.遗骨之滨_厄愿潮声"
-        }
-    },
-    "遗骨之滨_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "探索周围"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "遗骨之滨_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收集物资"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "柯蕾多尔的馈赠_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "蕾多尔的馈赠"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]柯雷多尔的馈赠_对话1",
-            "[JumpBack]柯雷多尔的馈赠_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.柯蕾多尔的馈赠_厄愿潮声"
-        }
-    },
-    "柯雷多尔的馈赠_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "收下赠礼"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "柯雷多尔的馈赠_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收下礼物"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "街头艺人_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "街头艺人"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]街头艺人_对话1",
-            "[JumpBack]街头艺人_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.街头艺人_厄愿潮声"
-        }
-    },
-    "街头艺人_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "对猜谜没有兴趣"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "街头艺人_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "离开这里"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "失败者_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "失败者"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]失败者_对话1",
-            "[JumpBack]失败者_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.失败者_厄愿潮声"
-        }
-    },
-    "失败者_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "收下他的遗物"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "继承意志_厄愿潮声"
-        ]
-    },
-    "继承意志_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1034,
-                    585,
-                    212,
-                    135
-                ],
-                "expected": "继承"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "失败者_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "欢乐时光_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "欢乐时光"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]欢乐时光_对话1",
-            "[JumpBack]欢乐时光_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.欢乐时光_厄愿潮声"
-        }
-    },
-    "欢乐时光_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "尽情豪饮"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "欢乐时光_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "招募同伴"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "谨听忠告_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    607,
-                    107,
-                    188,
-                    138
-                ],
-                "expected": "要塞中"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]谨听忠告_对话1",
-            "[JumpBack]谨听忠告_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.谨听忠告_厄愿潮声"
-        }
-    },
-    "谨听忠告_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "招募更多同伴"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "谨听忠告_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "继续",
-                    "招募同伴"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "禁忌教堂_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "^禁忌教堂$"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]禁忌教堂_对话1",
-            "[JumpBack]禁忌教堂_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.禁忌教堂_厄愿潮声"
-        }
-    },
-    "禁忌教堂_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "还是算了"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "禁忌教堂_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "离开这里"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "被完成的谜题_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "被完成的谜题"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]被完成的谜题_对话1",
-            "[JumpBack]被完成的谜题_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.被完成的谜题_厄愿潮声"
-        }
-    },
-    "被完成的谜题_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "取走权杖"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "被完成的谜题_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "取走圣器"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "藏书库_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "藏书库"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]藏书库_对话1",
-            "[JumpBack]藏书库_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.藏书库_厄愿潮声"
-        }
-    },
-    "藏书库_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "阅读古早民间的童话"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "藏书库_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收下物品"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "另一面圆桌_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "另一面圆桌"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]另一面圆桌_对话1",
-            "[JumpBack]另一面圆桌_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.另一面圆桌_厄愿潮声"
-        }
-    },
-    "另一面圆桌_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "拒绝变格"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "另一面圆桌_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "离开这里"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "恶魔传说_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "传说"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]恶魔传说_对话1",
-            "[JumpBack]恶魔传说_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.恶魔传说_厄愿潮声"
-        }
-    },
-    "恶魔传说_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "默默记下故事"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "恶魔传说_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "收获满满"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "许愿之井_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "许愿之井"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]许愿之井_对话1",
-            "[JumpBack]许愿之井_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.许愿之井_厄愿潮声"
-        }
-    },
-    "许愿之井_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "看就是骗人的把戏"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "许愿之井_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": "继续旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "迷途之子_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "迷途之子"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]迷途之子_对话1",
-            "[JumpBack]迷途之子_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.迷途之子_厄愿潮声"
-        }
-    },
-    "迷途之子_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "无视并离开"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "迷途之子_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "离开",
-                    "继续旅途"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "阵营冲突_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "阵营冲突"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]阵营冲突_对话1",
-            "[JumpBack]阵营冲突_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.阵营冲突_厄愿潮声"
-        }
-    },
-    "阵营冲突_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    708,
-                    251,
-                    364,
-                    387
-                ],
-                "expected": "就此离开"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "阵营冲突_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "继续",
-                    "离开"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "珠宝猎人_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    632,
-                    74,
-                    443,
-                    104
-                ],
-                "expected": "珠宝猎人"
-            }
-        },
-        "next": [
-            "事件完成_厄愿潮声",
-            "[JumpBack]确定",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]珠宝猎人_对话1",
-            "[JumpBack]珠宝猎人_对话2",
-            "[JumpBack]点击藏品_厄愿潮声"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.珠宝猎人_厄愿潮声"
-        }
-    },
-    "珠宝猎人_对话1": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    649,
-                    538,
-                    431,
-                    115
-                ],
-                "expected": "表示自己没有宝石"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "下定决心_厄愿潮声",
-            "空任务"
-        ]
-    },
-    "珠宝猎人_对话2": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1017,
-                    621,
-                    213,
-                    66
-                ],
-                "expected": [
-                    "离开",
-                    "继续"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    }
-}
+// 厄愿潮声 · 事件
+// 地图上的对话 / 特殊事件卡与各事件对话选项（XX_对话1、XX_对话2）、
+// 事件奖励关页，以及「未知事件」兜底。
+{
+    "特殊事件_厄愿潮声": {
+        "desc": "点击前等 1.5 秒：刚回到地图时卡片还在入场，太早点游戏不响应，卡片没选中就一直等「确认选择」（2026-12-10 实测 14:50 战斗卡、15:13 对话卡）。点完再等 1 秒让「确认选择」先出来；还没出来、卡片图标还在就再点一次：next 末尾直接跳回自己，不用 [JumpBack]（2026-12-10 16:20 嵌套后打完战斗回到外层，一直等「战斗完成」卡住）。",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    228,
+                    120,
+                    963,
+                    131
+                ],
+                "template": [
+                    "厄愿潮声/特殊事件.png"
+                ],
+                "green_mask": true
+            }
+        },
+        "pre_delay": 1500,
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "特殊事件确定",
+            "特殊事件_厄愿潮声"
+        ]
+    },
+    "对话事件_厄愿潮声": {
+        "desc": "点击前等 1.5 秒：刚回到地图时卡片还在入场，太早点游戏不响应，卡片没选中就一直等「确认选择」（2026-12-10 实测 14:50 战斗卡、15:13 对话卡）。点完再等 1 秒让「确认选择」先出来；还没出来、卡片图标还在就再点一次：next 末尾直接跳回自己，不用 [JumpBack]（2026-12-10 16:20 嵌套后打完战斗回到外层，一直等「战斗完成」卡住）。",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    228,
+                    120,
+                    963,
+                    131
+                ],
+                "template": [
+                    "厄愿潮声/文字事件.png"
+                ],
+                "green_mask": true
+            }
+        },
+        "pre_delay": 1500,
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "事件确定",
+            "对话事件_厄愿潮声"
+        ]
+    },
+    "事件确定": {
+        "desc": "只认刚点的那张卡正下方的「确认选择」（2026-12-10 16:44：别的卡默认选中时，原来的「进入战斗」会点到那张卡的确认选择）。找不到就不确认，由事件节点 next 末尾的自己再点一次目标卡片。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "对话事件_厄愿潮声",
+                "roi_offset": [
+                    15,
+                    290,
+                    125,
+                    30
+                ],
+                "expected": [
+                    "确认选择"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000
+        },
+        "next": [
+            "布道者_厄愿潮声",
+            "悠久之歌_厄愿潮声",
+            "鲨鲨置物箱_厄愿潮声",
+            "名为知识的诅咒_厄愿潮声",
+            "集市_厄愿潮声",
+            "废弃庭院_厄愿潮声",
+            "恶魔配方_厄愿潮声",
+            "军备库_厄愿潮声",
+            "迷雾之梦_厄愿潮声",
+            "旅行剧团_厄愿潮声",
+            "返乡者_厄愿潮声",
+            "命运前路_厄愿潮声",
+            "拾荒者派对_厄愿潮声",
+            "名为禁忌的睿智_厄愿潮声",
+            "遗骨之滨_厄愿潮声",
+            "柯蕾多尔的馈赠_厄愿潮声",
+            "街头艺人_厄愿潮声",
+            "失败者_厄愿潮声",
+            "欢乐时光_厄愿潮声",
+            "藏书库_厄愿潮声",
+            "被完成的谜题_厄愿潮声",
+            "恶魔传说_厄愿潮声",
+            "许愿之井_厄愿潮声",
+            "迷途之子_厄愿潮声",
+            "阵营冲突_厄愿潮声",
+            "珠宝猎人_厄愿潮声",
+            "谨听忠告_厄愿潮声",
+            "苦战之后_厄愿潮声",
+            "无之烙印_厄愿潮声",
+            "旅途结束之前_厄愿潮声",
+            "未知事件_厄愿潮声",
+            "事件确定"
+        ]
+    },
+    "特殊事件确定": {
+        "desc": "只认刚点的那张卡正下方的「确认选择」（2026-12-10 16:44：别的卡默认选中时，原来的「进入战斗」会点到那张卡的确认选择）。找不到就不确认，由事件节点 next 末尾的自己再点一次目标卡片。特殊事件卡片（禁忌教堂 / 另一面圆桌）的「确认选择」。卡片展开动画没结束时点击会被忽略（2026-12-10 实测点中卡片 0.65 秒后点，没反应，20 秒后退回主菜单），所以先等 1 秒；没进事件就再点，直到成功（不用 max_hit：它按整个任务累计）。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "特殊事件_厄愿潮声",
+                "roi_offset": [
+                    15,
+                    290,
+                    125,
+                    30
+                ],
+                "expected": [
+                    "确认选择"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000
+        },
+        "pre_delay": 1000,
+        "next": [
+            "禁忌教堂_厄愿潮声",
+            "另一面圆桌_厄愿潮声",
+            "未知事件_厄愿潮声",
+            "特殊事件确定"
+        ]
+    },
+    "下定决心_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1034,
+                    585,
+                    212,
+                    135
+                ],
+                "expected": "下定决心"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "事件完成_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1022,
+                    600,
+                    225,
+                    83
+                ],
+                "expected": "第[一二三四五六七八九十百千]+章"
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "关闭事件奖励_厄愿潮声",
+            "事件完成_二次确认_厄愿潮声"
+        ]
+    },
+    "关闭事件奖励_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "获得奖励_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    600,
+                    80
+                ]
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声"
+        ]
+    },
+    "事件完成_二次确认_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1022,
+                    600,
+                    225,
+                    83
+                ],
+                "expected": "第[一二三四五六七八九十百千]+章"
+            }
+        },
+        "next": [
+            "关闭事件奖励_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "布道者_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "布道者"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]布道者_对话1",
+            "[JumpBack]布道者_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.布道者_厄愿潮声"
+        }
+    },
+    "布道者_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "选择秘血"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "布道者_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收下物资"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "苦战之后_厄愿潮声": {
+        "doc": "打完第三章 BOSS 后的对话事件：选「进入隧道（继续旅途）」→ 下定决心 → 「继续旅途」→ 第四章开场「点击继续」→ 回到地图（事件完成）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    636,
+                    135,
+                    523,
+                    83
+                ],
+                "expected": [
+                    "苦战之后",
+                    "守护者的气息已消失殆尽"
+                ]
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]苦战之后_继续_厄愿潮声",
+            "[JumpBack]苦战之后_进入隧道_厄愿潮声",
+            "[JumpBack]下定决心_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]确定"
+        ]
+    },
+    "苦战之后_继续_厄愿潮声": {
+        "doc": "入海口画面右下角的「继续」/「继续旅途」。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "继续"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "苦战之后_进入隧道_厄愿潮声": {
+        "doc": "选项「进入隧道（继续旅途）」",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": [
+                    "进入隧道"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "无之烙印_厄愿潮声": {
+        "doc": "第四章事件「无之烙印」：选「接受烙印」→ 下定决心 → 「吸收烙印」拿到五星秘藏品「无之烙印」→ 回地图（事件完成）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "无之烙印"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]无之烙印_吸收_厄愿潮声",
+            "[JumpBack]无之烙印_接受_厄愿潮声",
+            "[JumpBack]下定决心_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]确定"
+        ]
+    },
+    "无之烙印_接受_厄愿潮声": {
+        "doc": "选项「接受烙印」。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": [
+                    "接受烙印"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "无之烙印_吸收_厄愿潮声": {
+        "doc": "右下角「吸收烙印」。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "吸收烙印"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "旅途结束之前_厄愿潮声": {
+        "doc": "第四章事件「在旅途结束之前……」（说话人柯蕾多尔，2026-12-10 用户截图 40–42）：选项「收下馈赠」→ 下定决心 → 右下「收下馈赠」→「请选择宝箱奖励」选藏品 → 回地图（事件完成）。第二屏没有标题，柯蕾多尔在「苦战之后」也出现，所以入口认 标题，或 说话人 + 右下「收下馈赠」。",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    632,
+                                    74,
+                                    443,
+                                    104
+                                ],
+                                "expected": "旅途结束之前"
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": [
+                                    {
+                                        "recognition": {
+                                            "type": "OCR",
+                                            "param": {
+                                                "roi": [
+                                                    10,
+                                                    545,
+                                                    300,
+                                                    55
+                                                ],
+                                                "expected": "柯蕾多尔"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "recognition": {
+                                            "type": "OCR",
+                                            "param": {
+                                                "roi": [
+                                                    1017,
+                                                    621,
+                                                    213,
+                                                    66
+                                                ],
+                                                "expected": "收下馈赠"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]选择宝箱奖励_厄愿潮声",
+            "[JumpBack]点击藏品_厄愿潮声",
+            "[JumpBack]旅途结束之前_收下_厄愿潮声",
+            "[JumpBack]旅途结束之前_选项_厄愿潮声",
+            "[JumpBack]下定决心_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]确定"
+        ]
+    },
+    "旅途结束之前_选项_厄愿潮声": {
+        "doc": "选项「收下馈赠」（只有这一项）。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    420
+                ],
+                "expected": [
+                    "收下馈赠"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "旅途结束之前_收下_厄愿潮声": {
+        "doc": "右下角「收下馈赠」。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "收下馈赠"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "未知事件_厄愿潮声": {
+        "doc": "通用兜底：作者 / 我们都没处理的事件（2026-12-10 第四章「最终医疗」「加冕者雕像」都因此 20 秒超时丢局）。事件标题区有字 + 右下角有按钮就进来：有「离开」选项选离开，否则选最上面一项，然后一路点右下按钮，回地图为止。事件里直接开战（右下「准备战斗！」）也能接住：挂了作战开始 / 编队 / 跳过对话 / 战斗完成，timeout 放宽到 5 分钟；之后接商店的话交给「商店_厄愿潮声」（测试发现商店页也满足入口条件）。挂在「事件确定」「特殊事件确定」next 的最后（已知事件都在它前面）。",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    632,
+                                    74,
+                                    443,
+                                    104
+                                ],
+                                "expected": [
+                                    ".{2,}"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    1017,
+                                    621,
+                                    213,
+                                    66
+                                ],
+                                "expected": [
+                                    ".{2,}"
+                                ]
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "timeout": 300000,
+        "rate_limit": 0,
+        "next": [
+            "事件完成_厄愿潮声",
+            "战斗完成_厄愿潮声",
+            "战斗失败_厄愿潮声",
+            "[JumpBack]选择宝箱奖励_厄愿潮声",
+            "[JumpBack]点击藏品_厄愿潮声",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]商店_厄愿潮声",
+            "[JumpBack]跳过战斗对话",
+            "[JumpBack]战斗中",
+            "[JumpBack]未选人_寒境曙光",
+            "[JumpBack]作战开始",
+            "[JumpBack]关闭编队窗口_厄愿潮声",
+            "[JumpBack]载入中",
+            "[JumpBack]未知事件_离开选项_厄愿潮声",
+            "[JumpBack]未知事件_第一个选项_厄愿潮声",
+            "[JumpBack]未知事件_右下按钮_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]确定"
+        ]
+    },
+    "未知事件_离开选项_厄愿潮声": {
+        "doc": "选项里有「离开」（或「该走了」：鲨鲨置物箱的「感觉不值，该走了」）就选它（最稳妥）。点完直接按右下按钮：选项文字点完还在，回到列表再判断会一直重复点。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    740,
+                    300,
+                    540,
+                    320
+                ],
+                "expected": [
+                    "离开",
+                    "该走了"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "未知事件_右下按钮_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "未知事件_第一个选项_厄愿潮声": {
+        "doc": "没有「离开」就选最上面一项（按纵向排序取第一个）。点完直接按右下按钮。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    740,
+                    300,
+                    540,
+                    320
+                ],
+                "expected": [
+                    ".{3,}"
+                ],
+                "order_by": "Vertical",
+                "index": 0
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "未知事件_右下按钮_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "未知事件_右下按钮_厄愿潮声": {
+        "doc": "事件右下角的按钮（下定决心 / 继续 / 继续旅途 / 收下… / 离开…），有字就点。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    ".{2,}"
+                ]
+            }
+        },
+        "pre_delay": 500,
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "悠久之歌_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "悠久之歌"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]悠久之歌_对话1",
+            "[JumpBack]悠久之歌_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.悠久之歌_厄愿潮声"
+        }
+    },
+    "悠久之歌_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "不妨听听"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "悠久之歌_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "招募同伴"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500
+        }
+    },
+    "鲨鲨置物箱_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "鲨鲨置物箱"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]鲨鲨置物箱_对话1",
+            "[JumpBack]鲨鲨置物箱_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.鲨鲨置物箱_厄愿潮声"
+        }
+    },
+    "鲨鲨置物箱_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "感觉不值"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "鲨鲨置物箱_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "名为知识的诅咒_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": [
+                    "“知识”",
+                    "的诅咒"
+                ]
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]名为知识的诅咒_对话1",
+            "[JumpBack]名为知识的诅咒_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.名为知识的诅咒_厄愿潮声"
+        }
+    },
+    "名为知识的诅咒_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "无视并离开"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "名为知识的诅咒_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "集市_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "集市"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]集市_对话1",
+            "[JumpBack]集市_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.集市_厄愿潮声"
+        }
+    },
+    "集市_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    699,
+                    518,
+                    250,
+                    133
+                ],
+                "expected": [
+                    "离开这里",
+                    "继续旅途"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "集市_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "废弃庭院_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "废弃庭院"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]废弃庭院_对话1",
+            "[JumpBack]废弃庭院_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.废弃庭院_厄愿潮声"
+        }
+    },
+    "废弃庭院_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "探索储藏室"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "废弃庭院_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "恶魔配方_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "配方"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]恶魔配方_对话1",
+            "[JumpBack]恶魔配方_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.恶魔配方_厄愿潮声"
+        }
+    },
+    "恶魔配方_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "带走古"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "恶魔配方_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收获满满"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "军备库_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "军备库"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]军备库_对话2",
+            "[JumpBack]军备库_对话1",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.军备库_厄愿潮声"
+        }
+    },
+    "军备库_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": [
+                    "选择搜刮秘血"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "军备库_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "打开箱子",
+                    "收集秘血"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "迷雾之梦_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "迷雾之梦"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]迷雾之梦_对话1",
+            "[JumpBack]迷雾之梦_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.迷雾之梦_厄愿潮声"
+        }
+    },
+    "迷雾之梦_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": [
+                    "停在原地",
+                    "什么也不做"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "迷雾之梦_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "醒来"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "旅行剧团_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "旅行剧团"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]旅行剧团_对话1",
+            "[JumpBack]旅行剧团_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.旅行剧团_厄愿潮声"
+        }
+    },
+    "旅行剧团_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "你对剧目毫无兴趣"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "旅行剧团_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "返乡者_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "返乡者"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]返乡者_对话1",
+            "[JumpBack]返乡者_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.返乡者_厄愿潮声"
+        }
+    },
+    "返乡者_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "与他告别"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "返乡者_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "命运前路_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "命运前路"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]命运前路_对话1",
+            "[JumpBack]命运前路_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.命运前路_厄愿潮声"
+        }
+    },
+    "命运前路_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": [
+                    "接受占卜",
+                    "随便抽一张"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "命运前路_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收集物品"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "领取人物_厄愿潮声",
+            "意外点击_羁绊选择",
+            "空任务"
+        ]
+    },
+    "拾荒者派对_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "拾荒者派对"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]拾荒者派对_对话1",
+            "[JumpBack]拾荒者派对_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.拾荒者派对_厄愿潮声"
+        }
+    },
+    "拾荒者派对_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "还是算了"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "拾荒者派对_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "名为禁忌的睿智_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": [
+                    "“禁忌”",
+                    "的睿智"
+                ],
+                "replace": [
+                    [
+                        "餐",
+                        "智"
+                    ],
+                    [
+                        "香",
+                        "智"
+                    ]
+                ]
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]名为禁忌的睿智_对话1",
+            "[JumpBack]名为禁忌的睿智_对话2"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.名为禁忌的睿智_厄愿潮声"
+        }
+    },
+    "名为禁忌的睿智_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "取走诅咒的古籍"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "名为禁忌的睿智_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收下古籍"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "遗骨之滨_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "遗骨之滨"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]遗骨之滨_对话1",
+            "[JumpBack]遗骨之滨_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.遗骨之滨_厄愿潮声"
+        }
+    },
+    "遗骨之滨_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "探索周围"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "遗骨之滨_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收集物资"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "柯蕾多尔的馈赠_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "蕾多尔的馈赠"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]柯雷多尔的馈赠_对话1",
+            "[JumpBack]柯雷多尔的馈赠_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.柯蕾多尔的馈赠_厄愿潮声"
+        }
+    },
+    "柯雷多尔的馈赠_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "收下赠礼"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "柯雷多尔的馈赠_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收下礼物"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "街头艺人_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "街头艺人"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]街头艺人_对话1",
+            "[JumpBack]街头艺人_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.街头艺人_厄愿潮声"
+        }
+    },
+    "街头艺人_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "对猜谜没有兴趣"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "街头艺人_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "离开这里"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "失败者_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "失败者"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]失败者_对话1",
+            "[JumpBack]失败者_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.失败者_厄愿潮声"
+        }
+    },
+    "失败者_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "收下他的遗物"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "继承意志_厄愿潮声"
+        ]
+    },
+    "继承意志_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1034,
+                    585,
+                    212,
+                    135
+                ],
+                "expected": "继承"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "失败者_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "欢乐时光_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "欢乐时光"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]欢乐时光_对话1",
+            "[JumpBack]欢乐时光_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.欢乐时光_厄愿潮声"
+        }
+    },
+    "欢乐时光_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "尽情豪饮"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "欢乐时光_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "招募同伴"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "谨听忠告_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    607,
+                    107,
+                    188,
+                    138
+                ],
+                "expected": "要塞中"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]谨听忠告_对话1",
+            "[JumpBack]谨听忠告_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.谨听忠告_厄愿潮声"
+        }
+    },
+    "谨听忠告_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "招募更多同伴"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "谨听忠告_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "继续",
+                    "招募同伴"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "禁忌教堂_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "^禁忌教堂$"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]禁忌教堂_对话1",
+            "[JumpBack]禁忌教堂_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.禁忌教堂_厄愿潮声"
+        }
+    },
+    "禁忌教堂_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "还是算了"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "禁忌教堂_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "离开这里"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "被完成的谜题_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "被完成的谜题"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]被完成的谜题_对话1",
+            "[JumpBack]被完成的谜题_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.被完成的谜题_厄愿潮声"
+        }
+    },
+    "被完成的谜题_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "取走权杖"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "被完成的谜题_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "取走圣器"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "藏书库_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "藏书库"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]藏书库_对话1",
+            "[JumpBack]藏书库_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.藏书库_厄愿潮声"
+        }
+    },
+    "藏书库_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "阅读古早民间的童话"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "藏书库_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收下物品"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "另一面圆桌_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "另一面圆桌"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]另一面圆桌_对话1",
+            "[JumpBack]另一面圆桌_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.另一面圆桌_厄愿潮声"
+        }
+    },
+    "另一面圆桌_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "拒绝变格"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "另一面圆桌_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "离开这里"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "恶魔传说_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "传说"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]恶魔传说_对话1",
+            "[JumpBack]恶魔传说_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.恶魔传说_厄愿潮声"
+        }
+    },
+    "恶魔传说_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "默默记下故事"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "恶魔传说_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "收获满满"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "许愿之井_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "许愿之井"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]许愿之井_对话1",
+            "[JumpBack]许愿之井_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.许愿之井_厄愿潮声"
+        }
+    },
+    "许愿之井_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "看就是骗人的把戏"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "许愿之井_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": "继续旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "迷途之子_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "迷途之子"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]迷途之子_对话1",
+            "[JumpBack]迷途之子_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.迷途之子_厄愿潮声"
+        }
+    },
+    "迷途之子_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "无视并离开"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "迷途之子_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "离开",
+                    "继续旅途"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "阵营冲突_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "阵营冲突"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]阵营冲突_对话1",
+            "[JumpBack]阵营冲突_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.阵营冲突_厄愿潮声"
+        }
+    },
+    "阵营冲突_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    708,
+                    251,
+                    364,
+                    387
+                ],
+                "expected": "就此离开"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "阵营冲突_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "继续",
+                    "离开"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "珠宝猎人_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    632,
+                    74,
+                    443,
+                    104
+                ],
+                "expected": "珠宝猎人"
+            }
+        },
+        "next": [
+            "事件完成_厄愿潮声",
+            "[JumpBack]确定",
+            "[JumpBack]领取人物_厄愿潮声",
+            "[JumpBack]意外点击_羁绊选择",
+            "[JumpBack]领取藏品_厄愿潮声",
+            "[JumpBack]关闭奖励_厄愿潮声",
+            "[JumpBack]珠宝猎人_对话1",
+            "[JumpBack]珠宝猎人_对话2",
+            "[JumpBack]点击藏品_厄愿潮声"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.珠宝猎人_厄愿潮声"
+        }
+    },
+    "珠宝猎人_对话1": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    649,
+                    538,
+                    431,
+                    115
+                ],
+                "expected": "表示自己没有宝石"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "下定决心_厄愿潮声",
+            "空任务"
+        ]
+    },
+    "珠宝猎人_对话2": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1017,
+                    621,
+                    213,
+                    66
+                ],
+                "expected": [
+                    "离开",
+                    "继续"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    }
+}

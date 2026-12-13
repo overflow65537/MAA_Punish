@@ -2,21 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import re
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-R2 = ROOT / "resource/base/pipeline/Roguelike_2"
+from test_support.r2_pipeline import locale_r2_nodes, r2_nodes
 
 
 def _nodes() -> dict:
-    nodes: dict = {}
-    for name in ("Roguelike_2.jsonc", "Roguelike_2_Event.jsonc"):
-        nodes.update(json.loads((R2 / name).read_text(encoding="utf-8")))
-    return nodes
+    return r2_nodes()
 
 
 def test_shop_card_waits_and_retries_like_other_cards():
@@ -45,8 +39,7 @@ def test_locale_overlays_also_reject_shark_box_card():
     # 两种写法都要认：嵌套 recognition.param.expected，以及节点级扁平 expected。
     cases = {"ja_JP": ("シャメのロッカー", "シャメ特売"), "zh_TW": ("鯊鯊置物箱", "鯊鯊特賣")}
     for locale, (box_name, shop_name) in cases.items():
-        path = ROOT / "resource" / locale / "pipeline/Roguelike_2/Roguelike_2.jsonc"
-        node = json.loads(path.read_text(encoding="utf-8"))["商店事件_厄愿潮声"]
+        node = locale_r2_nodes(locale)["商店事件_厄愿潮声"]
         raw = node.get("expected") or node["recognition"]["param"]["expected"]
         expected = [raw] if isinstance(raw, str) else raw
         assert not any(re.search(p, box_name) for p in expected), (locale, box_name)

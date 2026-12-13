@@ -6,9 +6,9 @@ v3.14.1 起「进入战斗_厄愿潮声」点完「确认选择」后只等「�
 「进入战斗」要能同时接住这两种画面（2026-12-11 13:04 实测：第三章 BOSS 因此被放弃）。
 
 按 #226 评审意见重构：原来开关把 BOSS 战 / 进入战斗的 next 整段复制进
-tasks/厄愿潮声.json，拓扑散落在 interface 侧。现在两条路都写在
-Roguelike_2.jsonc 里，下拉框只翻三个节点的 enabled ——
-这样 next 只有一份，关掉时被 next 跳过，等于没挂。
+tasks/厄愿潮声.json，拓扑散落在 interface 侧。现在两条路都写在 pipeline 里
+（`Roguelike_2_Battle.jsonc`，入口/主循环在 `Roguelike_2.jsonc`），下拉框只翻三个节点的
+enabled —— 这样 next 只有一份，关掉时被 next 跳过，等于没挂。
 
 默认档「尝试通关」（打 BOSS）：pipeline 里三个节点 enabled=true，
 选「只刷第一幕」时这一档才显式把它们关掉。
@@ -21,10 +21,11 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from test_support.r2_pipeline import R2_DIR, r2_nodes
+
 ROOT = Path(__file__).resolve().parents[2]
 TASK = ROOT / "tasks" / "厄愿潮声.json"
-PIPELINE = ROOT / "resource" / "base" / "pipeline" / "Roguelike_2" / "Roguelike_2.jsonc"
-PIPELINE_DIR = PIPELINE.parents[1]
+PIPELINE_DIR = R2_DIR.parent
 I18N = ("zh_cn", "zh_tw", "en_us", "ja_jp")
 
 OPTION = "厄愿潮声刷取策略"
@@ -36,7 +37,7 @@ GATE_NODES = {"BOSS战_打通关_厄愿潮声", "终局_遵从_厄愿潮声", "B
 
 
 def _nodes() -> dict:
-    return json.loads(PIPELINE.read_text(encoding="utf-8"))
+    return r2_nodes()
 
 
 def _option() -> dict:

@@ -11,13 +11,10 @@ import json
 import re
 from pathlib import Path
 
+from test_support.r2_pipeline import r2_files
+
 PIPE = Path(__file__).resolve().parents[2] / "resource/base/pipeline"
-FILES = (
-    "Roguelike_2/Roguelike_2.jsonc",
-    "Roguelike_2/Roguelike_2_Event.jsonc",
-    "Roguelike_2/Roguelike_2_Collectible.jsonc",
-    "Auto_Battle/Team_Roster.jsonc",
-)
+FILES = (*r2_files(), "Auto_Battle/Team_Roster.jsonc")
 
 
 def _load(name: str) -> dict:
@@ -26,6 +23,8 @@ def _load(name: str) -> dict:
 
 
 def test_swipe_points_inside_screen():
+    # 厄愿潮声的节点按功能分在多个文件里：目录读空了说明拆分/改名把扫描清单弄丢了
+    assert r2_files(), "Roguelike_2 目录里没有 pipeline 文件"
     bad = []
     for name in FILES:
         # 文件被改名/挪走时这里必须炸，不能静默跳过——少扫一个文件等于少一张安全网

@@ -29,6 +29,12 @@
 | 寒境曙光 | `pipeline/Roguelike_4/` | `assets/tasks/寒境曙光.json` |
 | 神寂啟示錄 | `pipeline/Roguelike_5/` | `assets/tasks/神寂启示录.json` |
 
+### 厄願潮聲的檔案拆分
+
+`base/pipeline/Roguelike_2/` 已按「遊戲裡看到的那一屏」拆成多個檔案（入口與主循環 / 局外準備 / 招募 / 戰鬥 / 事件 / 商店 / 秘藏品），
+分工見該目錄的 `README.md`。本目錄的覆蓋請放**同名檔案**（例如 `Roguelike_2_Shop.jsonc`），
+不要全部塞回 `Roguelike_2.jsonc`。
+
 範例（難度覆蓋）：
 
 ```json

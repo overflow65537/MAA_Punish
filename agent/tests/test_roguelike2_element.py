@@ -7,10 +7,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-R2 = ROOT / "resource" / "base" / "pipeline" / "Roguelike_2"
+from test_support.r2_pipeline import r2_nodes
 
 RELIC_NODES = tuple(f"藏品文字_本属性_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
 ELEMENT_EXPECTED = {
@@ -35,10 +33,7 @@ NAME_ROI = [200, 288, 875, 42]
 
 
 def _nodes() -> dict:
-    nodes: dict = {}
-    for name in ("Roguelike_2.jsonc", "Roguelike_2_Event.jsonc", "Roguelike_2_Collectible.jsonc"):
-        nodes.update(json.loads((R2 / name).read_text(encoding="utf-8")))
-    return nodes
+    return r2_nodes()
 
 
 def _relic_override(element: str) -> dict:

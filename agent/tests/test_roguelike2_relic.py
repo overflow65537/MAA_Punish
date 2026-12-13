@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
-_R2_DIR = Path(__file__).resolve().parents[2] / "resource" / "base" / "pipeline" / "Roguelike_2"
+from test_support.r2_pipeline import r2_nodes
 
 
 def _r2_nodes() -> dict:
-    nodes: dict = {}
-    for name in ("Roguelike_2.jsonc", "Roguelike_2_Collectible.jsonc"):
-        nodes.update(json.loads((_R2_DIR / name).read_text(encoding="utf-8")))
-    return nodes
+    return r2_nodes()
 
 
 def test_pipeline_relic_order():

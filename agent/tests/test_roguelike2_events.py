@@ -2,22 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import re
-from pathlib import Path
 
 import pytest
 
-R2 = Path(__file__).resolve().parents[2] / "resource/base/pipeline/Roguelike_2"
+from test_support.r2_pipeline import r2_nodes
 
 NEW_EVENTS = ("苦战之后_厄愿潮声", "无之烙印_厄愿潮声", "旅途结束之前_厄愿潮声", "未知事件_厄愿潮声")
 
 
 def _nodes() -> dict:
-    nodes: dict = {}
-    for name in ("Roguelike_2.jsonc", "Roguelike_2_Event.jsonc"):
-        nodes.update(json.loads((R2 / name).read_text(encoding="utf-8")))
-    return nodes
+    return r2_nodes()
 
 
 def test_new_event_nodes_exist():
