@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from action.combat.core.provider import CombatCheck, EnemyBarReading
 from action.combat.core.session import CombatTask
 from action.combat.search import EnemySearcher
@@ -73,22 +75,21 @@ class TestEnemySearcher:
     def test_failure_pushes_notify(self):
         """搜不到敌人要往 UI 播一条；搜到则保持安静。"""
         combat = CombatTask(FakeContext(), _ScriptedCheck([]))
-        combat.SEARCH_GRACE_S = 0.0
         searcher = EnemySearcher(combat)
         searcher.MAX_TOTAL_S = 0.0  # 立刻超时
         combat.searcher = searcher
 
-        assert combat._search_enemy_if_needed() is False
+        assert combat._run_enemy_search() is False
         pushed = [p for p in combat.context.pipeline_overrides if "custom通知" in p]
         assert pushed, "失败时应通过 notify 推一条提示"
 
     def test_success_does_not_notify(self):
         combat = CombatTask(FakeContext(), _ScriptedCheck([True]))
-        combat.SEARCH_GRACE_S = 0.0
         searcher = EnemySearcher(combat)
+        searcher.PROBE_SETTLE_S = 0.0
         combat.searcher = searcher
 
-        assert combat._search_enemy_if_needed() is True
+        assert combat._run_enemy_search() is True
         assert not [p for p in combat.context.pipeline_overrides if "custom通知" in p]
 
     def test_turn_camera_every_n_rounds(self):
@@ -98,7 +99,7 @@ class TestEnemySearcher:
 
 
 class TestSearchGate:
-    """索敌门槛：敌方血条要连续丢够确认窗口，才会进索敌分支。"""
+    """索敌门槛：进战先照常打，整场见不到血条、攒满窗口才停手去搜。"""
 
     def test_gate_not_shorter_than_retreat_confirm(self):
         """窗口不能短于「敌人没了」的确认口径，否则换波空窗就会把索敌叫起来。"""
@@ -106,60 +107,58 @@ class TestSearchGate:
         assert combat.SEARCH_GRACE_S == 10.0
         assert combat.SEARCH_GRACE_S >= combat.ENEMY_GONE_CONFIRM_S
 
-    def test_bar_found_inside_window_skips_search(self):
-        """窗口内看见血条 → 正常开打，一下索敌都不点。"""
-        combat = CombatTask(FakeContext(), _ScriptedCheck([False, True]))
-        combat.SEARCH_GRACE_S = 0.5
-        searcher = EnemySearcher(combat)
-        searcher.MAX_TOTAL_S = 0.0
-        combat.searcher = searcher
-
-        assert combat._search_enemy_if_needed() is True
-        assert searcher.PROBE_ACT not in combat.context.actions
-
-    def test_window_elapses_without_bar_enters_search(self):
-        """整段窗口都没有血条 → 才进索敌分支。"""
+    def test_no_search_inside_window(self):
+        """窗口没用完：不搜，照常打。"""
         combat = CombatTask(FakeContext(), _ScriptedCheck([]))
-        combat.SEARCH_GRACE_S = 0.2
-        searcher = EnemySearcher(combat)
-        searcher.PROBE_SETTLE_S = 0.0
-        searcher.WALK_STEP_S = 0.02
-        searcher.MAX_TOTAL_S = 0.05
-        combat.searcher = searcher
-
-        assert combat._search_enemy_if_needed() is False
-        assert searcher.PROBE_ACT in combat.context.actions
-
-
-class TestEarlyProbe:
-    """窗口内不干等：进战一会儿还没见血条就原地点索敌（不前进），前进仍要等窗口用完。"""
-
-    def test_early_probe_finds_bar_without_walking(self):
-        """开场血条没出现 → 原地点一下索敌就锁到 → 直接开打，不走位。"""
-        combat = CombatTask(FakeContext(), _ScriptedCheck([False, True]))
         combat.SEARCH_GRACE_S = 5.0
-        combat.EARLY_PROBE_S = 0.0
-        searcher = EnemySearcher(combat)
-        searcher.PROBE_SETTLE_S = 0.0
-        combat.searcher = searcher
+        combat._combat_started_at = time.monotonic()
 
-        assert combat._search_enemy_if_needed() is True
-        assert combat.context.actions == [searcher.PROBE_ACT]
+        assert combat._should_search_enemy() is False
 
-    def test_early_probe_repeats_then_full_search_after_window(self):
-        """原地索敌一直没锁到 → 按间隔重复点，窗口用完才进带前进的搜索。"""
+    def test_search_after_window_without_bar(self):
+        """整场没见过血条、窗口用完 → 停手搜。"""
         combat = CombatTask(FakeContext(), _ScriptedCheck([]))
-        combat.SEARCH_GRACE_S = 0.5
-        combat.EARLY_PROBE_S = 0.0
-        combat.EARLY_PROBE_EVERY_S = 0.1
+        combat.SEARCH_GRACE_S = 0.0
+        combat._combat_started_at = time.monotonic()
+
+        assert combat._should_search_enemy() is True
+
+    def test_no_search_once_bar_seen(self):
+        """见过血条之后（清怪/换波）归 ENEMY_GONE_CONFIRM_S 管，这条不再触发。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        combat.SEARCH_GRACE_S = 0.0
+        combat._combat_started_at = time.monotonic()
+        combat._enemy_last_seen = time.monotonic()
+
+        assert combat._should_search_enemy() is False
+
+    def test_no_search_without_searcher(self):
+        """SEARCH_ENABLED 关掉时退回「只打不搜」。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        combat.SEARCH_GRACE_S = 0.0
+        combat._combat_started_at = time.monotonic()
+        combat.searcher = None
+
+        assert combat._should_search_enemy() is False
+
+    def test_no_search_when_bar_read_broken(self):
+        """血条识别本身在抛异常 → 这条轴不可信，别停手去搜。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([]))
+        combat.SEARCH_GRACE_S = 0.0
+        combat._combat_started_at = time.monotonic()
+        combat._enemy_bar_read_broken = True
+
+        assert combat._should_search_enemy() is False
+
+    def test_search_success_refreshes_ui_clock(self):
+        """搜索耗时不能算成「UI 丢失」——否则回循环第一个 tick 就退战。"""
+        combat = CombatTask(FakeContext(), _ScriptedCheck([True]))
         searcher = EnemySearcher(combat)
         searcher.PROBE_SETTLE_S = 0.0
-        searcher.WALK_STEP_S = 0.02
-        searcher.MAX_TOTAL_S = 0.05
         combat.searcher = searcher
+        combat._last_in_combat_time = time.monotonic() - 100.0
 
-        assert combat._search_enemy_if_needed() is False
-        actions = combat.context.actions
-        first_walk = actions.index(searcher.WALK_ACT)
-        early = actions[:first_walk]
-        assert len(early) >= 3 and set(early) == {searcher.PROBE_ACT}
+        assert combat._run_enemy_search() is True
+        assert combat._last_in_combat_time > time.monotonic() - 1.0
+        assert combat.combat_ui_visible is True
+
