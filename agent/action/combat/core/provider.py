@@ -292,11 +292,12 @@ class CombatCheck(BaseCombatCheck):
         if elapsed < self.ZERO_HP_RETREAT_AFTER_S:
             return True
 
-        logger.info(
-            "血量归零持续 %.1fs (阈值 %.1fs)，判定无法复活，退战",
+        logger.debug(
+            "血量归零计时 %.1fs ≥ 阈值 %.1fs",
             elapsed,
             self.ZERO_HP_RETREAT_AFTER_S,
         )
+        logger.info("角色阵亡，退出战斗")
         self._zero_hp_since = None
         return False
 

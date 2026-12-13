@@ -808,11 +808,12 @@ class CombatTask:
             ui_reason = ""
             lost_elapsed = time.monotonic() - self._last_in_combat_time
             if lost_elapsed >= self.combat_ui_lost_timeout:
-                self.logger.info(
-                    "战斗 UI 未命中超时 (%.1f/%.1fs)",
+                self.logger.debug(
+                    "战斗中模板 %.1fs 未命中 ≥ 阈值 %.1fs",
                     lost_elapsed,
                     self.combat_ui_lost_timeout,
                 )
+                self.logger.info("战斗界面已消失，退出战斗")
                 ui_reason = "combat_ui_lost"
 
         enemy_reason = self._check_enemy_axis()
@@ -889,11 +890,12 @@ class CombatTask:
         elapsed = time.monotonic() - self._enemy_last_seen
         if elapsed < self.enemy_gone_confirm_s:
             return ""
-        self.logger.info(
-            "敌方血条连续 %.1fs 未识别 (阈值 %.1fs)，判定敌人已清空",
+        self.logger.debug(
+            "敌方血条 %.1fs 没再出现 ≥ 确认窗口 %.1fs",
             elapsed,
             self.enemy_gone_confirm_s,
         )
+        self.logger.info("敌人已清空，退出战斗")
         return "enemy_gone"
 
     def _check_hard_limit(self) -> str:
@@ -973,11 +975,12 @@ class CombatTask:
 
         self._dodge_missing_ticks += 1
         if self._dodge_missing_ticks >= self.dodge_lost_ticks:
-            self.logger.info(
-                "闪避键连续 %d 个 tick 未识别 (阈值 %d)，判定战斗 UI 丢失",
+            self.logger.debug(
+                "闪避键连续 %d 个 tick 未命中 ≥ 阈值 %d",
                 self._dodge_missing_ticks,
                 self.dodge_lost_ticks,
             )
+            self.logger.info("战斗界面已消失，退出战斗")
             return "combat_ui_lost"
 
         role = self.get_current_role()
@@ -988,11 +991,12 @@ class CombatTask:
         if elapsed < self.idle_dodge_timeout:
             return ""
 
-        self.logger.info(
-            "闪避键连续 %.1fs 未识别 (阈值 %.1fs)，判定战斗 UI 丢失",
+        self.logger.debug(
+            "闪避键 %.1fs 未命中 ≥ 阈值 %.1fs",
             elapsed,
             self.idle_dodge_timeout,
         )
+        self.logger.info("战斗界面已消失，退出战斗")
         return "combat_ui_lost"
 
     def _wait_in_combat(self) -> None:

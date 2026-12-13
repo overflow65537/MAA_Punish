@@ -211,7 +211,7 @@ class FieldTracker:
             return False
         if previous_color:
             self.mark_dead(previous_color)
-            self.logger.info(
+            self.logger.debug(
                 "角色 %s 阵亡（游戏自动换人）：血量上限 %s -> %s",
                 previous_color,
                 previous,
