@@ -172,7 +172,13 @@ class RolePicker:
 
         # 按名字找卡失败时回顶再搜一轮：单帧空白（切 tab 卡顿/加载中）或某一页漏检
         # 都会让目标被"滑过去"，只向前滑是回不来的。
-        rounds = 1 if request.target in (MAX_POWER, WEIGHT_PICK) else MAX_ROUNDS
+        # "挑一张"没有"找某张卡"的语义，第二轮看到的必然是同一份列表，只跑一轮：
+        # @max_power / @weight 只看当前页，@mastery_unfinished 扫全表挑一张。
+        rounds = (
+            1
+            if request.target in (MAX_POWER, WEIGHT_PICK, MASTERY_UNFINISHED)
+            else MAX_ROUNDS
+        )
         for attempt in range(rounds):
             result, swipes = self._search_pages(request)
             if result is not None:
