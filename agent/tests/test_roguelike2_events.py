@@ -63,3 +63,30 @@ def test_special_confirm_only_gets_fallback_and_retries_itself_last():
 def test_unknown_event_prefers_leave_option(text, leave):
     expected = _nodes()["未知事件_离开选项_厄愿潮声"]["recognition"]["param"]["expected"]
     assert any(re.search(p, text) for p in expected) is leave
+
+
+def test_crimson_saint_event_wiring():
+    """猩红圣女：普通事件卡 →「取走剩下的邀请函」→ 现有「下定决心」→「进行招募」→ 现有招募链 → 回主流程。"""
+    nodes = _nodes()
+
+    # 分发：当成普通事件卡，且必须排在兜底「未知事件」之前（next 顺序命中即停）
+    nxt = nodes["事件确定"]["next"]
+    assert nxt.count("猩红圣女_厄愿潮声") == 1
+    assert nxt.index("猩红圣女_厄愿潮声") < nxt.index("未知事件_厄愿潮声")
+
+    # 第一步点的选项；点完接现有的「下定决心」——那个节点自己没有 next，跑完会回到事件节点重扫，
+    # 所以事件节点里不能再挂一次「下定决心」，否则会连点两次
+    assert nodes["猩红圣女_对话1"]["next"] == ["下定决心_厄愿潮声", "空任务"]
+    assert "下定决心_厄愿潮声" not in nodes["猩红圣女_厄愿潮声"]["next"]
+
+    # 下定决心之后的「进行招募」必须挂在事件节点上，否则那一屏没人认、空等到超时
+    assert "[JumpBack]进行招募_厄愿潮声" in nodes["猩红圣女_厄愿潮声"]["next"]
+
+    # 进行招募之后：先认回地图（事件结束），再接现有招募链（领人 → 招募/升星 → 下一步）
+    assert nodes["进行招募_厄愿潮声"]["next"] == [
+        "事件完成_厄愿潮声",
+        "领取人物_厄愿潮声",
+        "确认招募",
+        "确认招募完毕",
+        "进行招募_厄愿潮声",
+    ]
