@@ -1105,10 +1105,56 @@
         },
         "pre_delay": 800,
         "next": [
-            "选择角色_厄愿潮声",
+            "确认选中邀约",
             "[JumpBack]邀约点击失败_厄愿潮声"
         ],
         "post_delay": 1000
+    },
+    "确认选中邀约": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "邀约选择_厄愿潮声",
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": "邀约选择_厄愿潮声",
+                                "roi_offset": [
+                                    157,
+                                    -218,
+                                    -74,
+                                    26
+                                ],
+                                "upper": [
+                                    33,
+                                    69,
+                                    222
+                                ],
+                                "lower": [
+                                    19,
+                                    22,
+                                    197
+                                ],
+                                "method": 40,
+                                "connected": true,
+                                "count": 60
+                            }
+                        }
+                    },
+                    "下一步"
+                ],
+                "box_index": 2
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "选择角色_厄愿潮声"
+        ]
     },
     "邀约点击失败_厄愿潮声": {
         "doc": "点完还没进招募页（多半是卡片没选上），回头再点卡片。",
