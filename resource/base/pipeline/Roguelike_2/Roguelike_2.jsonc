@@ -1,575 +1,573 @@
-// 厄愿潮声 · 任务入口与局内主循环
-// 任务入口 → 章节主循环 → 通用导航（下一步 / 返回 / 取消 / 退出 / 失败 / 误触兜底）
-// 与奖励结算关页。其余节点按功能分在同目录的其它文件里，见 README.md。
-{
-    "厄愿潮声": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "PPOverride",
-                "custom_action_param": {}
-            }
-        },
-        "next": [
-            "[JumpBack]覆盖布局菜单",
-            "肉鸽内部_厄愿潮声",
-            "[JumpBack]不可重复获得该秘藏品",
-            "[JumpBack]选择宝箱奖励_厄愿潮声",
-            "[JumpBack]邀约选择_厄愿潮声",
-            "[JumpBack]调查团组建_厄愿潮声",
-            "[JumpBack]选择难度_厄愿潮声",
-            "[JumpBack]开始旅途_厄愿潮声",
-            "[JumpBack]退出_厄愿潮声",
-            "[JumpBack]剩余招募_厄愿潮声",
-            "[JumpBack]下一步_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]确定",
-            "[JumpBack]终止_厄愿潮声",
-            "[JumpBack]打开厄愿潮声",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开时宇漫纪",
-            "[JumpBack]打开空中花园",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]意外点击_溯渊歧想",
-            "[JumpBack]意外点击_限定活动"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.厄愿潮声"
-        }
-    },
-    "从选人界面返回_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    218,
-                    114,
-                    331,
-                    176
-                ],
-                "expected": [
-                    "提示"
-                ]
-            }
-        },
-        "next": [
-            "确定"
-        ]
-    },
-    "下一步_厄愿潮声_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1051,
-                    631,
-                    199,
-                    44
-                ],
-                "method": 40,
-                "lower": [
-                    [
-                        0,
-                        0,
-                        100
-                    ],
-                    [
-                        24,
-                        80,
-                        133
-                    ]
-                ],
-                "upper": [
-                    [
-                        0,
-                        0,
-                        255
-                    ],
-                    [
-                        25,
-                        84,
-                        165
-                    ]
-                ],
-                "count": 50
-            }
-        }
-    },
-    "下一步_厄愿潮声_文字": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "下一步_厄愿潮声_颜色",
-                "roi_offset": [
-                    -10,
-                    -2,
-                    12,
-                    4
-                ],
-                "expected": "下一步",
-                "only_rec": true
-            }
-        }
-    },
-    "下一步_厄愿潮声": {
-        "desc": "跳过OCR缓存",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "下一步_厄愿潮声_颜色",
-                    "下一步_厄愿潮声_文字"
-                ],
-                "box_index": 1
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "意外点击_溯渊歧想": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    6,
-                    229,
-                    216,
-                    146
-                ],
-                "expected": "流程任务"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    78,
-                    36
-                ]
-            }
-        },
-        "post_delay": 3000
-    },
-    "肉鸽内部_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    890,
-                    600,
-                    385,
-                    83
-                ],
-                "expected": [
-                    "第.章",
-                    "第[一二三四五六七八九十百千]+章"
-                ]
-            }
-        },
-        "next": [
-            "肉鸽失败_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]商店事件_姜饼多_厄愿潮声",
-            "[JumpBack]对话事件_厄愿潮声",
-            "[JumpBack]特殊事件_厄愿潮声",
-            "[JumpBack]商店事件_厄愿潮声",
-            "[JumpBack]战斗事件_厄愿潮声",
-            "[JumpBack]BOSS战_厄愿潮声",
-            "[JumpBack]战斗完成_厄愿潮声"
-        ]
-    },
-    "返回_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "返回_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ClickAnchor",
-                "custom_action_param": {
-                    "position": "left"
-                }
-            }
-        },
-        "pre_delay": 1000,
-        "post_delay": 1500,
-        "next": [
-            "确定",
-            "[JumpBack]终止_厄愿潮声",
-            "返回重试_厄愿潮声"
-        ]
-    },
-    "意外点击_选择人物": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    935,
-                    419,
-                    209,
-                    139
-                ],
-                "expected": [
-                    "卸下",
-                    "队伍"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    78,
-                    36
-                ]
-            }
-        },
-        "post_delay": 5000
-    },
-    "意外点击_羁绊选择": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    506,
-                    31,
-                    237,
-                    146
-                ],
-                "expected": "追忆"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    78,
-                    36
-                ]
-            }
-        },
-        "post_delay": 3000
-    },
-    "取消_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "取消_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "已领取所有奖励_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    518,
-                    334,
-                    251,
-                    52
-                ],
-                "expected": "已领取所有奖励"
-            }
-        },
-        "next": [
-            "下一步",
-            "空任务"
-        ]
-    },
-    "关闭奖励_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "获得奖励_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    600,
-                    80
-                ]
-            }
-        }
-    },
-    "确认招募": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    555,
-                    540,
-                    175,
-                    141
-                ],
-                "expected": [
-                    "招募",
-                    "升星"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "确认招募",
-            "确认招募完毕"
-        ]
-    },
-    "确认招募完毕": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1057,
-                    574,
-                    187,
-                    146
-                ],
-                "expected": "下一步"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "领取人物_厄愿潮声",
-            "确认招募完毕",
-            "空任务"
-        ]
-    },
-    "没有羁绊": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    232,
-                    313,
-                    825,
-                    141
-                ],
-                "expected": [
-                    "招募",
-                    "升星"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "肉鸽失败_厄愿潮声": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    {
-                        "recognition": {
-                            "type": "TemplateMatch",
-                            "param": {
-                                "roi": [
-                                    460,
-                                    149,
-                                    415,
-                                    294
-                                ],
-                                "template": "厄愿潮声/结束.png"
-                            }
-                        }
-                    },
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [
-                                    459,
-                                    261,
-                                    416,
-                                    183
-                                ],
-                                "expected": "潮噬"
-                            }
-                        }
-                    }
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "厄愿潮声"
-        ]
-    },
-    "招募次数0_厄愿潮声_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1083,
-                    536,
-                    167,
-                    121
-                ],
-                "method": 40,
-                "lower": [
-                    100,
-                    190,
-                    240
-                ],
-                "upper": [
-                    102,
-                    210,
-                    255
-                ],
-                "count": 10
-            }
-        }
-    },
-    "招募次数0_厄愿潮声_文字": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "招募次数0_厄愿潮声_颜色",
-                "expected": "^0$",
-                "only_rec": true
-            }
-        }
-    },
-    "刷新次数为0_厄愿潮声_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1097,
-                    53,
-                    176,
-                    108
-                ],
-                "method": 40,
-                "lower": [
-                    100,
-                    190,
-                    240
-                ],
-                "upper": [
-                    102,
-                    210,
-                    255
-                ],
-                "count": 10
-            }
-        }
-    },
-    "刷新次数为0_厄愿潮声_文字": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "刷新次数为0_厄愿潮声_颜色",
-                "roi_offset": [
-                    -2,
-                    -2,
-                    4,
-                    4
-                ],
-                "expected": "^0$",
-                "only_rec": true
-            }
-        }
-    },
-    "厄愿潮声主界面": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    118,
-                    171,
-                    253,
-                    136
-                ],
-                "expected": "失落外典"
-            }
-        }
-    },
-    "退出_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1020,
-                    630,
-                    210,
-                    75
-                ],
-                "expected": "退出"
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "返回重试_厄愿潮声": {
-        "desc": "BOSS 关点「返回」被忽略（2026-12-10 实测：BOSS 卡片刚出现时点，画面不变，卡住）时重点。只在 BOSS 卡片还在时命中，避免在厄愿潮声主界面多退一层；直到成功（不用 max_hit：它按整个任务累计）。",
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "BOSS战_厄愿潮声",
-                    "返回_文字"
-                ],
-                "box_index": 1
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ClickAnchor",
-                "custom_action_param": {
-                    "position": "left"
-                }
-            }
-        },
-        "post_delay": 1500,
-        "next": [
-            "确定",
-            "[JumpBack]终止_厄愿潮声",
-            "返回重试_厄愿潮声"
-        ]
-    },
-    "终止_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    733,
-                    582,
-                    246,
-                    138
-                ],
-                "expected": "终止"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    }
-}
+// 厄愿潮声 · 任务入口与局内主循环
+{
+    "厄愿潮声": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {}
+            }
+        },
+        "next": [
+            "[JumpBack]覆盖布局菜单",
+            "肉鸽内部_厄愿潮声",
+            "[JumpBack]不可重复获得该秘藏品",
+            "[JumpBack]选择宝箱奖励_厄愿潮声",
+            "[JumpBack]邀约选择_厄愿潮声",
+            "[JumpBack]调查团组建_厄愿潮声",
+            "[JumpBack]选择难度_厄愿潮声",
+            "[JumpBack]开始旅途_厄愿潮声",
+            "[JumpBack]退出_厄愿潮声",
+            "[JumpBack]剩余招募_厄愿潮声",
+            "[JumpBack]下一步_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]确定",
+            "[JumpBack]终止_厄愿潮声",
+            "[JumpBack]打开厄愿潮声",
+            "[JumpBack]打开多维演绎",
+            "[JumpBack]打开时宇漫纪",
+            "[JumpBack]打开空中花园",
+            "[JumpBack]打开挑战",
+            "[JumpBack]打开战斗",
+            "[JumpBack]意外点击_溯渊歧想",
+            "[JumpBack]意外点击_限定活动"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.厄愿潮声"
+        }
+    },
+    "从选人界面返回_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    218,
+                    114,
+                    331,
+                    176
+                ],
+                "expected": [
+                    "提示"
+                ]
+            }
+        },
+        "next": [
+            "确定"
+        ]
+    },
+    "下一步_厄愿潮声_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    1051,
+                    631,
+                    199,
+                    44
+                ],
+                "method": 40,
+                "lower": [
+                    [
+                        0,
+                        0,
+                        100
+                    ],
+                    [
+                        24,
+                        80,
+                        133
+                    ]
+                ],
+                "upper": [
+                    [
+                        0,
+                        0,
+                        255
+                    ],
+                    [
+                        25,
+                        84,
+                        165
+                    ]
+                ],
+                "count": 50
+            }
+        }
+    },
+    "下一步_厄愿潮声_文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "下一步_厄愿潮声_颜色",
+                "roi_offset": [
+                    -10,
+                    -2,
+                    12,
+                    4
+                ],
+                "expected": "下一步",
+                "only_rec": true
+            }
+        }
+    },
+    "下一步_厄愿潮声": {
+        "desc": "跳过OCR缓存",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "下一步_厄愿潮声_颜色",
+                    "下一步_厄愿潮声_文字"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "意外点击_溯渊歧想": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    6,
+                    229,
+                    216,
+                    146
+                ],
+                "expected": "流程任务"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    78,
+                    36
+                ]
+            }
+        },
+        "post_delay": 3000
+    },
+    "肉鸽内部_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    890,
+                    600,
+                    385,
+                    83
+                ],
+                "expected": [
+                    "第.章",
+                    "第[一二三四五六七八九十百千]+章"
+                ]
+            }
+        },
+        "next": [
+            "肉鸽失败_厄愿潮声",
+            "[JumpBack]点击继续",
+            "[JumpBack]商店事件_姜饼多_厄愿潮声",
+            "[JumpBack]对话事件_厄愿潮声",
+            "[JumpBack]特殊事件_厄愿潮声",
+            "[JumpBack]商店事件_厄愿潮声",
+            "[JumpBack]战斗事件_厄愿潮声",
+            "[JumpBack]BOSS战_厄愿潮声",
+            "[JumpBack]战斗完成_厄愿潮声"
+        ]
+    },
+    "返回_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "pre_delay": 1000,
+        "post_delay": 1500,
+        "next": [
+            "确定",
+            "[JumpBack]终止_厄愿潮声",
+            "返回重试_厄愿潮声"
+        ]
+    },
+    "意外点击_选择人物": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    935,
+                    419,
+                    209,
+                    139
+                ],
+                "expected": [
+                    "卸下",
+                    "队伍"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    78,
+                    36
+                ]
+            }
+        },
+        "post_delay": 5000
+    },
+    "意外点击_羁绊选择": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    506,
+                    31,
+                    237,
+                    146
+                ],
+                "expected": "追忆"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    78,
+                    36
+                ]
+            }
+        },
+        "post_delay": 3000
+    },
+    "取消_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "取消_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "已领取所有奖励_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    518,
+                    334,
+                    251,
+                    52
+                ],
+                "expected": "已领取所有奖励"
+            }
+        },
+        "next": [
+            "下一步",
+            "空任务"
+        ]
+    },
+    "关闭奖励_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "获得奖励_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    600,
+                    80
+                ]
+            }
+        }
+    },
+    "确认招募": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    555,
+                    540,
+                    175,
+                    141
+                ],
+                "expected": [
+                    "招募",
+                    "升星"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "确认招募",
+            "确认招募完毕"
+        ]
+    },
+    "确认招募完毕": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1057,
+                    574,
+                    187,
+                    146
+                ],
+                "expected": "下一步"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "领取人物_厄愿潮声",
+            "确认招募完毕",
+            "空任务"
+        ]
+    },
+    "没有羁绊": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    232,
+                    313,
+                    825,
+                    141
+                ],
+                "expected": [
+                    "招募",
+                    "升星"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    },
+    "肉鸽失败_厄愿潮声": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    460,
+                                    149,
+                                    415,
+                                    294
+                                ],
+                                "template": "厄愿潮声/结束.png"
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    459,
+                                    261,
+                                    416,
+                                    183
+                                ],
+                                "expected": "潮噬"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "厄愿潮声"
+        ]
+    },
+    "招募次数0_厄愿潮声_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    1083,
+                    536,
+                    167,
+                    121
+                ],
+                "method": 40,
+                "lower": [
+                    100,
+                    190,
+                    240
+                ],
+                "upper": [
+                    102,
+                    210,
+                    255
+                ],
+                "count": 10
+            }
+        }
+    },
+    "招募次数0_厄愿潮声_文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "招募次数0_厄愿潮声_颜色",
+                "expected": "^0$",
+                "only_rec": true
+            }
+        }
+    },
+    "刷新次数为0_厄愿潮声_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    1097,
+                    53,
+                    176,
+                    108
+                ],
+                "method": 40,
+                "lower": [
+                    100,
+                    190,
+                    240
+                ],
+                "upper": [
+                    102,
+                    210,
+                    255
+                ],
+                "count": 10
+            }
+        }
+    },
+    "刷新次数为0_厄愿潮声_文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "刷新次数为0_厄愿潮声_颜色",
+                "roi_offset": [
+                    -2,
+                    -2,
+                    4,
+                    4
+                ],
+                "expected": "^0$",
+                "only_rec": true
+            }
+        }
+    },
+    "厄愿潮声主界面": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    118,
+                    171,
+                    253,
+                    136
+                ],
+                "expected": "失落外典"
+            }
+        }
+    },
+    "退出_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1020,
+                    630,
+                    210,
+                    75
+                ],
+                "expected": "退出"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "返回重试_厄愿潮声": {
+        "desc": "BOSS 关点「返回」被忽略（2026-12-10 实测：BOSS 卡片刚出现时点，画面不变，卡住）时重点。只在 BOSS 卡片还在时命中，避免在厄愿潮声主界面多退一层；直到成功（不用 max_hit：它按整个任务累计）。",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "BOSS战_厄愿潮声",
+                    "返回_文字"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "确定",
+            "[JumpBack]终止_厄愿潮声",
+            "返回重试_厄愿潮声"
+        ]
+    },
+    "终止_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    733,
+                    582,
+                    246,
+                    138
+                ],
+                "expected": "终止"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    }
+}

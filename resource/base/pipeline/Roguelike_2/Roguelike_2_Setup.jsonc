@@ -1,298 +1,297 @@
-// 厄愿潮声 · 局外准备
-// 打开玩法 → 选难度 → 调查团组建（含策略与滑动）→ 开始旅途。
-{
-    "调查团组建_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        },
-        "next": [
-            "选择策略_厄愿潮声",
-            "选择宝箱奖励_厄愿潮声",
-            "[JumpBack]滑动_厄愿潮声",
-            "[JumpBack]反向滑动_厄愿潮声",
-            "[JumpBack]重置厄愿潮声滑动次数"
-        ]
-    },
-    "重置厄愿潮声滑动次数": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ResetCount",
-                "custom_action_param": {
-                    "nodes": [
-                        "滑动_厄愿潮声",
-                        "反向滑动_厄愿潮声"
-                    ]
-                }
-            }
-        }
-    },
-    "选择策略_厄愿潮声_探潮者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "探潮者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_拾荒者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "拾荒者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_旅行剧团": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "旅行剧团"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_生存专家": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "生存专家"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_远征队": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "远征队"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_渡厄者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "渡厄者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择策略_厄愿潮声_探潮者"
-                ],
-                "box_index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "下一步"
-        ]
-    },
-    "滑动_厄愿潮声": {
-        "max_hit": 3,
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        },
-        "action": {
-            "type": "Swipe",
-            "param": {
-                "begin": [
-                    916,
-                    435
-                ],
-                "end": [
-                    729,
-                    433
-                ]
-            }
-        },
-        "post_delay": 1000
-    },
-    "反向滑动_厄愿潮声": {
-        "desc": "终点 x 原为 1280，超出画面（0~1279），PC 端 Win32 拒绝这个滑动、动作直接失败 → 返回主菜单、终止整局（2026-12-11 七次，选「远征队」时正向滑动用完 3 次后必走到这里）。改成 1270。",
-        "max_hit": 1,
-        "action": {
-            "type": "Swipe",
-            "param": {
-                "begin": [
-                    150,
-                    350
-                ],
-                "end": [
-                    1270,
-                    150
-                ]
-            }
-        },
-        "post_delay": 2000
-    },
-    "调查团组建reco_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_浅听潮涌": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "浅听潮涌"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_征逐浪影": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "征逐浪影"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_邂逅渊流": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "邂逅渊流"
-            }
-        }
-    },
-    "选择难度_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择难度_厄愿潮声_浅听潮涌"
-                ],
-                "box_index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "调查团组建reco_厄愿潮声",
-            "[JumpBack]下一步",
-            "[JumpBack]确定"
-        ]
-    },
-    "开始旅途_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    956,
-                    580,
-                    287,
-                    140
-                ],
-                "expected": "开始旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "打开厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    355,
-                    454,
-                    923,
-                    54
-                ],
-                "expected": "厄愿潮声"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    }
-}
+// 厄愿潮声 · 局外准备
+{
+    "调查团组建_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    563,
+                    45,
+                    166,
+                    65
+                ],
+                "expected": "调查团组建"
+            }
+        },
+        "next": [
+            "选择策略_厄愿潮声",
+            "选择宝箱奖励_厄愿潮声",
+            "[JumpBack]滑动_厄愿潮声",
+            "[JumpBack]反向滑动_厄愿潮声",
+            "[JumpBack]重置厄愿潮声滑动次数"
+        ]
+    },
+    "重置厄愿潮声滑动次数": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "滑动_厄愿潮声",
+                        "反向滑动_厄愿潮声"
+                    ]
+                }
+            }
+        }
+    },
+    "选择策略_厄愿潮声_探潮者": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "探潮者"
+            }
+        }
+    },
+    "选择策略_厄愿潮声_拾荒者": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "拾荒者"
+            }
+        }
+    },
+    "选择策略_厄愿潮声_旅行剧团": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "旅行剧团"
+            }
+        }
+    },
+    "选择策略_厄愿潮声_生存专家": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "生存专家"
+            }
+        }
+    },
+    "选择策略_厄愿潮声_远征队": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "远征队"
+            }
+        }
+    },
+    "选择策略_厄愿潮声_渡厄者": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    310,
+                    1280,
+                    141
+                ],
+                "expected": "渡厄者"
+            }
+        }
+    },
+    "选择策略_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "选择策略_厄愿潮声_探潮者"
+                ],
+                "box_index": 0
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "下一步"
+        ]
+    },
+    "滑动_厄愿潮声": {
+        "max_hit": 3,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    563,
+                    45,
+                    166,
+                    65
+                ],
+                "expected": "调查团组建"
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    916,
+                    435
+                ],
+                "end": [
+                    729,
+                    433
+                ]
+            }
+        },
+        "post_delay": 1000
+    },
+    "反向滑动_厄愿潮声": {
+        "desc": "终点 x 原为 1280，超出画面（0~1279），PC 端 Win32 拒绝这个滑动、动作直接失败 → 返回主菜单、终止整局（2026-12-11 七次，选「远征队」时正向滑动用完 3 次后必走到这里）。改成 1270。",
+        "max_hit": 1,
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    150,
+                    350
+                ],
+                "end": [
+                    1270,
+                    150
+                ]
+            }
+        },
+        "post_delay": 2000
+    },
+    "调查团组建reco_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    563,
+                    45,
+                    166,
+                    65
+                ],
+                "expected": "调查团组建"
+            }
+        }
+    },
+    "选择难度_厄愿潮声_浅听潮涌": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    43,
+                    180,
+                    180,
+                    319
+                ],
+                "expected": "浅听潮涌"
+            }
+        }
+    },
+    "选择难度_厄愿潮声_征逐浪影": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    43,
+                    180,
+                    180,
+                    319
+                ],
+                "expected": "征逐浪影"
+            }
+        }
+    },
+    "选择难度_厄愿潮声_邂逅渊流": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    43,
+                    180,
+                    180,
+                    319
+                ],
+                "expected": "邂逅渊流"
+            }
+        }
+    },
+    "选择难度_厄愿潮声": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "选择难度_厄愿潮声_浅听潮涌"
+                ],
+                "box_index": 0
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "调查团组建reco_厄愿潮声",
+            "[JumpBack]下一步",
+            "[JumpBack]确定"
+        ]
+    },
+    "开始旅途_厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    956,
+                    580,
+                    287,
+                    140
+                ],
+                "expected": "开始旅途"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "打开厄愿潮声": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    355,
+                    454,
+                    923,
+                    54
+                ],
+                "expected": "厄愿潮声"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
+    }
+}
