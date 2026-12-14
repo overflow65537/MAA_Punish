@@ -61,7 +61,7 @@ def test_picks_try_cards_top_down_and_always_have_a_way_out():
         assert power["order_by"] == "Vertical"
         assert power["expected"] == ["^[1-9]\\d{3,4}$"]
         nxt = node["next"]
-        assert nxt[0] == "补队友_编入_厄愿潮声"
+        assert nxt[0] == f"补队友_编入{i + 1}_厄愿潮声"
         assert nxt[-1] == "补队友_没人可补_厄愿潮声"
         if i + 1 < len(PICKS):
             assert PICKS[i + 1] in nxt
@@ -78,3 +78,22 @@ def test_first_entry_router_only_hits_when_a_change_is_needed():
     for name in router["next"]:
         assert nodes[name]["action"]["type"] == "Click"
         assert "next" not in nodes[name]
+
+
+def test_same_character_toast_moves_on_to_the_next_card():
+    # 2026-12-14：第 1 张是主角色自己的试玩卡（编队中已有相同构造体），按钮照样是「编入队伍」，
+    # 点了只弹「上阵了同一个角色」，原来的共用编入节点一直在原地点
+    nodes = r2_nodes()
+    for i in range(1, 5):
+        join = nodes[f"补队友_编入{i}_厄愿潮声"]
+        assert join["next"] == [
+            "补队友_回到编队_厄愿潮声",
+            f"补队友_同一角色{i}_厄愿潮声",
+            f"补队友_编入{i}_厄愿潮声",
+        ]
+        same = nodes[f"补队友_同一角色{i}_厄愿潮声"]
+        assert same["recognition"]["param"]["all_of"] == ["补队友_同一角色提示_厄愿潮声"]
+        assert same["next"][-1] == "补队友_没人可补_厄愿潮声"
+        if i < 4:
+            assert same["next"][0] == f"补队友_选人{i + 1}_厄愿潮声"
+    assert "补队友_编入_厄愿潮声" not in nodes
