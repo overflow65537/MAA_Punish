@@ -10,7 +10,8 @@
                 "选择难度",
                 "调查团组建",
                 "厄愿潮声优先事件",
-                "厄愿潮声刷取策略"
+                "厄愿潮声刷取策略",
+                "厄愿潮声队友首发"
             ],
             "pipeline_override": {
                 "检查主界面2": {
@@ -283,6 +284,46 @@
                 {
                     "name": "尝试通关",
                     "label": "$case.厄愿潮声刷取策略.尝试通关"
+                }
+            ]
+        },
+        "厄愿潮声队友首发": {
+            "label": "$option.厄愿潮声队友首发.label",
+            "description": "$option.厄愿潮声队友首发.description",
+            "type": "switch",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "开局切回红位": {
+                            "attach": {
+                                "enabled": true
+                            }
+                        },
+                        "补队友_厄愿潮声": {
+                            "enabled": true
+                        },
+                        "首个进场_厄愿潮声": {
+                            "enabled": true
+                        },
+                        "领取人物_厄愿潮声": {
+                            "action": {
+                                "type": "Custom",
+                                "param": {
+                                    "custom_action": "PPOverride",
+                                    "custom_action_param": {
+                                        "补队友_厄愿潮声": {
+                                            "enabled": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No"
                 }
             ]
         }
