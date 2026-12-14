@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = ("zh_cn", "zh_tw", "en_us", "ja_jp")
 NEW_EVENTS = ("苦战之后_厄愿潮声", "无之烙印_厄愿潮声", "旅途结束之前_厄愿潮声", "未知事件_厄愿潮声")
 CRIMSON_MOON = "猩红之月_厄愿潮声"
+ABANDONED_ROUND_TABLE = "废弃圆桌_厄愿潮声"
+
+
+def _inside(roi: list[int], box: list[int]) -> bool:
+    x, y, w, h = roi
+    bx, by, bw, bh = box
+    return x <= bx and y <= by and bx + bw <= x + w and by + bh <= y + h
 
 
 def _nodes() -> dict:
@@ -155,3 +162,56 @@ def test_crimson_moon_and_crimson_saint_do_not_cross_match():
 def test_crimson_moon_notice_in_every_language(lang):
     data = json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
     assert data.get(f"focus.{CRIMSON_MOON}", "").strip(), lang
+
+
+def test_abandoned_round_table_is_a_normal_event_card_before_the_unknown_fallback():
+    """废弃圆桌：普通对话事件卡（实测走「对话事件 → 事件确定」），认在兜底「未知事件」之前。"""
+    nxt = _nodes()["事件确定"]["next"]
+    assert nxt.count(ABANDONED_ROUND_TABLE) == 1
+    assert nxt.index(ABANDONED_ROUND_TABLE) < nxt.index("未知事件_厄愿潮声")
+
+
+def test_abandoned_round_table_follows_the_logged_click_order():
+    """2026-12-14 21:52 的点击顺序：选项「拾起邀请函」→ 下定决心 → 奖励页「招募同伴」。"""
+    nodes = _nodes()
+    event = nodes[ABANDONED_ROUND_TABLE]
+
+    # 事件结束页由「事件完成」收尾（当日实测 21:52:45 奖励页出现前还停在事件页）
+    assert event["next"][0] == "事件完成_厄愿潮声"
+    assert [n for n in event["next"] if "废弃圆桌_" in n] == [
+        "[JumpBack]废弃圆桌_拾起邀请函",
+        "[JumpBack]废弃圆桌_招募同伴",
+    ]
+
+    # 选项点完接现有的「下定决心」，那条链跑完回事件节点重扫；这两步不受本事件控制
+    assert nodes["废弃圆桌_拾起邀请函"]["next"] == ["下定决心_厄愿潮声", "空任务"]
+    assert nodes["废弃圆桌_拾起邀请函"]["recognition"]["param"]["expected"][0] == "拾起邀请函"
+    assert "下定决心_厄愿潮声" not in event["next"]
+
+    # 奖励页的「招募同伴」必须挂在事件节点上：点完进招募页，交给现有「领取人物」那条链
+    assert nodes["废弃圆桌_招募同伴"]["recognition"]["param"]["expected"] == "招募同伴"
+    assert "[JumpBack]领取人物_厄愿潮声" in event["next"]
+
+
+def test_abandoned_round_table_boxes_come_from_the_log_rois():
+    """ROI 里要真包住日志里的识别框，否则真机又要 20 秒超时。"""
+    nodes = _nodes()
+
+    # 标题框 [668,106,154,42]（21:52:39 实测）
+    assert _inside(nodes[ABANDONED_ROUND_TABLE]["recognition"]["param"]["roi"], [668, 106, 154, 42])
+    # 选项「拾起邀请函」框 [750,407,91,24]（21:52:41 实测）
+    assert _inside(nodes["废弃圆桌_拾起邀请函"]["recognition"]["param"]["roi"], [750, 407, 91, 24])
+    # 奖励页「招募同伴」框 [1084,636,107,32]（21:52:45 实测）
+    assert _inside(nodes["废弃圆桌_招募同伴"]["recognition"]["param"]["roi"], [1084, 636, 107, 32])
+
+
+def test_abandoned_round_table_does_not_cross_match_other_events():
+    title = _nodes()[ABANDONED_ROUND_TABLE]["recognition"]["param"]["expected"]
+    for other in ("废弃庭院", "另一面圆桌", "猩红之月", "猩红圣女"):
+        assert not re.search(title, other)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_abandoned_round_table_notice_in_every_language(lang):
+    data = json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+    assert data.get(f"focus.{ABANDONED_ROUND_TABLE}", "").strip(), lang
