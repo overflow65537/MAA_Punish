@@ -89,6 +89,7 @@ def test_same_character_toast_moves_on_to_the_next_card():
         assert join["next"] == [
             "补队友_回到编队_厄愿潮声",
             f"补队友_同一角色{i}_厄愿潮声",
+            "[JumpBack]关闭未拥有人物提示",  # 战力不足 2000 的「标记提示」点取消
             f"补队友_编入{i}_厄愿潮声",
         ]
         same = nodes[f"补队友_同一角色{i}_厄愿潮声"]
