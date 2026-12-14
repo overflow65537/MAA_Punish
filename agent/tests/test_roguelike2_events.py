@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
 from test_support.r2_pipeline import r2_nodes
 
+ROOT = Path(__file__).resolve().parents[2]
+LANGUAGES = ("zh_cn", "zh_tw", "en_us", "ja_jp")
 NEW_EVENTS = ("苦战之后_厄愿潮声", "无之烙印_厄愿潮声", "旅途结束之前_厄愿潮声", "未知事件_厄愿潮声")
+CRIMSON_MOON = "猩红之月_厄愿潮声"
 
 
 def _nodes() -> dict:
@@ -90,3 +95,63 @@ def test_crimson_saint_event_wiring():
         "确认招募完毕",
         "进行招募_厄愿潮声",
     ]
+
+
+def test_crimson_moon_is_a_normal_event_card_before_the_unknown_fallback():
+    """猩红之月：普通对话事件卡，认在兜底「未知事件」之前。"""
+    nxt = _nodes()["事件确定"]["next"]
+    assert nxt.count(CRIMSON_MOON) == 1
+    assert nxt.index(CRIMSON_MOON) < nxt.index("未知事件_厄愿潮声")
+
+
+def test_crimson_moon_follows_the_logged_click_order():
+    """2026-12-14 20:25 的点击顺序：选项「与月光背道而驰」→ 下定决心 → 秘血卡 → 收集秘血。"""
+    nodes = _nodes()
+    moon = nodes[CRIMSON_MOON]
+
+    # 事件结束页由「事件完成」收尾（当日实测 20:25:36 认到「第…章 完成度」）
+    assert moon["next"][0] == "事件完成_厄愿潮声"
+    assert [n for n in moon["next"] if "猩红之月_" in n] == [
+        "[JumpBack]猩红之月_对话1",
+        "[JumpBack]猩红之月_秘血",
+        "[JumpBack]猩红之月_收集秘血",
+    ]
+
+    # 选项点完接现有的「下定决心」，那条链跑完回事件节点重扫；这两步不受本事件控制
+    assert nodes["猩红之月_对话1"]["next"] == ["下定决心_厄愿潮声", "空任务"]
+    assert nodes["猩红之月_对话1"]["recognition"]["param"]["expected"][0] == "与月光背道而驰"
+
+    # 秘血卡点完固定接「收集秘血」：卡片文字点完还在，挂回事件节点会把同一张卡反复点下去
+    assert nodes["猩红之月_秘血"]["next"] == ["猩红之月_收集秘血"]
+    assert nodes["猩红之月_收集秘血"]["recognition"]["param"]["expected"][0] == "收集秘血"
+
+
+def test_crimson_moon_boxes_come_from_the_log_rois():
+    """ROI 里要真包住日志里的识别框，否则真机又要 20 秒超时。"""
+    nodes = _nodes()
+
+    def inside(roi: list[int], box: list[int]) -> bool:
+        x, y, w, h = roi
+        bx, by, bw, bh = box
+        return x <= bx and y <= by and bx + bw <= x + w and by + bh <= y + h
+
+    # 选项「与月光背道而驰」框 [754,409,121,21]
+    assert inside(nodes["猩红之月_对话1"]["recognition"]["param"]["roi"], [754, 409, 121, 21])
+    # 秘血卡名字框 [905,450,58,18]
+    assert inside(nodes["猩红之月_秘血"]["recognition"]["param"]["roi"], [905, 450, 58, 18])
+    # 收集按钮 [1085,635,106,33]
+    assert inside(nodes["猩红之月_收集秘血"]["recognition"]["param"]["roi"], [1085, 635, 106, 33])
+
+
+def test_crimson_moon_and_crimson_saint_do_not_cross_match():
+    nodes = _nodes()
+    moon = nodes[CRIMSON_MOON]["recognition"]["param"]["expected"]
+    saint = nodes["猩红圣女_厄愿潮声"]["recognition"]["param"]["expected"]
+    assert not re.search(moon, "猩红圣女")
+    assert not re.search(saint, "猩红之月")
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_crimson_moon_notice_in_every_language(lang):
+    data = json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+    assert data.get(f"focus.{CRIMSON_MOON}", "").strip(), lang
