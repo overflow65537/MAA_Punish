@@ -14,8 +14,11 @@ def _r2_nodes() -> dict:
 def test_pipeline_relic_order():
     nodes = _r2_nodes()
     main = nodes["点击藏品_厄愿潮声"]
+    # 2026-12-14 b8975d2：入口不再用 Or 把所有档位串进 any_of，改成只认「宝箱奖励」这一屏；
+    # 具体拿哪一张仍由 next 顺序决定，所以这里盯 next，不再盯 any_of。
+    assert main["recognition"]["type"] == "OCR"
+    assert main["recognition"]["param"]["expected"] == "宝箱奖励"
     order = main["next"]
-    assert main["recognition"]["param"]["any_of"] == order
     expected = [f"点击藏品_{c}_{cat}_{pos}_厄愿潮声"
                 for c in ("金", "紫", "蓝", "无色") for cat in ("本属性", "伤害", "其他") for pos in ("左", "中", "右")]
     expected += ["点击藏品_姜饼_厄愿潮声", "点击藏品_兜底_厄愿潮声", "点击藏品_异属性_厄愿潮声"]
