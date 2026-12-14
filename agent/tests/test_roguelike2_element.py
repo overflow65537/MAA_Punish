@@ -137,7 +137,7 @@ def test_battle_gate_owns_the_team_window():
         assert nodes[name]["recognition"]["param"]["all_of"] == [ref]
 
     for name in (
-        "BOSS战_打通关_厄愿潮声",
+        "BOSS战_继续作战_厄愿潮声",
         "战斗事件_厄愿潮声",
         "困难战斗事件_厄愿潮声",
         "未知事件_厄愿潮声",

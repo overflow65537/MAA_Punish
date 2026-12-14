@@ -33,7 +33,7 @@ FARM_CASE = "只刷第一幕"
 CLEAR_CASE = "尝试通关"
 
 # 尝试通关那一条路用到的节点：BOSS 战 + 进战前的两种画面
-GATE_NODES = {"BOSS战_打通关_厄愿潮声", "终局_遵从_厄愿潮声", "BOSS对话_厄愿潮声"}
+GATE_NODES = {"BOSS战_继续作战_厄愿潮声", "终局_遵从_厄愿潮声", "BOSS对话_厄愿潮声"}
 
 
 def _nodes() -> dict:
@@ -122,25 +122,33 @@ def test_i18n_has_label_and_case_texts():
 
 
 def test_boss_card_branches_in_pipeline():
-    # 两条路都挂在 BOSS 卡的 next 上，打通关那条在前；关档时它被 next 跳过，落到原来的返回
+    # 两条路都挂在 BOSS 卡的 next 上，继续作战那条在前；关档时它被 next 跳过，落到原来的返回
     boss = _nodes()["BOSS战_厄愿潮声"]
-    assert boss["next"] == ["BOSS战_打通关_厄愿潮声", "返回_厄愿潮声"]
+    assert boss["next"] == ["BOSS战_继续作战_厄愿潮声", "返回_厄愿潮声"]
 
-    gate = _nodes()["BOSS战_打通关_厄愿潮声"]
+    gate = _nodes()["BOSS战_继续作战_厄愿潮声"]
     # 点和超时都在这条路上；识别照抄 BOSS 卡那张，点的是同一个框、同样的 order_by
     assert gate["action"] == {"type": "Click"}
     assert gate["recognition"] == boss["recognition"]
     assert (gate["timeout"], gate["rate_limit"]) == (300000, 0)
 
 
-def test_boss_failure_goes_back_to_main_flow():
-    # 作者意见（#215 12-11）：BOSS 打输就挂「肉鸽失败」回主流程重开，不在 BOSS 那边另写结算流程
-    nxt = _nodes()["BOSS战_打通关_厄愿潮声"]["next"]
-    assert "肉鸽失败_厄愿潮声" in nxt
-    # 排在「点击继续」之前：徽记过场由肉鸽失败点掉并回主流程，而不是被点击继续点掉留在 BOSS 流程里
-    assert nxt.index("肉鸽失败_厄愿潮声") < nxt.index("[JumpBack]点击继续_厄愿潮声")
+def test_boss_chain_recognises_the_clear_page():
+    # 打通关后停在「告别」页：BOSS 链路里挂识别用的「肉鸽通关_告别_厄愿潮声」，
+    # 免得被后面的 [JumpBack] 点击继续 当普通过场点掉。
+    nxt = _nodes()["BOSS战_继续作战_厄愿潮声"]["next"]
+    assert "肉鸽通关_告别_厄愿潮声" in nxt
     # 打赢 / 打输的常规出口都在
     assert "战斗完成_厄愿潮声" in nxt and "战斗失败_厄愿潮声" in nxt
+
+
+def test_ending_pages_are_handled_by_the_map_loop():
+    # 潮噬 / 告别两种结局挂在「肉鸽内部」的 next 上，排在通用「点击继续」之前：
+    # 结局页由各自节点点掉，不能交给点击继续。
+    nxt = _nodes()["肉鸽内部_厄愿潮声"]["next"]
+    for node in ("结局_潮噬_厄愿潮声", "结局_告别_厄愿潮声"):
+        assert node in nxt, node
+        assert nxt.index(node) < nxt.index("[JumpBack]点击继续_厄愿潮声"), node
 
 
 def test_enter_battle_waits_for_prep_and_handles_boss_dialogue():
@@ -170,6 +178,6 @@ def test_referenced_nodes_exist():
 
 def test_boss_battle_chain_reads_roster_like_other_battles():
     # 编队窗口不直接关：和另外两条战斗链一样先「读取编队」，关窗只留给读编队 / 属性节点 / 未知事件
-    nxt = [str(x).removeprefix("[JumpBack]") for x in _nodes()["BOSS战_打通关_厄愿潮声"]["next"]]
+    nxt = [str(x).removeprefix("[JumpBack]") for x in _nodes()["BOSS战_继续作战_厄愿潮声"]["next"]]
     assert "读取编队_厄愿潮声" in nxt
     assert "关闭编队窗口_厄愿潮声" not in nxt
