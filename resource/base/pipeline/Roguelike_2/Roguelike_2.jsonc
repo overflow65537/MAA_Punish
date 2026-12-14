@@ -52,7 +52,7 @@
             "[JumpBack]退出_厄愿潮声",
             "[JumpBack]剩余招募_厄愿潮声",
             "[JumpBack]下一步_厄愿潮声",
-            "[JumpBack]点击继续",
+            "[JumpBack]点击继续_厄愿潮声",
             "[JumpBack]确定",
             "[JumpBack]终止_厄愿潮声",
             "[JumpBack]打开厄愿潮声",
@@ -159,6 +159,45 @@
         },
         "post_delay": 1000
     },
+    "点击继续_厄愿潮声": {
+        "desc": "终止本局后下方的`点击继续`按钮,大概只能适配潮噬结局",
+        "doc": "厄愿潮声独占的「继续」：底部大区域认「继续」，再用「点击继续_厄愿潮声_颜色」按按钮底色滤一遍。通用「点击继续」（Common/Roguelike.json）留给矩阵循生等其它肉鸽，两边参数各管各的——2026-12-14 拆出来，之前是直接改通用节点，别的任务跟着一起变。",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    548,
+                    631,
+                    195,
+                    89
+                ],
+                "expected": "继续",
+                "color_filter": "点击继续_厄愿潮声_颜色"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "点击继续_厄愿潮声_颜色": {
+        "doc": "「点击继续_厄愿潮声」的滤色参照（按钮的深色底），只被 color_filter 引用，不进任何 next。",
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    53
+                ],
+                "upper": [
+                    165,
+                    14,
+                    74
+                ]
+            }
+        }
+    },
     "意外点击_溯渊歧想": {
         "recognition": {
             "type": "OCR",
@@ -201,7 +240,7 @@
         },
         "next": [
             "肉鸽失败_厄愿潮声",
-            "[JumpBack]点击继续",
+            "[JumpBack]点击继续_厄愿潮声",
             "[JumpBack]商店事件_姜饼多_厄愿潮声",
             "[JumpBack]对话事件_厄愿潮声",
             "[JumpBack]特殊事件_厄愿潮声",

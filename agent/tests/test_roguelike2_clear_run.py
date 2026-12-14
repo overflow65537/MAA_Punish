@@ -137,8 +137,8 @@ def test_boss_failure_goes_back_to_main_flow():
     # 作者意见（#215 12-11）：BOSS 打输就挂「肉鸽失败」回主流程重开，不在 BOSS 那边另写结算流程
     nxt = _nodes()["BOSS战_打通关_厄愿潮声"]["next"]
     assert "肉鸽失败_厄愿潮声" in nxt
-    # 排在通用「点击继续」之前：徽记过场由肉鸽失败点掉并回主流程，而不是被点击继续点掉留在 BOSS 流程里
-    assert nxt.index("肉鸽失败_厄愿潮声") < nxt.index("[JumpBack]点击继续")
+    # 排在「点击继续」之前：徽记过场由肉鸽失败点掉并回主流程，而不是被点击继续点掉留在 BOSS 流程里
+    assert nxt.index("肉鸽失败_厄愿潮声") < nxt.index("[JumpBack]点击继续_厄愿潮声")
     # 打赢 / 打输的常规出口都在
     assert "战斗完成_厄愿潮声" in nxt and "战斗失败_厄愿潮声" in nxt
 
