@@ -84,8 +84,9 @@
         }
     },
     "结局_告别_厄愿潮声": {
+        "doc": "「告别」结局页：只认字 + focus 播报，不点任何东西（和「结局_潮噬_厄愿潮声」同形）。挂在「肉鸽内部_厄愿潮声」next 最前面，命中后是叶子，链回到外层继续点「下一步 / 点击继续」。识别是 OCR，param 里只能写 roi / expected——写成 And 却没给 all_of 会让整个 bundle 解析失败（2026-12-14 20:59 就是这样，CI 报 And recognition requires non-empty 'all_of'）。",
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
                 "roi": [
                     486,
