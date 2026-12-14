@@ -15,6 +15,8 @@ from action.basics import roguelike2_roster as roster
 RELIC_NODES = tuple(f"藏品文字_本属性_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
 ELEMENT_NODES = tuple(f"属性_{element}_厄愿潮声" for element in roster.ELEMENTS)
 TARGET_NODES = tuple(f"招募目标_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
+# 名字格单独成节点，PPOverride 改的是它（改不了 And 里的内联识别）
+TARGET_TEXT_NODES = tuple(f"招募目标_{pos}_文字_厄愿潮声" for pos in ("左", "中", "右"))
 # 只认红位（中格）：ReadTeamRoster window 模式三条名字 ROI 里 pos2 = 510..780，纵向 288..330
 NAME_ROI = [510, 288, 270, 42]
 SENTINEL = ["^招募目标未设置$"]
@@ -37,7 +39,7 @@ def _element_patch(element: str) -> dict:
         **_relic_override(element),
         **{
             node: {"recognition": {"param": {"expected": names}}}
-            for node in TARGET_NODES
+            for node in TARGET_TEXT_NODES
         },
         "刷新找同属性_厄愿潮声": {"enabled": True},
     }
@@ -50,7 +52,10 @@ def _sentinel_patch() -> dict:
             node: {"recognition": {"param": {"expected": ["^本属性未设置$"]}}}
             for node in RELIC_NODES
         },
-        **{node: {"recognition": {"param": {"expected": list(SENTINEL)}}} for node in TARGET_NODES},
+        **{
+            node: {"recognition": {"param": {"expected": list(SENTINEL)}}}
+            for node in TARGET_TEXT_NODES
+        },
         "刷新找同属性_厄愿潮声": {"enabled": False},
     }
 
@@ -194,6 +199,27 @@ def test_task_override_routes_rogue_writeback_to_own_gate():
     for other in ("寒境曙光", "宣叙妄响"):
         data = json.loads((REPO_ROOT / "tasks" / f"{other}.json").read_text(encoding="utf-8"))
         assert "肉鸽_写色位" not in (data["task"][0].get("pipeline_override") or {}), other
+
+
+def test_element_patch_only_hits_standalone_recognitions():
+    """PPOverride 只能改「整个节点」的字段：名单必须写在独立的 OCR 节点上。
+
+    2026-12-14 21:14 实测踩过：名单写进 And 节点的 param.expected，MaaFramework 只是把这个
+    不存在的字段存下来，And 里内联 OCR 的 expected 还是哨兵——招募目标 36 次检查零命中。
+    所以这里要求：属性节点 patch 的每个带 expected 的节点，本身必须是 OCR/ColorMatch 这类
+    「参数就在自己身上」的节点，不能是 And / Or。
+    """
+    nodes = _nodes()
+    for element in roster.ELEMENTS:
+        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"]["custom_action_param"]
+        for key, data in patch.items():
+            assert key in nodes, (element, key)
+            if "expected" not in data.get("recognition", {}).get("param", {}):
+                continue
+            assert nodes[key]["recognition"]["type"] == "OCR", (
+                f"{key} 不是独立 OCR 节点，PPOverride 改不动它",
+                nodes[key]["recognition"]["type"],
+            )
 
 
 def test_element_tier_resets_every_battle():
