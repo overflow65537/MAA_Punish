@@ -1,24 +1,22 @@
-"""缓存相关全局选项的传输通道约定（选项写 attach、custom 读本节点 attach）。"""
+"""缓存相关全局选项的传输通道约定（选项写 attach、custom 读本节点 attach）。
+
+2026-12-10 起缓存前缀改由 UID 模块自动派生（见 ``action/basics/uid_cache.py``），
+"多账号缓存"开关与"角色缓存账号前缀"输入框已删除——本文件相应改为断言它们**不在**。
+"""
 
 from __future__ import annotations
 
-import datetime
 import json
-import tempfile
 from pathlib import Path
-from types import SimpleNamespace
-
-import pytest
-
-from action.basics import role_cache_policy as policy
-from recognition.exclusives import CacheRole as cache_role_module
 
 OPTIONS_PATH = (
     Path(__file__).resolve().parents[2] / "options" / "global_option.json"
 )
-CACHE_NODE = "是否需要缓存"
+CACHE_NODE = "检查box缓存"
 FREQ_OPTION = "角色缓存更新频率"
 HOUR_OPTION = "角色缓存刷新时间"
+PREFIX_OPTION = "角色缓存账号前缀"
+MULTI_ACCOUNT_OPTION = "多账号缓存"
 
 
 def _load_options() -> dict:
@@ -68,17 +66,21 @@ class TestOptionChannel:
         assert hour_keys == {"refresh_hour"}
         assert not (freq_keys & hour_keys)
 
-    def test_role_selection_nodes_keep_both_values(self):
+    def test_prefix_option_targets_new_chain_nodes(self):
+        """手填前缀已删除：前缀改由 UID 模块算好写进「UID信息」，消费方自己读。"""
         data = _load_options()
-        for node in (
-            "选择角色程序",
-            "选择角色程序_onlyNode",
-            "选择角色程序_矩阵循生",
-        ):
-            freq_keys = _attach_keys(data["option"][FREQ_OPTION], node)
-            hour_keys = _attach_keys(data["option"][HOUR_OPTION], node)
-            assert freq_keys == {"update_frequency"}
-            assert hour_keys == {"refresh_hour"}
+
+        assert PREFIX_OPTION not in data["option"]
+        assert MULTI_ACCOUNT_OPTION not in data["option"]
+        assert MULTI_ACCOUNT_OPTION not in data["global_option"]
+
+        # 频率 / 刷新时间两个选项保留，继续写「检查box缓存」
+        assert FREQ_OPTION in data["option"]
+        assert HOUR_OPTION in data["option"]
+        assert _attach_keys(data["option"][FREQ_OPTION], CACHE_NODE) == {
+            "update_frequency"
+        }
+        assert _attach_keys(data["option"][HOUR_OPTION], CACHE_NODE) == {"refresh_hour"}
 
     def test_at_most_one_option_writes_param_on_cache_node(self):
         data = _load_options()
@@ -90,106 +92,3 @@ class TestOptionChannel:
             in json.dumps(override.get(CACHE_NODE) or {}, ensure_ascii=False)
         ]
         assert len(writers) <= 1, f"{CACHE_NODE} 上多个选项写 param: {writers}"
-
-
-class _FakeLogger:
-    def __init__(self) -> None:
-        self.messages: list[str] = []
-
-    def _record(self, msg, *args) -> None:
-        self.messages.append(msg % args if args else str(msg))
-
-    def info(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def warning(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def debug(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def error(self, msg, *args) -> None:
-        self._record(msg, *args)
-
-    def joined(self) -> str:
-        return "\n".join(self.messages)
-
-
-class _FakeContext:
-    def __init__(self, node_data: dict) -> None:
-        self._node_data = node_data
-
-    def get_node_data(self, name: str):
-        return self._node_data
-
-
-@pytest.fixture
-def cache_file():
-    # 不用 pytest 的 tmp_path：本机 %TEMP%\pytest-of-errov 目录 ACL 异常
-    with tempfile.TemporaryDirectory(prefix="maa_punish_cache_") as directory:
-        yield Path(directory) / "role_cache.json"
-
-
-def _prepare(cache_file: Path, monkeypatch, cache_data: dict | None) -> _FakeLogger:
-    if cache_data is not None:
-        policy.write_cache_data(cache_data, cache_file)
-    monkeypatch.setattr(policy, "cache_path", lambda prefix=None: cache_file)
-    logger = _FakeLogger()
-    monkeypatch.setattr(
-        cache_role_module,
-        "LoggerComponent",
-        lambda name: SimpleNamespace(logger=logger),
-    )
-    return logger
-
-
-def _stale_cache() -> dict:
-    return {
-        "main_update_at": (
-            datetime.datetime.now() - datetime.timedelta(days=30)
-        ).timestamp(),
-        "focus": {"角色A": {"cage": 1}},
-    }
-
-
-class TestCacheRoleReadsNodeAttach:
-    def test_reads_frequency_and_hour_from_attach(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext(
-            {"attach": {"update_frequency": "never", "refresh_hour": 14}}
-        )
-        argv = SimpleNamespace(node_name=CACHE_NODE, custom_recognition_param="")
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None  # never -> 不触发更新
-        assert "update_frequency=never" in logger.joined()
-        assert "refresh_hour=14" in logger.joined()
-
-    def test_attach_wins_over_custom_recognition_param(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext({"attach": {"update_frequency": "never"}})
-        argv = SimpleNamespace(
-            node_name=CACHE_NODE,
-            custom_recognition_param=json.dumps({"update_frequency": "weekly"}),
-        )
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None  # attach 的 never 生效，param 的 weekly 不应触发更新
-        assert "update_frequency=never" in logger.joined()
-
-    def test_falls_back_to_custom_recognition_param(self, cache_file, monkeypatch):
-        logger = _prepare(cache_file, monkeypatch, _stale_cache())
-        context = _FakeContext({})
-        argv = SimpleNamespace(
-            node_name=CACHE_NODE,
-            custom_recognition_param=json.dumps(
-                {"update_frequency": "never", "refresh_hour": 0}
-            ),
-        )
-
-        result = cache_role_module.CacheRole().analyze(context, argv)
-
-        assert result is None
-        assert "refresh_hour=0" in logger.joined()

@@ -1,7 +1,12 @@
 """通过 maafw 计算 interface.resource 的 hash，并写入各 resource.hash 字段。
 
-hash 依赖本机加载后的文件字节（含换行符等），不同平台结果可能不一致，
-请在目标平台上生成并写入对应安装包内的 interface.json。
+maafw 的 hash 是把目录内各常规文件的**大小**按遍历顺序做序列哈希，所以它既受
+文件字节（换行符）影响，也受文件系统目录遍历顺序影响：
+
+- Windows 包在 windows-latest 上算、Linux 包在 ubuntu-latest 上算，遍历顺序与
+  目标平台一致，可以写入；
+- macOS 包在 ubuntu 上构建（APFS 与 ext4 的遍历顺序不同），写进去的值到 Mac 上
+  运行时必然对不上，所以 install.py 对 macOS 传 --no-resource-hash 跳过。
 """
 
 from __future__ import annotations

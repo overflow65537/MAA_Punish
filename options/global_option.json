@@ -4,9 +4,9 @@
         "缓存组件信息",
         "角色缓存更新频率",
         "角色缓存刷新时间",
-        "多账号缓存",
         "自定义键位",
-        "启动重试次数"
+        "启动重试次数",
+        "战斗换人"
     ],
     "option": {
         "角色缓存更新频率": {
@@ -17,22 +17,7 @@
                 {
                     "name": "每周",
                     "pipeline_override": {
-                        "是否需要缓存": {
-                            "attach": {
-                                "update_frequency": "weekly"
-                            }
-                        },
-                        "选择角色程序": {
-                            "attach": {
-                                "update_frequency": "weekly"
-                            }
-                        },
-                        "选择角色程序_onlyNode": {
-                            "attach": {
-                                "update_frequency": "weekly"
-                            }
-                        },
-                        "选择角色程序_矩阵循生": {
+                        "检查box缓存": {
                             "attach": {
                                 "update_frequency": "weekly"
                             }
@@ -43,22 +28,7 @@
                 {
                     "name": "每月",
                     "pipeline_override": {
-                        "是否需要缓存": {
-                            "attach": {
-                                "update_frequency": "monthly"
-                            }
-                        },
-                        "选择角色程序": {
-                            "attach": {
-                                "update_frequency": "monthly"
-                            }
-                        },
-                        "选择角色程序_onlyNode": {
-                            "attach": {
-                                "update_frequency": "monthly"
-                            }
-                        },
-                        "选择角色程序_矩阵循生": {
+                        "检查box缓存": {
                             "attach": {
                                 "update_frequency": "monthly"
                             }
@@ -69,22 +39,7 @@
                 {
                     "name": "永不过期",
                     "pipeline_override": {
-                        "是否需要缓存": {
-                            "attach": {
-                                "update_frequency": "never"
-                            }
-                        },
-                        "选择角色程序": {
-                            "attach": {
-                                "update_frequency": "never"
-                            }
-                        },
-                        "选择角色程序_onlyNode": {
-                            "attach": {
-                                "update_frequency": "never"
-                            }
-                        },
-                        "选择角色程序_矩阵循生": {
+                        "检查box缓存": {
                             "attach": {
                                 "update_frequency": "never"
                             }
@@ -110,44 +65,12 @@
                 }
             ],
             "pipeline_override": {
-                "是否需要缓存": {
-                    "attach": {
-                        "refresh_hour": "{刷新时间}"
-                    }
-                },
-                "选择角色程序": {
-                    "attach": {
-                        "refresh_hour": "{刷新时间}"
-                    }
-                },
-                "选择角色程序_onlyNode": {
-                    "attach": {
-                        "refresh_hour": "{刷新时间}"
-                    }
-                },
-                "选择角色程序_矩阵循生": {
+                "检查box缓存": {
                     "attach": {
                         "refresh_hour": "{刷新时间}"
                     }
                 }
             }
-        },
-        "多账号缓存": {
-            "label": "$option.多账号缓存.label",
-            "description": "$option.多账号缓存.description",
-            "type": "switch",
-            "default_case": "No",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "option": [
-                        "角色缓存账号前缀"
-                    ]
-                },
-                {
-                    "name": "No"
-                }
-            ]
         },
         "缓存组件信息": {
             "label": "$option.缓存组件信息.label",
@@ -172,53 +95,6 @@
                     }
                 }
             ]
-        },
-        "角色缓存账号前缀": {
-            "label": "$option.角色缓存账号前缀.label",
-            "description": "$option.角色缓存账号前缀.description",
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "账号前缀",
-                    "label": "$input.角色缓存账号前缀.账号前缀.label",
-                    "description": "$input.角色缓存账号前缀.账号前缀.description",
-                    "default": "main",
-                    "pipeline_type": "string",
-                    "verify": "^[A-Za-z0-9_\\u4e00-\\u9fff\\-]{1,32}$",
-                    "pattern_msg": "$input.角色缓存账号前缀.账号前缀.pattern_msg"
-                }
-            ],
-            "pipeline_override": {
-                "是否需要缓存": {
-                    "recognition": {
-                        "param": {
-                            "custom_recognition_param": {
-                                "cache_prefix": "{账号前缀}"
-                            }
-                        }
-                    }
-                },
-                "选择角色程序": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "选择角色程序_onlyNode": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "选择角色程序_矩阵循生": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                },
-                "缓存角色程序": {
-                    "attach": {
-                        "cache_prefix": "{账号前缀}"
-                    }
-                }
-            }
         },
         "切换服务器": {
             "label": "$option.切换服务器.label",
@@ -923,6 +799,30 @@
                     "max_hit": "{最大重试次数}"
                 }
             }
+        },
+        "战斗换人": {
+            "label": "$option.战斗换人.label",
+            "description": "$option.战斗换人.description",
+            "type": "switch",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "换人开关": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "换人开关": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
         }
     }
 }

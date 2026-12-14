@@ -1,5 +1,7 @@
 {
     "38_推想视限": {
+        "repeat": 2,
+        "repeat_delay": 200,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -36,38 +38,39 @@
             ]
         },
         "next": [
-            "[JumpBack]选择最新关卡_38_21",
-            "剧情通关_38",
-            "[JumpBack]选择最新关卡_38"
+            "38_定位关卡"
         ]
     },
-    "选择最新关卡_38": {
+    "38_定位关卡": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "MainStoryLatestLevel",
+                "custom_recognition_param": {
+                    "prefix": "38",
+                    "target_prefix": "38_关卡_38-",
+                    "max_level": 21
+                }
+            }
+        },
+        "next": []
+    },
+    "38_关卡_38-1": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": [
-                    "38-20",
-                    "38-19",
-                    "38-18",
-                    "38-17",
-                    "38-16",
-                    "38-15",
-                    "38-14",
-                    "38-13",
-                    "38-12",
-                    "38-11",
-                    "38-10",
-                    "38-9",
-                    "38-8",
-                    "38-7",
-                    "38-6",
-                    "38-5",
-                    "38-4",
-                    "38-3",
-                    "38-2",
-                    "38-1"
-                ],
-                "order_by": "Expected"
+                "expected": "^38-1(?!\\d)"
             }
         },
         "action": {
@@ -82,53 +85,1570 @@
             }
         },
         "next": [
-            "主线_选关后战斗"
-        ]
+            "38_关卡_38-1_哨兵",
+            "38_关卡_38-1"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
     },
-    "选择最新关卡_38_21": {
-        "max_hit": 1,
+    "38_关卡_38-1_哨兵": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "expected": [
-                    "38-21"
+                "all_of": [
+                    "主线_选关点击生效"
                 ]
             }
         },
         "action": {
-            "type": "Click",
-            "param": {
-                "target_offset": [
-                    30,
-                    60,
-                    -30,
-                    0
-                ]
-            }
+            "type": "DoNothing"
         },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
         "next": [
-            "[JumpBack]播放剧情",
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
             "[JumpBack]主线跳过",
-            "跳过剧情"
-        ]
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-2"
+        ],
+        "timeout": 60000
     },
-    "剧情通关_38": {
+    "38_关卡_38-2": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                    245,
-                    0,
-                    1035,
-                    720
-                ],
-                "expected": [
-                    "38-21"
+                "expected": "^38-2(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
                 ]
             }
         },
         "next": [
+            "38_关卡_38-2_哨兵",
+            "38_关卡_38-2"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-2_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-3"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-3": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-3(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-3_哨兵",
+            "38_关卡_38-3"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-3_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-4"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-4": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-4(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-4_哨兵",
+            "38_关卡_38-4"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-4_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-5"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-5": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-5(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-5_哨兵",
+            "38_关卡_38-5"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-5_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-6"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-6": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-6(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-6_哨兵",
+            "38_关卡_38-6"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-6_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-7"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-7": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-7(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-7_哨兵",
+            "38_关卡_38-7"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-7_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-8"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-8": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-8(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-8_哨兵",
+            "38_关卡_38-8"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-8_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-9"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-9": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-9(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-9_哨兵",
+            "38_关卡_38-9"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-9_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-10"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-10": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-10(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-10_哨兵",
+            "38_关卡_38-10"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-10_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-11"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-11": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-11(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-11_哨兵",
+            "38_关卡_38-11"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-11_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-12"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-12": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-12(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-12_哨兵",
+            "38_关卡_38-12"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-12_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-13"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-13": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-13(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-13_哨兵",
+            "38_关卡_38-13"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-13_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-14"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-14": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-14(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-14_哨兵",
+            "38_关卡_38-14"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-14_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-15"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-15": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-15(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-15_哨兵",
+            "38_关卡_38-15"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-15_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-16"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-16": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-16(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-16_哨兵",
+            "38_关卡_38-16"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-16_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-17"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-17": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-17(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-17_哨兵",
+            "38_关卡_38-17"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-17_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-18"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-18": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-18(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-18_哨兵",
+            "38_关卡_38-18"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-18_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-19"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-19": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-19(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-19_哨兵",
+            "38_关卡_38-19"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-19_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-20"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-20": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-20(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-20_哨兵",
+            "38_关卡_38-20"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-20_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
+            "38_关卡_38-21"
+        ],
+        "timeout": 60000
+    },
+    "38_关卡_38-21": {
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "target": [
+                675,
+                0,
+                605,
+                720
+            ]
+        },
+        "pre_delay": 0,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": "^38-21(?!\\d)"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target_offset": [
+                    30,
+                    60,
+                    -30,
+                    0
+                ]
+            }
+        },
+        "next": [
+            "38_关卡_38-21_哨兵",
+            "38_关卡_38-21"
+        ],
+        "max_hit": 3,
+        "timeout": 20000
+    },
+    "38_关卡_38-21_哨兵": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主线_选关点击生效"
+                ]
+            }
+        },
+        "action": {
+            "type": "DoNothing"
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]自动闪避后攻击",
+            "[JumpBack]战斗重启1",
+            "[JumpBack]主线跳过",
+            "[JumpBack]跳过剧情",
+            "[JumpBack]全屏黑屏_点击右上角",
+            "[JumpBack]确认跳过",
+            "[JumpBack]跳过战斗对话_主线",
+            "[JumpBack]进入战斗",
+            "[JumpBack]战斗中",
+            "[JumpBack]点击对话",
+            "[JumpBack]点击空白处关闭_速通",
+            "[JumpBack]载入中",
+            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
+            "[JumpBack]未选人",
+            "[JumpBack]使用体力",
+            "不使用体力",
+            "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
+            "[JumpBack]主线_选关点击生效",
+            "[JumpBack]退出战斗",
             "返回"
-        ]
+        ],
+        "timeout": 60000
     }
 }

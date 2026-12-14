@@ -8,7 +8,8 @@
             "entry": "自动主线",
             "option": [
                 "是否使用体力",
-                "作战编队_自动主线"
+                "作战编队_自动主线",
+                "章节选择_自动主线"
             ],
             "pipeline_override": {
                 "速通滑动": {
@@ -36,7 +37,15 @@
             "cases": [
                 {
                     "name": "默认选人",
-                    "pipeline_override": {},
+                    "pipeline_override": {
+                        "选择首发": {
+                            "next": [
+                                "检查box缓存",
+                                "计划队伍",
+                                "选择首发"
+                            ]
+                        }
+                    },
                     "label": "$case.作战编队_自动主线.默认选人"
                 },
                 {
@@ -70,7 +79,7 @@
                             "custom_action": "PPOverride",
                             "custom_action_param": {
                                 "选择预设": {
-                                    "expected": "{编队名}"
+                                    "expected": "^{编队名}$"
                                 }
                             }
                         }
@@ -80,6 +89,533 @@
                     ]
                 }
             }
+        },
+        "章节选择_自动主线": {
+            "label": "$option.章节选择_自动主线.label",
+            "description": "$option.章节选择_自动主线.description",
+            "type": "checkbox",
+            "min_count": 1,
+            "default_case": [
+                "09_黑星坠落",
+                "10_永久列车",
+                "11_九龙夜航",
+                "14_视线囚笼",
+                "15_绝海星火",
+                "16_永夜胎动",
+                "ER00_游云鲸梦",
+                "18_曙星致意",
+                "ER01_遥岸方舟",
+                "19_空晓界限",
+                "ER02_枯朽为灯",
+                "20_烬海异途",
+                "ER03_未语庭言",
+                "22_创绘映想",
+                "23_凛桎鸣渊",
+                "ER04_浮英枕梦行",
+                "24_萦森歧路",
+                "ER05_怒逐沉沙",
+                "25_爝火长明",
+                "26_摇篮游行",
+                "27_碑火铸脊",
+                "28_络勾陈",
+                "29_源解信标",
+                "30_镜像星尘",
+                "ER06_幽塔黎光",
+                "ER07_云梁觅影",
+                "ER08_暮往长离",
+                "ER09_晨昏庭影",
+                "32_遥行循星",
+                "33_锈夜逐光",
+                "ER10_醉狱谲笼",
+                "34_梦赴光寥之乡",
+                "ER11_逐生复始",
+                "ER12_末路燎原",
+                "35_覆海离声",
+                "36_溯梦归途",
+                "ER13_织奏序言",
+                "ER14_理想笼",
+                "37_眠于厄寐之境",
+                "38_推想视限",
+                "40_更美好的明天",
+                "ER15_烈日将烬",
+                "ER16_孑念空行",
+                "41_长路归航",
+                "42_歧海循光",
+                "43_远信回响",
+                "44_流光抛诸寰宇"
+            ],
+            "cases": [
+                {
+                    "name": "09_黑星坠落",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "09_黑星坠落": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "10_永久列车",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "10_永久列车": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "11_九龙夜航",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "11_九龙夜航": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "14_视线囚笼",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "14_视线囚笼": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "15_绝海星火",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "15_绝海星火": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "16_永夜胎动",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "16_永夜胎动": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER00_游云鲸梦",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER00_游云鲸梦": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "18_曙星致意",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "18_曙星致意": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER01_遥岸方舟",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER01_遥岸方舟": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "19_空晓界限",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "19_空晓界限": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER02_枯朽为灯",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER02_枯朽为灯": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "20_烬海异途",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "20_烬海异途": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER03_未语庭言",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER03_未语庭言": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "22_创绘映想",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "22_创绘映想": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "23_凛桎鸣渊",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "23_凛桎鸣渊": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER04_浮英枕梦行",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER04_浮英枕梦行": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "24_萦森歧路",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "24_萦森歧路": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER05_怒逐沉沙",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER05_怒逐沉沙": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "25_爝火长明",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "25_爝火长明": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "26_摇篮游行",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "26_摇篮游行": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "27_碑火铸脊",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "27_碑火铸脊": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "28_络勾陈",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "28_络勾陈": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "29_源解信标",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "29_源解信标": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "30_镜像星尘",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "30_镜像星尘": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER06_幽塔黎光",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER06_幽塔黎光": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER07_云梁觅影",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER07_云梁觅影": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER08_暮往长离",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER08_暮往长离": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER09_晨昏庭影",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER09_晨昏庭影": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "32_遥行循星",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "32_遥行循星": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "33_锈夜逐光",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "33_锈夜逐光": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER10_醉狱谲笼",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER10_醉狱谲笼": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "34_梦赴光寥之乡",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "34_梦赴光寥之乡": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER11_逐生复始",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER11_逐生复始": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER12_末路燎原",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER12_末路燎原": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "35_覆海离声",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "35_覆海离声": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "36_溯梦归途",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "36_溯梦归途": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER13_织奏序言",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER13_织奏序言": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER14_理想笼",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER14_理想笼": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "37_眠于厄寐之境",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "37_眠于厄寐之境": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "38_推想视限",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "38_推想视限": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "40_更美好的明天",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "40_更美好的明天": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER15_烈日将烬",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER15_烈日将烬": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "ER16_孑念空行",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "ER16_孑念空行": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "41_长路归航",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "41_长路归航": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "42_歧海循光",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "42_歧海循光": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "43_远信回响",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "43_远信回响": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "44_流光抛诸寰宇",
+                    "pipeline_override": {
+                        "自动主线": {
+                            "attach": {
+                                "44_流光抛诸寰宇": true
+                            }
+                        }
+                    }
+                }
+            ]
         }
     }
 }

@@ -20,53 +20,131 @@
 
 """霁梦战斗程序
 
-状态机::
+形态驱动的状态机（2026-12-05 真机标定，见 docs/霁梦角色逻辑改造.md）::
 
-    idle ──普攻1+核心条──► p1_core ──► p1_burst(普攻1在则 skill) ──► p1_post_ult(8s 点2号球)
-      ├──p1_post_ult 超时──► idle
-      ├──p1_post_ult 识别普攻2──► p2 分支
-      ├──普攻1消球──► p1_clear ──► idle
-      ├──普攻2──► p2_farm（持续普攻，有球消球）──► p2_core_wait ──► p2_finish ──► p2_burst ──► use_qte ──► switch
-      └──兜底──► farm ──► idle
+    P1 常态（红黄球）
+      idle ──三消优先，无三消则连续普攻──► 攒飞刃
+        └─飞刃满（长按闪避=天闪霆光 +45 能量）──► p1_dodge ──► p1_ult（一段大潜梦）
+    P2 潜梦（蓝球池 + 白球 + 流影值 + 玲珑心）
+      p2_white（消 2 组蓝三消 → 白球 4）──► p2_mirror（镜刃球连点至白球清零）
+        ──► p2_longatk（长按普攻=晓梦寻光两段）──► p2_ult（二段大镜映新生）
+        ──► 球转红黄回 P1
+
+关键机制（官方技能描述 A 档 + 真机验证）：
+    飞刃只有**三消**才获得（消红黄球三消 +2，上限 4）；攒满长按闪避触发
+    「天闪霆光」（+45 能量 + 超算）。一段大「潜梦」80 能量把红黄球一比一转蓝；
+    潜梦中**蓝球三消**得白球（上限 4），连点镜刃球每段耗 1 白球、
+    +25 流影值 / +25 晴音 / 6/6/9/9 能量 / 1/1/2/2 玲珑心；流影值满 100 时
+    长按普攻触发「晓梦寻光」两段（玲珑心 +6，满 12 层）；二段大「镜映新生」
+    100 能量 + 玲珑心，结束后蓝白球转回红黄。
+
+形态切换会同时改变**资源池、键位坐标与 UI 语义**（潜梦态：普攻键偏移、
+左上能量条被权杖条替代），因此状态机显式带 form 维度，键位与判据按形态取表。
 """
 
 from __future__ import annotations
 
 import time
 
+from action.combat.actions.limpidity_vision import (
+    FORM_P1,
+    FORM_P2,
+    detect_form,
+    ult2_energy_ready,
+    white_ball_count,
+)
 from action.combat.core.role import BaseRole
 
-_ATK1_NODE = "检查普攻1_霁梦"
 _CORE_BAR_NODE = "检查核心条_霁梦"
-_ATK2_NODE = "检查普攻2_霁梦"
-_CORE_BALL_NODE = "检查核心球_霁梦"
-_CORE_BAR2_NODE = "检查核心条2_霁梦"
-_P1_BALL_MIN = 5
-_P1_BURST_TICKS = 15
-_P1_POST_ULT_DURATION = 8.0
-_P2_BURST_TICKS = 15
-_P2_CORE_WAIT_TIMEOUT = 5.0
-_FARM_MAX = 30
+
+# 4 颗白球 = 流影值 100%（每颗 +25%）；长按普攻需满流影值才出两段
+_WHITE_FOR_FLOW = 4
+# 白球指示灯读数稳定时间（读数滞后一拍）
+# 镜刃球点完 → 长按普攻之间的结算等待（流影值结算）
+_WHITE_TO_LONGATK_SEC = 0.2
+# 连续无球可消多少 tick 后告警（普攻未回球 / 敌人可能已清场）
+_EMPTY_BALL_WARN = 3
+# 必杀能量（官方：单消 3 / 双消 7 / 三消 12；天闪霆光 +45；
+# 镜刃球段 6/6/9/9；晓梦寻光 8/40；一段大 80、二段大 100）
+_ENERGY_SINGLE = 3
+_ENERGY_DOUBLE = 7
+_ENERGY_TRIPLE = 12
+_ENERGY_DODGE = 45
+_ENERGY_MIRROR_SEGMENT = 9
+_ENERGY_LONGATK = 48
+# 一段大「潜梦」需要 80 必杀能量（官方）
+_ULT1_ENERGY = 80
+# 二段大演出后等待球转回红黄的最长时间（秒）——避免重复放大招
+_ULT2_SETTLE_SEC = 8.0
+# 等待阶段轮询间隔（秒）
+_SETTLE_POLL_SEC = 0.8
+# 飞刃：每次真三消 +2，上限 4（官方：消球三消获飞刃 2 枚，上限 4）
+_FEATHER_PER_TRIPLE = 2
+_FEATHER_MAX = 4
+# 镜刃球连点：点完即读白球，清零即停（间隔过短会空按）
+_MIRROR_TAP_INTERVAL_MS = 350
+_MIRROR_TAP_COUNT = 8  # 连续快速点击次数（覆盖漏掉的最后一颗）
+# P2 潜梦态羽刃键（长按=晓梦寻光）
+# 长按普攻时长：需按住不放才能打出晓梦寻光两段
+_LONG_ATTACK_MS = 3000
+# P2 消 2 组蓝三消 = 4 颗白球（上限 4）
+_P2_TRIPLE_TARGET = 2
+# 白球指示灯最多显示 3 颗（实际 4 颗时第 4 颗可能不亮），读数 ≥3 视为白球已够
+_P2_WHITE_READY = 3
+# 二段大所需能量
+_ULT2_ENERGY = 100
+# 连续普攻（保持连招，单次点击会断连招）；P2 蓝球不连续时需要多回几颗
+_CONTINUOUS_ATTACK_COUNT = 6
+_CONTINUOUS_ATTACK_COUNT_P2 = 8
+_CONTINUOUS_ATTACK_INTERVAL_MS = 80
+# 长按闪避时长（按住太短会被当成点按，天闪霆光不触发）
+_LONG_DODGE_MS = 1800
+# 玲珑心（官方：白球 4 颗 → +6 层；满流影值长按普攻 → +6 层；上限 12 层）
+# 12 层 = 二段大满威力（每层 +7.5%，满层额外 +10%）
+_LINGLONG_FROM_WHITE = 6
+_LINGLONG_FROM_LONGATK = 6
+_LINGLONG_MAX = 12
+# 飞刃试探频率：每 N 个 tick 用能量跳变验证一次
+_DODGE_PROBE_PERIOD = 3
+# 天闪霆光/晓梦寻光的能量跳变阈值（+45 / +48）
+_DODGE_ENERGY_JUMP = 30
 
 
 class Limpidity(BaseRole):
-    """霁梦：普攻1/2 分流，核心条/核心球触发连段。"""
+    """霁梦：形态驱动的飞刃-白球-流影值-玲珑心循环。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._burst_ticks = 0
-        self._burst_total = 0
-        self._farm_ticks = 0
-        self._p2_core_deadline = 0.0
-        self._p1_post_ult_deadline = 0.0
+        self._p2_triples = 0
+        self._probe_ticks = 0
+        self._form = FORM_P1
+        self._mirror_taps = 0  # 镜刃球**有效段数**（每段 +25% 流影值）
+        self._energy_est = 0  # 必杀能量累加估算（辅助；门槛以能量条读数为准）
+        self._linglong = 0  # 玲珑心层数（满 12 = 二段大满威力）
+        self._longatk_done = False  # 本轮是否已成功长按普攻（玲珑心已叠层）
+        self._empty_ball_ticks = 0  # 连续无球可消的 tick 数
+        self._p1_triples = 0  # P1 真三消次数（每次 +2 飞刃）
+        self._p1_dodge_count = 0  # 本轮长按闪避（天闪霆光）次数——每轮重置
+        self._ult2_done = False  # 本轮是否已放二段大（防连放）
+        self._settle_deadline = 0.0  # 二段大后等待形态回落的截止时间
+        # 遥测（回归基线：零重试标准轮 = 二段大成功 1 次 / 资源回退 0 次）
+        self._ult2_count = 0
+        self._recycle_count = 0
 
     def reset_state(self) -> None:
         super().reset_state()
-        self._burst_ticks = 0
-        self._burst_total = 0
-        self._farm_ticks = 0
-        self._p2_core_deadline = 0.0
-        self._p1_post_ult_deadline = 0.0
+        self._p2_triples = 0
+        self._probe_ticks = 0
+        self._form = FORM_P1
+        self._longatk_done = False
+        self._linglong = 0
+        self._empty_ball_ticks = 0
+        self._p1_triples = 0
+        self._p1_dodge_count = 0
+        self._ult2_done = False
+        self._settle_deadline = 0.0
+        self._ult2_count = 0
+        self._recycle_count = 0
 
     def do_perform(self) -> None:
         if self.combat.context.tasker.stopping:
@@ -74,155 +152,367 @@ class Limpidity(BaseRole):
 
         if self.phase == "idle":
             self._phase_idle()
-        elif self.phase == "p1_clear":
-            self._phase_p1_clear()
-        elif self.phase == "p1_core":
-            self._phase_p1_core()
-        elif self.phase == "p1_burst":
-            self._phase_p1_burst()
-        elif self.phase == "p1_post_ult":
-            self._phase_p1_post_ult()
-        elif self.phase == "p2_farm":
-            self._phase_p2_farm()
-        elif self.phase == "p2_core_wait":
-            self._phase_p2_core_wait()
-        elif self.phase == "p2_finish":
-            self._phase_p2_finish()
-        elif self.phase == "p2_burst":
-            self._phase_p2_burst()
-        elif self.phase == "farm":
-            self._phase_farm()
+        elif self.phase == "p1_dodge":
+            self._phase_p1_dodge()
+        elif self.phase == "p1_ult":
+            self._phase_p1_ult()
+        elif self.phase == "p2_white":
+            self._phase_p2_white()
+        elif self.phase == "p2_mirror":
+            self._phase_p2_mirror()
+        elif self.phase == "p2_longatk":
+            self._phase_p2_longatk()
+        elif self.phase == "p2_ult":
+            self._phase_p2_ult()
+        elif self.phase == "p2_settle":
+            self._phase_p2_settle()
+        elif self.phase == "p2_energy":
+            self._phase_p2_energy()
         else:
             self.phase = "idle"
             self._phase_idle()
 
-    def _is_atk1(self) -> bool:
-        return bool(self.action.check_status(_ATK1_NODE))
+    # ---------- 感知 ----------
 
-    def _is_atk2(self) -> bool:
-        return bool(self.action.check_status(_ATK2_NODE))
+    def _sense(self):
+        """一次快照 + 形态判定（避免重复截屏）。"""
+        snapshot = self.action.build_snapshot()
+        form = detect_form(snapshot.ball_sequence)
+        if form is not None:
+            self._form = form
+        elif not any(snapshot.ball_sequence):
+            # 球池空（演出中/刚放大招）→ 形态未知，按常态处理，
+            # 否则会误判「仍是 P2」而重复跑 P2 链、连放大招
+            self._form = FORM_P1
+        if not any(snapshot.ball_sequence):
+            # 球池空：消球无从谈起，靠普攻回球（普攻不要求命中也给能量）
+            self._empty_ball_ticks += 1
+            if self._empty_ball_ticks == _EMPTY_BALL_WARN:
+                self.action.logger.warning(
+                    "霁梦: 连续 %d 次无球可消（普攻未回球？敌人可能已清场）",
+                    self._empty_ball_ticks,
+                )
+        else:
+            self._empty_ball_ticks = 0
+        return snapshot, self._form
 
-    def _begin_burst(self, total: int, next_phase: str) -> None:
-        self._burst_total = total
-        self._burst_ticks = 0
-        self.phase = next_phase
+    def _white_balls(self) -> int:
+        """当前白球数（指示灯计数；最多显示 3 颗，实际 4 颗）。"""
+        try:
+            image = self.action.vision_frame(fresh=True)
+        except Exception:  # noqa: BLE001 - 截屏失败按 0 处理
+            return 0
+        return white_ball_count(image, self.action.hsv_frame(image))
 
-    def _enter_p2(self) -> None:
-        if self.action.check_status(_CORE_BALL_NODE):
-            self.action.logger.info("霁梦: 见证我的意志")
-            self._p2_core_deadline = time.monotonic() + _P2_CORE_WAIT_TIMEOUT
-            self.phase = "p2_core_wait"
-            return
-        self.phase = "p2_farm"
+    # ---------- P1 ----------
 
     def _phase_idle(self) -> None:
-        self.action.lens_lock()
-        self.action.attack()
-
-        if self._is_atk1():
-            if self.action.check_status(_CORE_BAR_NODE):
-                self.action.logger.info("霁梦: 直面天闪")
-                self.phase = "p1_core"
-                return
-            target = self.action.Arrange_Signal_Balls()
-            if target > 0 or self.action.count_signal_balls() >= _P1_BALL_MIN:
-                self.phase = "p1_clear"
-                return
-
-        if self._is_atk2():
+        snapshot, form = self._sense()
+        if form == FORM_P2:
+            self.action.logger.info("霁梦: 识别到潜梦形态，进入 P2 资源循环")
             self._enter_p2()
             return
 
-        self._farm_ticks = 0
-        self.phase = "farm"
+        self.action.lens_lock()
+        # 已长按过一次（天闪霆光 +45 能量）且能量够放一段大 → **直接放**，
+        # 不必再攒第二轮飞刃做第二次长按
+        if self._p1_dodge_count >= 1 and snapshot.energy_value >= _ULT1_ENERGY:
+            self.action.logger.info(
+                "霁梦: 已长按过且能量够（%d/%d），直接放一段大",
+                snapshot.energy_value,
+                _ULT1_ENERGY,
+            )
+            self.phase = "p1_ult"
+            return
+        # 消球优先级（见 docs/信号球动态机制与角色手法调研.md §1.1）：
+        #   正数 = 直接三消槽位（飞刃 +2）；负数 = 移球/双消/单消方案
+        #   （不产飞刃，但有能量收益，且消掉旧球能让存储球补进可见槽）
+        #   都没有 → 连续普攻回球
+        plan = self.action.plan_signal_ball_elimination()
+        if plan.target > 0:
+            # 真三消：飞刃 +2（霁梦只有三消才给飞刃）
+            self.action.ball_elimination_target(plan)
+            self._p1_triples += 1
+            self._energy_est += _ENERGY_TRIPLE  # 三消 +12 必杀能量
+            if self._p1_triples * _FEATHER_PER_TRIPLE >= _FEATHER_MAX:
+                self.action.logger.info(
+                    "霁梦: 三消 %d 次，飞刃已满", self._p1_triples
+                )
+                self.phase = "p1_dodge"
+                return
+        elif plan.target < 0:
+            self.action.ball_elimination_target(plan)
+            self._energy_est += (
+                _ENERGY_SINGLE if plan.target in (-1, -2) else _ENERGY_DOUBLE
+            )
+            self.action.logger.info("霁梦: 无三消，执行移球/双消（槽%d）", abs(plan.target))
+        else:
+            # 没有三消位（球不够）→ **连续普攻**回球，保持连招
+            # 用 attack_burst（少识别版）：continuous_attack 每次普攻都做
+            # 识别+自动闪避，会变成「点一下停一下」
+            self.action.attack_burst(
+                count=_CONTINUOUS_ATTACK_COUNT, interval=_CONTINUOUS_ATTACK_INTERVAL_MS
+            )
 
-    def _phase_p1_clear(self) -> None:
-        target = self.action.Arrange_Signal_Balls()
-        self.action.ball_elimination_target(target)
-        self.action.attack()
+        # 飞刃满 → 长按闪避触发天闪霆光（+45 能量）
+        if self.action.check_status(_CORE_BAR_NODE):
+            self.phase = "p1_dodge"
+            return
+        self._probe_ticks += 1
+        if self._probe_ticks >= _DODGE_PROBE_PERIOD:
+            self._probe_ticks = 0
+            before = snapshot.energy_value
+            self.action.long_press_dodge(_LONG_DODGE_MS)
+            after = self.action.build_snapshot().energy_value
+            if after - before >= _DODGE_ENERGY_JUMP:
+                self.action.logger.info("霁梦: 飞刃已满（天闪霆光触发）")
+                self.phase = "p1_dodge"
+
+    def _phase_p1_dodge(self) -> None:
+        """长按闪避：天闪霆光（超算 + 45 能量）。
+
+        时长必须够长——按住太短会被判成「点按闪避」，天闪霆光不触发。
+        """
+        self.action.long_press_dodge(_LONG_DODGE_MS)
+        self._energy_est += _ENERGY_DODGE  # 天闪霆光 +45 必杀能量
+        self._p1_dodge_count += 1
+        self.action.logger.info(
+            "霁梦: 直面天闪（本轮第 %d 次长按）", self._p1_dodge_count
+        )
+        self._p1_triples = 0
+        self.phase = "p1_ult"
+
+    def _phase_p1_ult(self) -> None:
+        """一段大「潜梦」：红黄球一比一转蓝球，进入潜梦形态。
+
+        放招后必须确认形态真的切到 P2 才 _enter_p2()，否则能量不足时的
+        空按会清掉已攒的飞刃计数与「已长按过」的捷径，白跑一轮。
+        """
+        fired = self.action.use_skill_until_empty()
+        snapshot, form = self._sense()
+        if form == FORM_P2:
+            self.action.logger.info("霁梦: 潜梦")
+            self._enter_p2()
+            return
+        # 形态未切 → 不进 P2、不清任何计数，回 idle 重试
+        self.action.logger.warning(
+            "霁梦: 一段大未进入潜梦（放招=%s，能量条=%d），回常态重试",
+            fired,
+            snapshot.energy_value,
+        )
         self.phase = "idle"
 
-    def _enter_p1_post_ult(self, *, reason: str = "") -> None:
-        if reason:
-            self.action.logger.info(reason)
-        self.action.logger.info("霁梦: p1 大招结束，点2号球")
-        self.action.auxiliary_machine()
-        if self._is_atk2():
-            self.action.logger.info("霁梦: p1 大招后识别到普攻2")
-            self._enter_p2()
-        elif time.monotonic() < self._p1_post_ult_deadline:
-            self.phase = "p1_post_ult"
+    # ---------- P2 ----------
+
+    def _enter_p2(self) -> None:
+        self._form = FORM_P2
+        self._p1_dodge_count = 0  # 新一轮潜梦，长按计数重置
+        self._ult2_done = False
+        self._p2_triples = 0
+        self._longatk_done = False
+        self._linglong = 0
+        self.phase = "p2_white"
+
+    def _phase_p2_white(self) -> None:
+        """攒白球：有白球直接点镜刃球；没有才消 2 组蓝三消（每组 +2 白球）。"""
+        _, form = self._sense()
+        if form == FORM_P1:
+            # 二段大已放（球转回红黄）→ 回常态
+            self.action.logger.info("霁梦: 已回到常态形态")
+            self.phase = "idle"
+            return
+        # 白球没攒够（未消够 2 组蓝三消）→ 继续消蓝，**不要提前进镜刃球**
+        # （白球上限 4 = 2 组蓝三消；指示灯最多显示 3 颗且滞后，读数不可作触发条件）
+        # 白球指示灯读数 **0 是可靠的**（灯不亮=确实没有白球）；
+        # 1/2/3 的具体值不可靠（最多显示 3 颗且滞后），故只用 0/非0 判断
+        # 白球够不够 4 个只看「消够 2 组蓝三消」（每组 +2，确定计数）；
+        # 指示灯最多显示 3 颗且滞后，读数**不能**用来判断够不够
+        if self._p2_triples >= _P2_TRIPLE_TARGET:
+            self.phase = "p2_mirror"
+            return
+        # P2 槽 1（索引 0）被镜刃球图标覆盖，HSV 会误判为蓝球 → 必须忽略，
+        # 否则目标永远是槽 1（镜刃球），消蓝球永远不生效
+        plan = self.action.plan_signal_ball_elimination("blue", ignore_slots={0})
+        if plan.target > 0:
+            # 蓝三消 → 白球 +2
+            self.action.ball_elimination_target(plan)
+            self._p2_triples += 1
+            self._energy_est += _ENERGY_TRIPLE  # 三消 +12 必杀能量
+        elif plan.target < 0:
+            # 无蓝三连：消球（移球/双消/单消）——不产白球，但有能量收益，
+            # 且消掉旧球能让存储球补进可见槽，为后续蓝三消创造条件
+            self.action.ball_elimination_target(plan)
+            self._energy_est += (
+                _ENERGY_SINGLE if plan.target in (-1, -2) else _ENERGY_DOUBLE
+            )
         else:
-            self.phase = "idle"
+            # 蓝球不够（凑不出三连）→ 连续普攻回蓝球（同上，连打模式）
+            self.action.attack_burst(
+                count=_CONTINUOUS_ATTACK_COUNT_P2,
+                interval=_CONTINUOUS_ATTACK_INTERVAL_MS,
+            )
 
-    def _phase_p1_core(self) -> None:
-        self.action.long_press_dodge(1000)
-        self.action.logger.info("霁梦: 以苦厄澈我心镜")
-        self._p1_post_ult_deadline = time.monotonic() + _P1_POST_ULT_DURATION
-        if not self._is_atk1():
-            self._enter_p1_post_ult(reason="霁梦: 未识别普攻1，跳过 p1 大招连段")
-            return
-        self._begin_burst(_P1_BURST_TICKS, "p1_burst")
+    def _phase_p2_mirror(self) -> None:
+        """镜刃球连点：每段耗 1 白球（+25 流影值）。
 
-    def _phase_p1_burst(self) -> None:
-        if not self._is_atk1():
-            self._enter_p1_post_ult(reason="霁梦: 未识别普攻1，跳过 p1 大招连段")
-            return
+        白球指示灯读数有滞后，故用**累计消耗计数**判定流影值是否满
+        （滞后只会低估，不会误判为满）；每次点击后留一拍稳定时间。
+        """
+        # 镜刃球 = 球栏最右侧第一个球位 = pipeline「消球1」（键盘1）。
+        # 固定位置，无需运行时标定（实测圆心 (1222,498) 与节点 [1220,500] 一致）。
+        # 连续快速多点几次覆盖「最后一颗漏点」；多点空击无害（没白球就不消耗）。
+        # 流影值按「满 4 段」计（上限 100%）
+        self.action.ball_elimination_burst(
+            target=1, count=_MIRROR_TAP_COUNT, interval=_MIRROR_TAP_INTERVAL_MS
+        )
+        # 白球指示灯最多显示 3 颗且滞后一拍，读数不能用来判定是否已清零；
+        # 这里连点 8 次（> 4 段）覆盖漏点，**保守按满 4 段计**——
+        # 滞后只会低估，不会误判为满；空击无害（没白球就不消耗）。
+        # 所以 _mirror_taps 恒为 4，不能当成 flow_ready 的独立守卫
+        # （见 _phase_p2_ult），只作日志与能量估算用。
+        self._mirror_taps = _WHITE_FOR_FLOW
+        self._energy_est += _ENERGY_MIRROR_SEGMENT * _WHITE_FOR_FLOW
+        self._linglong += _LINGLONG_FROM_WHITE  # 白球满 4 颗 → 玲珑心 +6
+        self.action.logger.info(
+            "霁梦: 镜刃球连点 %d 次（流影值≈100%%，玲珑心≈%d 层）",
+            _MIRROR_TAP_COUNT,
+            self._linglong,
+        )
+        self.phase = "p2_longatk"
+
+    def _phase_p2_longatk(self) -> None:
+        """长按普攻：晓梦寻光两段（消耗流影值 100，玲珑心 +6）。
+
+        二段大需要玲珑心（长按普攻才叠层），故长按执行后即认为已叠层；
+        流影值不足 50 时长按不会触发（资源回退重试即可）。
+        """
+        # 镜刃球点完 → 长按之间的结算等待：流影值/玲珑心需要时间结算，
+        # 立即长按会打在「流影值未满」上，只出一段
+        time.sleep(_WHITE_TO_LONGATK_SEC)
+        self.action.long_press_attack(_LONG_ATTACK_MS)
+        self._longatk_done = True
+        # 能走到 p2_longatk 就说明 p2_mirror 已按满 4 段处理过，
+        # _mirror_taps 恒为 4，这里的判断是恒真守卫，直接加层即可。
+        self._linglong += _LINGLONG_FROM_LONGATK  # 满流影值长按 → 玲珑心 +6
+        self._energy_est += _ENERGY_LONGATK  # 晓梦寻光两段 +48 必杀能量
+        self.action.logger.info("霁梦: 终于梦醒时分（流影值已满，长按普攻）")
+        self.phase = "p2_ult"
+
+    def _cast_ult2(self, snapshot) -> None:
+        """释放二段大「镜映新生」并进入演出等待态。"""
         self.action.use_skill_until_empty()
-        self.action.auxiliary_machine()
-        self.action.attack()
-        self._enter_p1_post_ult()
+        self._ult2_count += 1
+        self.action.logger.info(
+            "霁梦: 映天地渡你新生（遥测: 二段大%d 资源回退%d）",
+            self._ult2_count,
+            self._recycle_count,
+        )
+        self._p2_triples = 0
+        self._longatk_done = False
+        self._mirror_taps = 0
+        self._linglong = 0  # 二段大消耗所有玲珑心
+        self._energy_est = 0  # 二段大消耗 100 必杀能量
+        self._ult2_done = True  # 本轮已放二段大，形态未回落前不再放第二次
+        # 演出期间球仍是蓝色——等球转回红黄再回常态，避免重复放大招
+        self._settle_deadline = time.monotonic() + _ULT2_SETTLE_SEC
+        self.phase = "p2_settle"
 
-    def _phase_p1_post_ult(self) -> None:
-        """p1 大招后 8s 内点 2 号球；识别普攻2 走 p2，超时回 idle。"""
-        self.action.ball_elimination_target(2)
-        if self._is_atk2():
-            self.action.logger.info("霁梦: p1 大招后识别到普攻2")
-            self._enter_p2()
-            return
-        if time.monotonic() >= self._p1_post_ult_deadline:
-            self.action.logger.info("霁梦: p1 大招后点2号球超时")
+    def _phase_p2_energy(self) -> None:
+        """只攒必杀能量：玲珑心已满（威力已到位），不必重跑镜刃球+长按。"""
+        snapshot, form = self._sense()
+        if form == FORM_P1:
             self.phase = "idle"
+            return
+        # 攒能量期间能量随时可能够 → **够就立刻放**（别只顾攒不放）。
+        # 不检查 _longatk_done：玲珑心满 12 层已证明「长按过且威力到位」。
+        # 判据用 ult2_energy_ready 与 _phase_p2_ult 一致（评审 M1 残留：
+        # 同帧连拍两张意义有限，改为先判一次、命中后隔一拍再复核）
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
+            time.sleep(0.15)
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
+        else:
+            energy_ok = False
+        if (
+            energy_ok
+            and self._linglong >= _LINGLONG_MAX
+            and not self._ult2_done
+        ):
+            self._cast_ult2(snapshot)
+            return
+        # P2 槽 1（索引 0）被镜刃球图标覆盖，HSV 会误判为蓝球 → 必须忽略，
+        # 否则目标永远是槽 1（镜刃球），消蓝球永远不生效
+        plan = self.action.plan_signal_ball_elimination("blue", ignore_slots={0})
+        if plan.target > 0:
+            self.action.ball_elimination_target(plan)
+            self._energy_est += _ENERGY_TRIPLE
+        else:
+            self.action.attack_burst(
+                count=_CONTINUOUS_ATTACK_COUNT_P2,
+                interval=_CONTINUOUS_ATTACK_INTERVAL_MS,
+            )
+            self._energy_est += _CONTINUOUS_ATTACK_COUNT_P2  # 普攻 +1/次
 
-    def _phase_p2_farm(self) -> None:
-        """p2 攒条：每 tick 普攻，有球则消球；不再走 idle 的多重识别。"""
-        if not self._is_atk2():
+    def _phase_p2_settle(self) -> None:
+        """二段大演出后等待：球转回红黄才回常态；超时也回（避免卡死）。"""
+        time.sleep(_SETTLE_POLL_SEC)
+        _, form = self._sense()
+        if form == FORM_P1:
+            self.action.logger.info("霁梦: 形态已回常态")
             self.phase = "idle"
             return
-        if self.action.check_status(_CORE_BALL_NODE):
-            self.action.logger.info("霁梦: 见证我的意志")
-            self._p2_core_deadline = time.monotonic() + _P2_CORE_WAIT_TIMEOUT
-            self.phase = "p2_core_wait"
-            return
-        if self.action.count_signal_balls() > 0:
-            self.action.ball_elimination_target()
-        self.action.attack()
-
-    def _phase_p2_core_wait(self) -> None:
-        if self.action.check_status(_CORE_BAR2_NODE):
-            self.phase = "p2_finish"
-            return
-        if time.monotonic() >= self._p2_core_deadline:
-            self.action.logger.warning("霁梦: 等待核心条2超时")
-            self.phase = "p2_farm" if self._is_atk2() else "idle"
-            return
-        self.action.ball_elimination_target(1)
-        self.action.attack()
-
-    def _phase_p2_finish(self) -> None:
-        self.action.long_press_attack(3000)
-        self.action.logger.info("霁梦: 终于梦醒时分")
-        self._begin_burst(_P2_BURST_TICKS, "p2_burst")
-
-    def _phase_p2_burst(self) -> None:
-        self.action.use_skill_until_empty()
-        self.action.auxiliary_machine()
-        self.action.logger.info("霁梦: 映天地渡你新生")
-        self.action.use_qte()
-        self.phase = "switch"
-
-    def _phase_farm(self) -> None:
-        self.action.attack()
-        self._farm_ticks += 1
-        if self._farm_ticks >= _FARM_MAX:
+        if time.monotonic() >= self._settle_deadline:
+            self.action.logger.info("霁梦: 演出后等待超时，按常态继续")
             self.phase = "idle"
+            return
+
+    def _phase_p2_ult(self) -> None:
+        """二段大「镜映新生」：需能量 ≥100 且白球已耗尽（玲珑心已叠层）。"""
+        snapshot, form = self._sense()
+        if form == FORM_P1:
+            self.phase = "idle"
+            return
+        white = self._white_balls()
+        # 二段大前置（官方描述，**满威力优先**）：
+        #   ① 玲珑心满 12 层 —— 白球 4 颗(+6) + 满流影值长按普攻(+6) = 满增伤
+        #   ② 必杀能量 ≥100（左上血条下那条就是必杀能量条）
+        #   ③ 镜刃球满 4 段（流影值 100%，长按才出两段）
+        # 图标判据抗抖动（评审 M1 残留）：先判一次，命中后隔一拍复核，
+        # 不在同一时刻连拍两张（意义有限且每 tick 多一次截屏）
+        energy_ok = False
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
+            time.sleep(0.15)
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
+        # _mirror_taps 在 _phase_p2_mirror 里恒定写满 4（白球读数滞后不可靠），
+        # 不是独立守卫；真正的前置是「长按过（_longatk_done）+ 玲珑心满」。
+        flow_ready = self._longatk_done and self._linglong >= _LINGLONG_MAX
+        if energy_ok and flow_ready and not self._ult2_done:
+            self._cast_ult2(snapshot)
+            return
+        # 资源不足 → 回资源循环（玲珑心未叠满时二段大放不出）
+        self._recycle_count += 1
+        self.action.logger.info(
+            "霁梦: 二段大条件不足（能量条%d 估算%d/%d 玲珑心%d/%d 已长按=%s "
+            "镜刃球段数%d 白球读数%d，资源回退%d 次）",
+            snapshot.energy_value,
+            self._energy_est,
+            _ULT2_ENERGY,
+            self._linglong,
+            _LINGLONG_MAX,
+            self._longatk_done,
+            self._mirror_taps,
+            white,
+            self._recycle_count,
+        )
+        # 先取当前状态（下面会把 _longatk_done 清零，再判断就晚了）
+        power_ready = self._linglong >= _LINGLONG_MAX and self._longatk_done
+        self._p2_triples = 0
+        self._longatk_done = False
+        self._mirror_taps = 0
+        # 注意：**玲珑心不重置**——二段大才消耗它，攒能量回退不该丢已叠的层
+        if power_ready:
+            # 威力已到位（玲珑心满 + 已长按过），只差能量 → 只攒能量，
+            # 不重跑镜刃球 + 长按
+            self.phase = "p2_energy"
+        else:
+            # 玲珑心未满 → 继续攒白球 + 镜刃球 + 长按普攻
+            self.phase = "p2_white"

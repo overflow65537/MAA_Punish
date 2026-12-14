@@ -13,8 +13,8 @@
             "type": "Click",
             "param": {
                 "target": [
-                    446,
-                    30
+                    593,
+                    12
                 ]
             }
         },
@@ -50,7 +50,13 @@
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
         },
         "post_delay": 1500
     },
@@ -64,15 +70,37 @@
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "right"
+                }
+            }
         },
         "post_delay": 1000,
         "next": [
             "检查主界面2",
             "[JumpBack]关闭奖励",
+            "[JumpBack]关闭体力界面",
             "[JumpBack]确定",
             "[JumpBack]返回主菜单_reco"
         ]
+    },
+    "关闭体力界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "取消_文字",
+                    "血清界面"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000
     },
     "返回主菜单_reco": {
         "recognition": {
@@ -84,7 +112,13 @@
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "right"
+                }
+            }
         },
         "post_delay": 1000
     },
@@ -145,10 +179,10 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [
-                    27,
-                    10,
-                    51,
-                    53
+                    120,
+                    5,
+                    120,
+                    70
                 ],
                 "template": "指挥局/返回.png"
             }
@@ -295,8 +329,13 @@
         "action": {
             "type": "Click"
         },
+        "pre_delay": 1000,
+        "post_wait_freezes": {
+            "time": 400,
+            "timeout": 2000
+        },
         "next": [
-            "速通滑动",
+            "确认跳过",
             "空任务"
         ]
     },

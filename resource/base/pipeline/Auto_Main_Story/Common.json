@@ -3,15 +3,14 @@
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "method": 40,
                 "lower": [
-                    0,
-                    0,
-                    200
+                    193,
+                    194,
+                    194
                 ],
                 "upper": [
-                    0,
-                    0,
+                    255,
+                    255,
                     255
                 ]
             }
@@ -125,6 +124,33 @@
         },
         "next": []
     },
+    "主线_选关点击生效": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    725,
+                    383,
+                    515,
+                    323
+                ],
+                "expected": [
+                    "播放剧情",
+                    "开始播放",
+                    "开始作战",
+                    "战斗准备",
+                    "出战"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000
+        }
+    },
     "主线_选关后战斗": {
         "post_wait_freezes": {
             "time": 500,
@@ -154,8 +180,8 @@
             "[JumpBack]未选人",
             "[JumpBack]使用体力",
             "不使用体力",
-            "[JumpBack]点击作战开始_速通",
             "[JumpBack]打开速通开关",
+            "[JumpBack]点击作战开始_速通",
             "[JumpBack]战斗准备_速通",
             "[JumpBack]退出战斗",
             "回到章节界面"
@@ -227,5 +253,36 @@
                 ]
             }
         }
+    },
+    "全屏黑屏_点击右上角": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    1280,
+                    720
+                ],
+                "method": 6,
+                "lower": [
+                    0
+                ],
+                "upper": [
+                    16
+                ],
+                "count": 900000
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1204,
+                    52
+                ]
+            }
+        },
+        "post_delay": 1000
     }
 }

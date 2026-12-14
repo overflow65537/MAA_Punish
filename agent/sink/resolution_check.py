@@ -90,7 +90,13 @@ class AspectRatioChecker(TaskerEventSink):
                 if img is None:
                     controller.post_screencap().wait().get()
             except Exception as exc:
-                logger.warning(f"初始化分辨率失败: {exc}")
+                # Agent 通道下 cached_image 可能直接抛（而非返回 None），
+                # 补拍一次截图再取分辨率，别让这一步直接判 0x0。
+                logger.warning(f"读取缓存截图失败，改为主动截图: {exc}")
+                try:
+                    controller.post_screencap().wait().get()
+                except Exception as exc2:
+                    logger.warning(f"主动截图也失败: {exc2}")
 
         try:
             width, height = controller.resolution

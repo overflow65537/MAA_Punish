@@ -23,7 +23,7 @@
 状态机::
 
     idle ──► p1（优先：放大 > 照域 > 照域后消球）──► ult（p1 连放）
-      └──► p2（持续普攻攒大）──► ult ──► use_qte ──► switch
+      └──► p2（持续普攻攒大）──► ult ──► switch
 """
 
 from __future__ import annotations
@@ -186,8 +186,8 @@ class Stigmata(BaseRole):
         if self._in_p2():
             self.action.use_skill_until_empty()
             self.action.auxiliary_machine()
-            self.action.use_qte()
-            self.action.logger.info("深痕: p2 大招后 QTE 换人")
+            # self.action.use_qte()  # 停用：QTE 可能意外换人
+            self.action.logger.info("深痕: p2 大招后换人")
             self._pending_switch = True
             self.phase = "switch"
             return

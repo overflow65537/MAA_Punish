@@ -29,6 +29,12 @@ UI 文言の多言語表示は `assets/i18n/ja_jp.json` の `$focus.*` キーで
 | 寒境曙光 | `pipeline/Roguelike_4/` | `assets/tasks/寒境曙光.json` |
 | 神寂启示录 | `pipeline/Roguelike_5/` | `assets/tasks/神寂启示录.json` |
 
+### 厄愿潮声のファイル分割
+
+`base/pipeline/Roguelike_2/` は「ゲーム中に見える画面」ごとに複数ファイルへ分割済みです（入口とメインループ / 準備 / 招募 / 戦闘 / イベント / ショップ / 秘蔵品）。
+役割分担は同ディレクトリの `README.md` を参照してください。本ディレクトリの上書きは**同名ファイル**（例: `Roguelike_2_Shop.jsonc`）に置き、
+`Roguelike_2.jsonc` にまとめて戻さないでください。
+
 例（難易度の上書き）：
 
 ```json

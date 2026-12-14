@@ -24,7 +24,7 @@
 
     idle ──u1──► u1_farm ──► u1_charge ──► u1_burst ──► idle
       ├──u2──► u2_farm（大招优先；p1动能条→长按普攻700ms）──► u2_ult ──► idle
-      └──u3──► u3_farm ──► u3_finish（长按攻击 + 大 + QTE 切人）──► switch
+      └──u3──► u3_farm ──► u3_finish（长按攻击 + 大切人）──► switch
 """
 
 from __future__ import annotations
@@ -161,5 +161,5 @@ class Pyroath(BaseRole):
         self.action.long_press_attack(4000)
         self.action.use_skill_until_empty()
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.phase = "switch"

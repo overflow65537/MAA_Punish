@@ -1,0 +1,92 @@
+"""厄愿潮声事件补全：苦战之后 / 无之烙印 / 旅途结束之前 / 未知事件兜底，接在事件确认之后。"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from test_support.r2_pipeline import r2_nodes
+
+NEW_EVENTS = ("苦战之后_厄愿潮声", "无之烙印_厄愿潮声", "旅途结束之前_厄愿潮声", "未知事件_厄愿潮声")
+
+
+def _nodes() -> dict:
+    return r2_nodes()
+
+
+def test_new_event_nodes_exist():
+    nodes = _nodes()
+    for name in NEW_EVENTS:
+        assert name in nodes
+    for name in (
+        "苦战之后_继续_厄愿潮声",
+        "苦战之后_进入隧道_厄愿潮声",
+        "无之烙印_接受_厄愿潮声",
+        "无之烙印_吸收_厄愿潮声",
+        "旅途结束之前_选项_厄愿潮声",
+        "旅途结束之前_收下_厄愿潮声",
+        "未知事件_离开选项_厄愿潮声",
+        "未知事件_第一个选项_厄愿潮声",
+        "未知事件_右下按钮_厄愿潮声",
+    ):
+        assert name in nodes
+
+
+def test_dialog_confirm_reaches_new_events_and_unknown_is_last_resort():
+    nxt = _nodes()["事件确定"]["next"]
+    for name in NEW_EVENTS:
+        assert name in nxt
+    # 兜底排在所有已知事件之后，只在其他都不认识时才进
+    known = [n for n in nxt if n.endswith("_厄愿潮声") and n != "未知事件_厄愿潮声"]
+    assert all(nxt.index(n) < nxt.index("未知事件_厄愿潮声") for n in known)
+
+
+def test_special_confirm_only_gets_fallback_and_retries_itself_last():
+    # 无之烙印 / 旅途结束之前 实测都是普通事件卡（对话事件 → 事件确定），不挂在特殊事件确认后面；
+    # 未知事件兜底两种卡都可能遇到，两边都挂
+    nxt = _nodes()["特殊事件确定"]["next"]
+    assert "未知事件_厄愿潮声" in nxt
+    assert "无之烙印_厄愿潮声" not in nxt and "旅途结束之前_厄愿潮声" not in nxt
+    assert nxt[-1] == "特殊事件确定"
+
+
+@pytest.mark.parametrize(
+    "text, leave",
+    [
+        ("默默离开这里", True),
+        ("感觉不值，该走了", True),
+        ("投入7个姜饼", False),
+        ("使用3瓶秘血补全画作", False),
+    ],
+)
+def test_unknown_event_prefers_leave_option(text, leave):
+    expected = _nodes()["未知事件_离开选项_厄愿潮声"]["recognition"]["param"]["expected"]
+    assert any(re.search(p, text) for p in expected) is leave
+
+
+def test_crimson_saint_event_wiring():
+    """猩红圣女：普通事件卡 →「取走剩下的邀请函」→ 现有「下定决心」→「进行招募」→ 现有招募链 → 回主流程。"""
+    nodes = _nodes()
+
+    # 分发：当成普通事件卡，且必须排在兜底「未知事件」之前（next 顺序命中即停）
+    nxt = nodes["事件确定"]["next"]
+    assert nxt.count("猩红圣女_厄愿潮声") == 1
+    assert nxt.index("猩红圣女_厄愿潮声") < nxt.index("未知事件_厄愿潮声")
+
+    # 第一步点的选项；点完接现有的「下定决心」——那个节点自己没有 next，跑完会回到事件节点重扫，
+    # 所以事件节点里不能再挂一次「下定决心」，否则会连点两次
+    assert nodes["猩红圣女_对话1"]["next"] == ["下定决心_厄愿潮声", "空任务"]
+    assert "下定决心_厄愿潮声" not in nodes["猩红圣女_厄愿潮声"]["next"]
+
+    # 下定决心之后的「进行招募」必须挂在事件节点上，否则那一屏没人认、空等到超时
+    assert "[JumpBack]进行招募_厄愿潮声" in nodes["猩红圣女_厄愿潮声"]["next"]
+
+    # 进行招募之后：先认回地图（事件结束），再接现有招募链（领人 → 招募/升星 → 下一步）
+    assert nodes["进行招募_厄愿潮声"]["next"] == [
+        "事件完成_厄愿潮声",
+        "领取人物_厄愿潮声",
+        "确认招募",
+        "确认招募完毕",
+        "进行招募_厄愿潮声",
+    ]

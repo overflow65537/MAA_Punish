@@ -23,13 +23,13 @@
 状态机（p1/p2 由 ``检查阶段p1_极锋`` / ``检查阶段p2_极锋`` 区分）::
 
     idle ──► combat
-      [p1] 大招 ──► QTE ──► 切人
+      [p1] 大招 ──► 切人
       [p1] 核心被动 ──► 消 1 号球 ──► p2 UI
       [p1] 核心条 ──► 长按攻击 ──► 短普攻
       [p1] 球≥3 ──► 持续消固定球位+高频攻击直至核心条（超时 5s）──► 长按攻击
       [p1] 兜底 ──► 普攻连段
 
-      [p2] 大招 ──► QTE ──► 切人
+      [p2] 大招 ──► 切人
       [p2] p2 核心条满 ──► 消 3 号球×2 ──► 长按攻击 2.25s
       [p2] 兜底 ──► 消 1 号球 ──► 普攻连段 ──► p1 UI
 
@@ -172,9 +172,9 @@ class Arete(BaseRole):
                 self.phase = "combat"
                 return
 
-            self.action.logger.info("极锋: %s 大招结束，QTE 切人", stage)
+            self.action.logger.info("极锋: %s 大招结束，切人", stage)
             self.action.auxiliary_machine()
-            self.action.use_qte()
+            # self.action.use_qte()  # 停用：QTE 可能意外换人
             self.combat.request_role_switch(self)
 
         self._run_step(_body)

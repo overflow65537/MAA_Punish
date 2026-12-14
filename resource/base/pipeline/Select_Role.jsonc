@@ -1,0 +1,806 @@
+{
+    // ══════════════════════════════════════════════════════════════
+    // 选人链（新）：低代码只负责"换界面"，网格内的事交给 SelectRole
+    //
+    //   选人_R → 编入_R → 写色位_R → 打开黄位_选人 → 进入选人_黄 → 选人_Y
+    //          → 编入_Y → 写色位_Y → 打开蓝位_选人 → 进入选人_蓝 → 选人_B
+    //          → 编入_B → 写色位_B → 作战开始
+    //
+    // · R 失败 → 不写 on_error → 继承 Default（返回主菜单_err）
+    // · Y/B 失败 → on_error 跳过该位
+    // · 单人/双人：option 覆盖 写色位_X.next 剪掉后面的段
+    // ══════════════════════════════════════════════════════════════
+
+    // 精通等级"未满"判定：先找标签，再读标签右边的数字（0~11）。
+    // 不能整卡 OCR——矩阵的卡面上还有「等级 5」这种单数字，会被误判成精通等级。
+    "识别精通标签": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    77,
+                    54,
+                    190,
+                    590
+                ],
+                "expected": [
+                    "精通等级",
+                    "精通"
+                ]
+            }
+        }
+    },
+    "识别精通数字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    77,
+                    54,
+                    190,
+                    590
+                ],
+                "expected": [
+                    "^(0|[1-9]|1[0-1])$"
+                ],
+                "only_rec": true
+            }
+        }
+    },
+
+    // 点卡后用它确认"选中生效"：右侧详情面板的角色名。
+    // 注意：编入队伍按钮常驻，不能拿它当选中信号（2026-12-02 真机确认）。
+    "识别详情面板": {        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    880,
+                    120,
+                    400,
+                    130
+                ],
+                "expected": ".*"
+            }
+        }
+    },
+
+    // ── 编排辅助 ─────────────────────────────────────────────────
+    // 每轮选人开头把账本清空：attach 是 dict merge，只写非空位会把上一轮（或上一
+    // 个 Boss）的 Y/B 留在这里，战斗侧就会当成三人队。挂在「清除队伍」之后。
+    "清零队伍色位": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PPOverride",
+                "custom_action_param": {
+                    "战斗队伍色位": {
+                        "attach": {
+                            "R": "",
+                            "Y": "",
+                            "B": "",
+                            // 角色名跟着一起清（cls 不唯一，扣次数靠这个名字）
+                            "names": {
+                                "R": "",
+                                "Y": "",
+                                "B": ""
+                            },
+                            // 清空 = 没人写过：战斗侧据此退回通用作战
+                            "source": ""
+                        }
+                    },
+                    // 新一轮：计划标记复位（手动「选择人物」模式不会跑 计划队伍，
+                    // 开关保持 false，换人就拒绝执行）
+                    "计划队伍": {
+                        "attach": {
+                            "planned": false
+                        }
+                    },
+                    // 新一轮的「战斗结束扣次数」开关复位（防止上一轮的 charged 残留）
+                    "战斗结束_扣次数": {
+                        "attach": {
+                            "charged": false
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "队伍净空_红",
+            "[JumpBack]清空红色位"
+        ]
+    },
+
+    // 囚笼：次数只在**战斗结束/保存分数**那一刻才由游戏扣除，所以扣次挂在同一屏上。
+    // 先认这一屏、动作扣次数，next 才点保存（点击重试时 charged 会挡住重复扣减）。
+    "战斗结束_扣次数": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "战斗结束_颜色",
+                    "战斗结束_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ConsumeCage"
+            }
+        },
+        "post_delay": 300,
+        "next": [
+            "战斗结束"
+        ]
+    },
+
+    // ── 红位（首发 / R） ─────────────────────────────────────────
+    "选人_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_R"
+        ],
+        "on_error": [
+            "换人_R"
+        ],
+        "timeout": 6000
+    },
+    "编入_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        // 弹窗适配对齐拟真围剿：编入这一步可能被确认框（未拥有该成员 / 战斗力）盖住，
+        // 两个关弹窗节点都挂上，点掉后 [JumpBack] 回本节点继续认「作战开始」。
+        "next": [
+            "耐力不足_R",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "写色位_R"
+        ]
+    },
+    "写色位_R": {
+        // 编入是否成功不靠"点了按钮"，靠"已经回到编队页"：选人页没有「作战开始」，
+        // 编队页才有。识别不到就说明还停在选人页 → R 位直接失败。
+        // 名单不在这里写：战前统一由「读取编队」写进「战斗队伍色位」。
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
+        },
+        "next": [
+            "打开黄位_选人"
+        ]
+    },
+
+    // ── 黄位（装甲 / Y） ─────────────────────────────────────────
+    "打开黄位_选人": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    810,
+                    292,
+                    318,
+                    272
+                ],
+                "template": "幻痛囚笼/队伍净空_蓝黄.png"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "进入选人_黄",
+            "打开黄位_选人"
+        ]
+    },
+    "进入选人_黄": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    22,
+                    613,
+                    154,
+                    91
+                ],
+                "expected": "效应筛选"
+            }
+        },
+        "next": [
+            "选人_Y"
+        ]
+    },
+    "选人_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_Y"
+        ],
+        "on_error": [
+            "换人_Y"
+        ],
+        "timeout": 6000
+    },
+    "编入_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "耐力不足_Y",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "写色位_Y"
+        ],
+        "on_error": [
+            "返回_为下一位"
+        ]
+    },
+    "写色位_Y": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
+        },
+        "next": [
+            "打开蓝位_选人"
+        ]
+    },
+
+    // ── 蓝位（辅助 / B） ─────────────────────────────────────────
+    "打开蓝位_选人": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    186,
+                    297,
+                    229,
+                    235
+                ],
+                "template": "幻痛囚笼/队伍净空_蓝黄.png"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "进入选人_蓝",
+            "打开蓝位_选人"
+        ]
+    },
+    "进入选人_蓝": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    22,
+                    613,
+                    154,
+                    91
+                ],
+                "expected": "效应筛选"
+            }
+        },
+        "next": [
+            "选人_B"
+        ]
+    },
+    "选人_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    983,
+                    464,
+                    276,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "attach": {
+            "pick": "",
+            "element": "",
+            "allow_trial": true,
+            "max_pages": 16
+        },
+        "next": [
+            "编入_B"
+        ],
+        "on_error": [
+            "换人_B"
+        ],
+        "timeout": 6000
+    },
+    "编入_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    920,
+                    464,
+                    339,
+                    244
+                ],
+                "expected": "编入"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "耐力不足_B",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "写色位_B"
+        ],
+        "on_error": [
+            "返回_收尾"
+        ]
+    },
+    "写色位_B": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
+        },
+        "next": [
+            "作战开始"
+        ]
+    },
+
+    // ── 跳过与收场 ───────────────────────────────────────────────
+    "返回_为下一位": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "打开蓝位_选人"
+        ]
+    },
+    "返回_收尾": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "作战开始"
+        ]
+    },
+    // ── 耐力不足：换下一个候选 ───────────────────────────────────
+    // 囚笼的「挑战角色耐力不足」= 这张卡本次已经用不了（游戏侧次数=0）。关掉弹窗后
+    // 让 NextCandidate 把候选池里的下一个写成 pick，回选人页重选；max_tries 兜底，
+    // 避免 #185 那种无界重选（默认 2 次 = 每位最多试 3 个角色）。
+    "耐力不足_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "换人_R"
+        ]
+    },
+    "换人_R": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "R",
+                    "source": "选人_R",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "重开_R",
+            "选人_R"
+        ]
+    },
+    // 弹窗关掉后可能回到编队页：点「首发」重新打开列表再选。已经在选人页时它不会命中，
+    // 直接走「选人_R」。
+    "重开_R": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    140,
+                    301,
+                    979,
+                    182
+                ],
+                "expected": "首发"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 5000
+        },
+        "next": [
+            "选人_R",
+            "重开_R"
+        ]
+    },
+    "耐力不足_Y": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "换人_Y"
+        ]
+    },
+    "换人_Y": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "Y",
+                    "source": "选人_Y",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "打开黄位_选人",
+            "选人_Y"
+        ],
+        "on_error": [
+            "返回_为下一位"
+        ]
+    },
+    "耐力不足_B": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    514,
+                    318,
+                    272,
+                    91
+                ],
+                "expected": "挑战角色耐力不足"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "换人_B"
+        ]
+    },
+    "换人_B": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "NextCandidate",
+                "custom_action_param": {
+                    "slot": "B",
+                    "source": "选人_B",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "打开蓝位_选人",
+            "选人_B"
+        ],
+        "on_error": [
+            "返回_收尾"
+        ]
+    },
+
+    // ── 扫描（采集 box，写 box_cache.json） ───────────────────────
+    // 不切 tab、不读战力；按列表顺序给每个元素单独编号。
+    // 只有缓存过期/为空才会走到这里（`检查box缓存` 命中），所以下面这条 focus
+    // 一个刷新周期只提醒一次：告诉用户正在重建缓存、别去动游戏，不然翻页会错位。
+    "扫描角色": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ScanRoles"
+            }
+        },
+        "attach": {
+            "read_cage": false,
+            "max_pages": 20,
+            // 扫完不往回滑：紧接着的选人第一步就是点属性 tab，列表会被重置。
+            // 往回滑只会白等 N × 0.8 秒。
+            "restore_top": false
+        },
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.扫描角色"
+        },
+        "next": [
+            "计划队伍"
+        ]
+    },
+
+    // 缓存过期才扫（命中 = 需要扫描，和旧的 CacheRole 语义一致）。
+    // 放在「选择首发」之后：这时选人列表已经打开，扫完顺手滑回顶部。
+    "检查box缓存": {
+        "max_hit": 1,
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "BoxCacheFresh"
+            }
+        },
+        "next": [
+            "扫描角色"
+        ]
+    },
+
+    // ── 肉鸽 1/2/4（单页选战力最高） ─────────────────────────────
+    // 这三条链没有 R/Y/B 三色位：选一张 → 编入 → 记账 → 开战。
+    // 「编入」的 ROI 同时覆盖主界面（920,464 一带）和矩阵循生（1041,617）两个位置。
+    "肉鸽_编入": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    900,
+                    440,
+                    380,
+                    300
+                ],
+                "expected": "编入"
+            }
+        },
+        // 2026-12-10 真机（厄愿潮声）：选中角色 1.4 秒后就点「编入队伍」，详情页还在加载，
+        // 这一下没生效，画面停在详情页，写色位只能干等。点击前先等 1.5 秒；
+        // 「编入队伍」还在就再点一次兜底：直接跳回自己，不用 [JumpBack]（嵌套的话外层会一直等写色位）。
+        "pre_delay": 1500,
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        // 编入「未拥有且没做完成员教学」的卡，游戏会弹「标记提示」确认框
+        // （取消 / 确定 + 今天内不再提示）。弹窗带整屏白蒙版，会盖住「作战开始」，
+        // 不复用拟真围剿那两个关弹窗节点的话，肉鸽_写色位只能干等到超时。
+        // 2026-12-04 真机：点「编入队伍」前选人页 OCR 是干净的（编入队伍 0.9996），
+        // 点完 0.8 秒后同一张截图里「作战开始」只剩个 "7" → 弹窗是在点编入之后弹的。
+        // 顺序：先原路复核；弹窗关掉后 [JumpBack] 回本节点，从写色位重新认一遍。
+        "next": [
+            "肉鸽_写色位",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "肉鸽_编入"
+        ]
+    },
+    "肉鸽_写色位": {
+        // 同主链：确认已经回到"能看见作战开始"的页面再落账（R14）。
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "作战开始识别"
+                ]
+            }
+        },
+        "next": [
+            "作战开始"
+        ]
+    },
+
+    // ── 计划（缓存 → 三个名字 + 改链） ───────────────────────────
+    // 放在「选择首发」之后、选人之前；空位会被直接从链上跳过。
+    "计划队伍": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "PlanTeam"
+            }
+        },
+        "attach": {
+            "element": "",
+            "need_cage": false,
+            "size": 3
+        },
+        "next": [
+            "选人_R"
+        ]
+    }
+}

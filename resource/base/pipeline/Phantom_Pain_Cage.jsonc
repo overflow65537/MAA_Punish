@@ -1,8 +1,9 @@
 {
     "幻痛囚笼": {
         "next": [
+            // UID 是基础能力：入口 next 首位接一下，读完 JumpBack 回来继续跑本任务
+            "[JumpBack]检查UID",
             "[JumpBack]覆盖布局菜单",
-            "[JumpBack]是否需要缓存",
             "全部已完成",
             "挑战次数不足",
             "挑战次数不足_弹窗",
@@ -92,7 +93,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束",
+            "[JumpBack]战斗结束_扣次数",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -103,7 +104,7 @@
                 "roi": [
                     462,
                     384,
-                    143,
+                    210,
                     295
                 ],
                 "lower": [
@@ -145,7 +146,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束",
+            "[JumpBack]战斗结束_扣次数",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -198,7 +199,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束",
+            "[JumpBack]战斗结束_扣次数",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -319,7 +320,7 @@
         },
         "next": [
             "囚笼作战程序",
-            "[JumpBack]战斗结束",
+            "[JumpBack]战斗结束_扣次数",
             "挑战次数不足_弹窗",
             "[JumpBack]打开幻痛囚笼",
             "[JumpBack]确定",
@@ -489,7 +490,7 @@
             "[JumpBack]战斗中",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
-            "战斗结束",
+            "战斗结束_扣次数",
             "挑战次数不足_弹窗",
             "[JumpBack]耐力值不足",
             "[JumpBack]查看Boss_火队",
@@ -620,12 +621,22 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
+                        "attach": {
+                            "element": ""
+                        }
+                    },
+                    "选人_R": {
                         "attach": {
                             "cage": true
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
                         "attach": {
                             "cage": true
                         }
@@ -667,16 +678,24 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "ice"
+                            "element": "ice"
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_R": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "ice"
+                            "cage": true
+                        }
+                    },
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
+                        "attach": {
+                            "cage": true
                         }
                     }
                 }
@@ -718,16 +737,24 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "dark"
+                            "element": "dark"
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_R": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "dark"
+                            "cage": true
+                        }
+                    },
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
+                        "attach": {
+                            "cage": true
                         }
                     }
                 }
@@ -767,16 +794,24 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "fire"
+                            "element": "fire"
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_R": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "fire"
+                            "cage": true
+                        }
+                    },
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
+                        "attach": {
+                            "cage": true
                         }
                     }
                 }
@@ -812,16 +847,24 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "physical"
+                            "element": "physical"
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_R": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "physical"
+                            "cage": true
+                        }
+                    },
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
+                        "attach": {
+                            "cage": true
                         }
                     }
                 }
@@ -861,16 +904,24 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "lightning"
+                            "element": "lightning"
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_R": {
                         "attach": {
-                            "cage": true,
-                            "need_element": "lightning"
+                            "cage": true
+                        }
+                    },
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
+                        "attach": {
+                            "cage": true
                         }
                     }
                 }
@@ -906,12 +957,22 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
+                        "attach": {
+                            "element": ""
+                        }
+                    },
+                    "选人_R": {
                         "attach": {
                             "cage": true
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
                         "attach": {
                             "cage": true
                         }
@@ -949,12 +1010,22 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
+                        "attach": {
+                            "element": ""
+                        }
+                    },
+                    "选人_R": {
                         "attach": {
                             "cage": true
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
                         "attach": {
                             "cage": true
                         }
@@ -992,12 +1063,22 @@
             "param": {
                 "custom_action": "PPOverride",
                 "custom_action_param": {
-                    "选择角色程序": {
+                    "计划队伍": {
+                        "attach": {
+                            "element": ""
+                        }
+                    },
+                    "选人_R": {
                         "attach": {
                             "cage": true
                         }
                     },
-                    "选择角色程序_onlyNode": {
+                    "选人_Y": {
+                        "attach": {
+                            "cage": true
+                        }
+                    },
+                    "选人_B": {
                         "attach": {
                             "cage": true
                         }
@@ -1020,10 +1101,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    734,
-                    102,
-                    89,
-                    50
+                    678,
+                    98,
+                    145,
+                    62
                 ],
                 "expected": [
                     "^0(?:/|1)3$",
@@ -1239,9 +1320,9 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    1130,
+                    1066,
                     656,
-                    74,
+                    138,
                     53
                 ],
                 "expected": "挑战"

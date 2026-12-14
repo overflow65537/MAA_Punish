@@ -23,12 +23,12 @@
 状态机（p1/p2 由 ``检查阶段p1_幻日`` / ``检查阶段p2_幻日`` 区分；消球计数基准 4）::
 
     idle ──► combat
-      [p1] 大招 ──► QTE ──► p2 UI（p2 大招判定冷却）
+      [p1] 大招 ──► p2 UI（p2 大招判定冷却）
       [p1] 球≥6 ──► p1_ball2（每组：消4×2→长按闪避，组内原子执行）
       [p1] 兜底 ──► 普攻连段
 
       [p2] 1 号球未 CD ──► 消 1 号球 ──► return（21s CD）
-      [p2] 大招 ──► QTE ──► 切人
+      [p2] 大招 ──► 切人
       [p2] 特殊攻击 ──► 长按闪避 700ms
       [p2] 核心条 ──► 连点闪避 4.5s
       [p2] 球≥6 ──► p2_ball2（消 4 号球，不接闪避）
@@ -283,9 +283,9 @@ class Parhelion(BaseRole):
             self.phase = "combat"
             return
 
-        self.action.logger.info("幻日: p1 大招结束，QTE 等待 p2 UI")
+        self.action.logger.info("幻日: p1 大招结束，等待 p2 UI")
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self._p1_ult_finished_at = time.monotonic()
         self.phase = "combat"
 
@@ -337,9 +337,9 @@ class Parhelion(BaseRole):
             self.phase = "combat"
             return
 
-        self.action.logger.info("幻日: p2 大招结束，QTE 切人")
+        self.action.logger.info("幻日: p2 大招结束，切人")
         self.action.auxiliary_machine()
-        self.action.use_qte()
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.combat.request_role_switch(self)
 
     def on_switch_failed(self) -> None:

@@ -1,10 +1,43 @@
+// 厄愿潮声 · 任务入口与局内主循环
 {
     "厄愿潮声": {
         "action": {
             "type": "Custom",
             "param": {
                 "custom_action": "PPOverride",
-                "custom_action_param": {}
+                // 任务开始时先把秘藏品「本属性」档清回哨兵值（跟「确认更换界面开启_厄愿潮声」里那份一样）。
+                // PPOverride 是 context 级、任务结束就没了，这里只是开局兜一遍；
+                // 同一局内第 N 场认不出红位时不能沿用上一场的属性——那一步靠「确认更换界面开启_厄愿潮声」，
+                // 入口节点一局只跑一次，管不到局内。
+                "custom_action_param": {
+                    "藏品文字_本属性_左_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_中_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    },
+                    "藏品文字_本属性_右_厄愿潮声": {
+                        "recognition": {
+                            "param": {
+                                "expected": [
+                                    "^本属性未设置$"
+                                ]
+                            }
+                        }
+                    }
+                }
             }
         },
         "next": [
@@ -17,6 +50,7 @@
             "[JumpBack]选择难度_厄愿潮声",
             "[JumpBack]开始旅途_厄愿潮声",
             "[JumpBack]退出_厄愿潮声",
+            "[JumpBack]剩余招募_厄愿潮声",
             "[JumpBack]下一步_厄愿潮声",
             "[JumpBack]点击继续",
             "[JumpBack]确定",
@@ -125,29 +159,6 @@
         },
         "post_delay": 1000
     },
-    "不可重复获得该秘藏品": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    401,
-                    265,
-                    468,
-                    132
-                ],
-                "expected": "不可重复获得"
-            }
-        },
-        "next": [
-            "厄愿潮声主界面",
-            "[JumpBack]打开厄愿潮声",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]确定",
-            "[JumpBack]返回"
-        ]
-    },
     "意外点击_溯渊歧想": {
         "recognition": {
             "type": "OCR",
@@ -172,39 +183,14 @@
         },
         "post_delay": 3000
     },
-    "选择宝箱奖励_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    481,
-                    6,
-                    319,
-                    133
-                ],
-                "expected": "宝箱奖励",
-                "replace": [
-                    [
-                        "厅",
-                        "励"
-                    ]
-                ]
-            }
-        },
-        "post_delay": 1000,
-        "next": [
-            "领取藏品_厄愿潮声",
-            "点击藏品_厄愿潮声"
-        ]
-    },
     "肉鸽内部_厄愿潮声": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    950,
+                    890,
                     600,
-                    325,
+                    385,
                     83
                 ],
                 "expected": [
@@ -216,56 +202,13 @@
         "next": [
             "肉鸽失败_厄愿潮声",
             "[JumpBack]点击继续",
+            "[JumpBack]商店事件_姜饼多_厄愿潮声",
             "[JumpBack]对话事件_厄愿潮声",
             "[JumpBack]特殊事件_厄愿潮声",
             "[JumpBack]商店事件_厄愿潮声",
             "[JumpBack]战斗事件_厄愿潮声",
             "[JumpBack]BOSS战_厄愿潮声",
             "[JumpBack]战斗完成_厄愿潮声"
-        ]
-    },
-    "特殊事件_厄愿潮声": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    228,
-                    120,
-                    963,
-                    131
-                ],
-                "template": [
-                    "厄愿潮声/特殊事件.png"
-                ],
-                "green_mask": true
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "特殊事件确定"
-        ]
-    },
-    "BOSS战_厄愿潮声": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    228,
-                    120,
-                    963,
-                    131
-                ],
-                "template": [
-                    "厄愿潮声/BOSS战.png"
-                ],
-                "green_mask": true,
-                "order_by": "Score"
-            }
-        },
-        "next": [
-            "返回_厄愿潮声"
         ]
     },
     "返回_厄愿潮声": {
@@ -278,175 +221,21 @@
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
         },
+        "pre_delay": 1000,
         "post_delay": 1500,
         "next": [
             "确定",
-            "[JumpBack]终止_厄愿潮声"
+            "[JumpBack]终止_厄愿潮声",
+            "返回重试_厄愿潮声"
         ]
-    },
-    "商店事件_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    205,
-                    241,
-                    758,
-                    136
-                ],
-                "expected": [
-                    "鲨鲨",
-                    "特卖"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "商店确认_厄愿潮声"
-        ]
-    },
-    "商店确认_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "底部确定_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "商店_厄愿潮声"
-        ]
-    },
-    "对话事件_厄愿潮声": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    228,
-                    120,
-                    963,
-                    131
-                ],
-                "template": [
-                    "厄愿潮声/文字事件.png"
-                ],
-                "green_mask": true
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "事件确定"
-        ]
-    },
-    "事件确定": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "底部确定_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "布道者_厄愿潮声",
-            "悠久之歌_厄愿潮声",
-            "鲨鲨置物箱_厄愿潮声",
-            "名为知识的诅咒_厄愿潮声",
-            "集市_厄愿潮声",
-            "废弃庭院_厄愿潮声",
-            "恶魔配方_厄愿潮声",
-            "军备库_厄愿潮声",
-            "迷雾之梦_厄愿潮声",
-            "旅行剧团_厄愿潮声",
-            "返乡者_厄愿潮声",
-            "命运前路_厄愿潮声",
-            "拾荒者派对_厄愿潮声",
-            "名为禁忌的睿智_厄愿潮声",
-            "遗骨之滨_厄愿潮声",
-            "柯蕾多尔的馈赠_厄愿潮声",
-            "街头艺人_厄愿潮声",
-            "失败者_厄愿潮声",
-            "欢乐时光_厄愿潮声",
-            "藏书库_厄愿潮声",
-            "被完成的谜题_厄愿潮声",
-            "恶魔传说_厄愿潮声",
-            "许愿之井_厄愿潮声",
-            "迷途之子_厄愿潮声",
-            "阵营冲突_厄愿潮声",
-            "珠宝猎人_厄愿潮声",
-            "谨听忠告_厄愿潮声"
-        ]
-    },
-    "特殊事件确定": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "底部确定_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "禁忌教堂_厄愿潮声",
-            "另一面圆桌_厄愿潮声"
-        ]
-    },
-    "战斗事件_厄愿潮声": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    228,
-                    120,
-                    963,
-                    131
-                ],
-                "template": [
-                    "厄愿潮声/战斗.png",
-                    "厄愿潮声/困难战斗.png"
-                ],
-                "green_mask": true,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "timeout": 300000,
-        "rate_limit": 0,
-        "next": [
-            "战斗完成_厄愿潮声",
-            "战斗失败_厄愿潮声",
-            "[JumpBack]重启_寒境曙光",
-            "[JumpBack]跳过战斗对话",
-            "[JumpBack]战斗中",
-            "[JumpBack]未选人_寒境曙光",
-            "[JumpBack]作战开始",
-            "[JumpBack]进入战斗_厄愿潮声",
-            "[JumpBack]载入中",
-            "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
-            "[JumpBack]意外点击_选择人物"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.战斗事件_厄愿潮声"
-        }
     },
     "意外点击_选择人物": {
         "recognition": {
@@ -474,86 +263,6 @@
             }
         },
         "post_delay": 5000
-    },
-    "进入战斗_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "底部确定_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "战斗完成_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    494,
-                    7,
-                    297,
-                    143
-                ],
-                "expected": "领取战斗奖励"
-            }
-        },
-        "next": [
-            "已领取所有奖励_厄愿潮声",
-            "[JumpBack]选择过秘藏品",
-            "[JumpBack]领取_厄愿潮声",
-            "[JumpBack]领取人物_厄愿潮声",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]领取藏品_厄愿潮声",
-            "[JumpBack]关闭奖励_厄愿潮声",
-            "[JumpBack]点击藏品_厄愿潮声",
-            "[JumpBack]取消_厄愿潮声"
-        ]
-    },
-    "选择过秘藏品": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    401,
-                    265,
-                    468,
-                    132
-                ],
-                "expected": [
-                    "不可重复获得",
-                    "已选择过"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "选择其他秘藏品"
-        ]
-    },
-    "选择其他秘藏品": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "点击藏品_厄愿潮声",
-                "roi_offset": [
-                    200,
-                    0,
-                    800,
-                    0
-                ],
-                "expected": ""
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
     },
     "意外点击_羁绊选择": {
         "recognition": {
@@ -592,58 +301,6 @@
             "type": "Click"
         }
     },
-    "领取藏品_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    231,
-                    507,
-                    850,
-                    56
-                ],
-                "expected": [
-                    "选择$",
-                    "选择"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击藏品_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    204,
-                    306,
-                    872,
-                    135
-                ],
-                "expected": [
-                    "之纹",
-                    "(零散|(大|小)袋)锡制姜饼",
-                    "((小|中|大)瓶|特质)仿生秘血",
-                    "极化",
-                    "伤害",
-                    "必杀",
-                    "信号球",
-                    "闪避",
-                    "移动",
-                    "速度",
-                    "回复",
-                    "普攻"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
     "已领取所有奖励_厄愿潮声": {
         "recognition": {
             "type": "OCR",
@@ -681,37 +338,6 @@
             }
         }
     },
-    "领取人物_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    611,
-                    52,
-                    57,
-                    34
-                ],
-                "expected": "邀约",
-                "only_rec": true
-            }
-        },
-        "pre_wait_freezes": 80,
-        "pre_delay": 1000,
-        "next": [
-            "确认招募",
-            "[JumpBack]选择羁绊_金色1",
-            "[JumpBack]选择羁绊_金色2",
-            "[JumpBack]选择羁绊_金色3",
-            "[JumpBack]选择羁绊_紫色1",
-            "[JumpBack]选择羁绊_紫色2",
-            "[JumpBack]选择羁绊_紫色3",
-            "[JumpBack]选择羁绊_蓝色1",
-            "[JumpBack]选择羁绊_蓝色2",
-            "[JumpBack]选择羁绊_蓝色3",
-            "[JumpBack]没有羁绊",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
     "确认招募": {
         "recognition": {
             "type": "OCR",
@@ -732,6 +358,7 @@
             "type": "Click"
         },
         "next": [
+            "确认招募",
             "确认招募完毕"
         ]
     },
@@ -753,959 +380,10 @@
         },
         "post_delay": 1000,
         "next": [
+            "领取人物_厄愿潮声",
             "确认招募完毕",
             "空任务"
         ]
-    },
-    "招募次数大于0_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1010,
-                    526,
-                    267,
-                    139
-                ],
-                "expected": "[1-9]+"
-            }
-        }
-    },
-    "选择羁绊_金色1": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_金色1_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_金色1",
-            "点击升星_金色1",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_金色1_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    419,
-                    200,
-                    46,
-                    134
-                ],
-                "lower": [
-                    66,
-                    49,
-                    27
-                ],
-                "upper": [
-                    169,
-                    128,
-                    62
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_金色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_金色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_金色2": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_金色2_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_金色2",
-            "点击升星_金色2",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_金色2_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    745,
-                    202,
-                    42,
-                    119
-                ],
-                "lower": [
-                    66,
-                    49,
-                    27
-                ],
-                "upper": [
-                    169,
-                    128,
-                    62
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_金色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_金色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_金色3": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_金色3_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_金色3",
-            "点击升星_金色3",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_金色3_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1071,
-                    202,
-                    45,
-                    127
-                ],
-                "lower": [
-                    66,
-                    49,
-                    27
-                ],
-                "upper": [
-                    169,
-                    128,
-                    62
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_金色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_金色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_金色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_紫色1": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_紫色1_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_紫色1",
-            "点击升星_紫色1",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_紫色1_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    419,
-                    200,
-                    46,
-                    134
-                ],
-                "lower": [
-                    75,
-                    49,
-                    79
-                ],
-                "upper": [
-                    154,
-                    82,
-                    148
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_紫色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_紫色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_紫色2": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_紫色2_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_紫色2",
-            "点击升星_紫色2",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_紫色2_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    745,
-                    202,
-                    42,
-                    119
-                ],
-                "lower": [
-                    75,
-                    49,
-                    79
-                ],
-                "upper": [
-                    154,
-                    82,
-                    148
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_紫色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_紫色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_紫色3": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_紫色3_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_紫色3",
-            "点击升星_紫色3",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_紫色3_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1071,
-                    202,
-                    45,
-                    127
-                ],
-                "lower": [
-                    75,
-                    49,
-                    79
-                ],
-                "upper": [
-                    154,
-                    82,
-                    148
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_紫色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_紫色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_紫色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_蓝色1": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_蓝色1_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_蓝色1",
-            "点击升星_蓝色1",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_蓝色1_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    419,
-                    200,
-                    46,
-                    134
-                ],
-                "lower": [
-                    43,
-                    71,
-                    113
-                ],
-                "upper": [
-                    60,
-                    97,
-                    152
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_蓝色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_蓝色1": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色1",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_蓝色2": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_蓝色2_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_蓝色2",
-            "点击升星_蓝色2",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_蓝色2_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    745,
-                    202,
-                    42,
-                    119
-                ],
-                "lower": [
-                    43,
-                    71,
-                    113
-                ],
-                "upper": [
-                    60,
-                    97,
-                    152
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_蓝色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_蓝色2": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色2",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择羁绊_蓝色3": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择羁绊_蓝色3_颜色",
-                    "招募次数大于0_厄愿潮声"
-                ]
-            }
-        },
-        "next": [
-            "点击招募_蓝色3",
-            "点击升星_蓝色3",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "选择羁绊_蓝色3_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    1071,
-                    202,
-                    45,
-                    127
-                ],
-                "lower": [
-                    43,
-                    71,
-                    113
-                ],
-                "upper": [
-                    60,
-                    97,
-                    152
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        }
-    },
-    "点击升星_蓝色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    186,
-                    131,
-                    23
-                ],
-                "upper": [
-                    215,
-                    172,
-                    106
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "点击招募_蓝色3": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "选择羁绊_蓝色3",
-                "roi_offset": [
-                    -145,
-                    0,
-                    60,
-                    250
-                ],
-                "lower": [
-                    26,
-                    101,
-                    160
-                ],
-                "upper": [
-                    72,
-                    135,
-                    194
-                ],
-                "connected": true,
-                "count": 100,
-                "order_by": "Score"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
     },
     "没有羁绊": {
         "recognition": {
@@ -1727,77 +405,6 @@
             "type": "Click"
         },
         "post_delay": 1000
-    },
-    "领取_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    61,
-                    499,
-                    1156,
-                    71
-                ],
-                "expected": "领取"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "战斗失败_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    505,
-                    292,
-                    263,
-                    133
-                ],
-                "expected": "道具数量不足",
-                "replace": [
-                    [
-                        "直",
-                        "具"
-                    ],
-                    [
-                        "真",
-                        "具"
-                    ]
-                ]
-            }
-        },
-        "next": [
-            "放弃战斗_厄愿潮声"
-        ]
-    },
-    "放弃战斗_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    335,
-                    448,
-                    214,
-                    184
-                ],
-                "expected": "放弃",
-                "replace": [
-                    "棄",
-                    "弃"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "放弃战斗_厄愿潮声",
-            "空任务"
-        ]
     },
     "肉鸽失败_厄愿潮声": {
         "recognition": {
@@ -1842,72 +449,6 @@
             "厄愿潮声"
         ]
     },
-    "邀约选择_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    61,
-                    307,
-                    261,
-                    140
-                ],
-                "expected": "之邀约LV2"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "选择人物1_厄愿潮声",
-            "选择人物2_厄愿潮声",
-            "选择人物3_厄愿潮声",
-            "招募次数0_厄愿潮声",
-            "刷新次数为0_厄愿潮声",
-            "[JumpBack]邀约选择二次点击_厄愿潮声",
-            "[JumpBack]刷新人物_厄愿潮声",
-            "[JumpBack]下一步",
-            "[JumpBack]意外点击_羁绊选择",
-            "[JumpBack]取消_厄愿潮声"
-        ]
-    },
-    "邀约选择二次点击_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    61,
-                    307,
-                    261,
-                    140
-                ],
-                "expected": "之邀约LV2"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "下一步",
-            "[JumpBack]意外点击_羁绊选择"
-        ]
-    },
-    "招募次数0_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "招募次数0_厄愿潮声_颜色",
-                    "招募次数0_厄愿潮声_文字"
-                ]
-            }
-        },
-        "next": [
-            "下一步"
-        ]
-    },
     "招募次数0_厄愿潮声_颜色": {
         "recognition": {
             "type": "ColorMatch",
@@ -1941,30 +482,6 @@
                 "expected": "^0$",
                 "only_rec": true
             }
-        }
-    },
-    "刷新次数为0_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "刷新次数为0_厄愿潮声_颜色",
-                    "刷新次数为0_厄愿潮声_文字"
-                ]
-            }
-        },
-        "post_delay": 500,
-        "next": [
-            "厄愿潮声主界面",
-            "[JumpBack]打开厄愿潮声",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]确定",
-            "[JumpBack]返回"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.刷新次数为0_厄愿潮声"
         }
     },
     "刷新次数为0_厄愿潮声_颜色": {
@@ -2015,426 +532,11 @@
                 "roi": [
                     118,
                     171,
-                    203,
+                    253,
                     136
                 ],
                 "expected": "失落外典"
             }
-        }
-    },
-    "刷新人物_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1050,
-                    39,
-                    155,
-                    133
-                ],
-                "expected": "刷新"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "选择人物1_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    242,
-                    440,
-                    145,
-                    24
-                ],
-                "expected": [
-                    "红网",
-                    "深红内",
-                    "深红囚影",
-                    "囚影",
-                    "誓焰",
-                    "超刻",
-                    "深谣",
-                    "终焉",
-                    "深痕",
-                    "启明"
-                ],
-                "only_rec": true
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "招募人物_厄愿潮声",
-            "选择人物1_厄愿潮声"
-        ]
-    },
-    "选择人物2_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    577,
-                    440,
-                    145,
-                    24
-                ],
-                "expected": [
-                    "红网",
-                    "深红内",
-                    "深红囚影",
-                    "囚影",
-                    "誓焰",
-                    "超刻",
-                    "深谣",
-                    "终焉",
-                    "深痕",
-                    "启明"
-                ],
-                "only_rec": true
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "招募人物_厄愿潮声",
-            "选择人物2_厄愿潮声"
-        ]
-    },
-    "选择人物3_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    903,
-                    440,
-                    145,
-                    24
-                ],
-                "expected": [
-                    "红网",
-                    "深红内",
-                    "深红囚影",
-                    "囚影",
-                    "誓焰",
-                    "超刻",
-                    "深谣",
-                    "终焉",
-                    "深痕",
-                    "启明"
-                ],
-                "only_rec": true
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "招募人物_厄愿潮声",
-            "选择人物3_厄愿潮声"
-        ]
-    },
-    "招募人物_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    554,
-                    539,
-                    173,
-                    141
-                ],
-                "expected": [
-                    "招募",
-                    "升星"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "调查团组建_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        },
-        "next": [
-            "选择策略_厄愿潮声",
-            "选择宝箱奖励_厄愿潮声",
-            "[JumpBack]滑动_厄愿潮声",
-            "[JumpBack]反向滑动_厄愿潮声",
-            "[JumpBack]重置厄愿潮声滑动次数"
-        ]
-    },
-    "重置厄愿潮声滑动次数": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ResetCount",
-                "custom_action_param": {
-                    "nodes": [
-                        "滑动_厄愿潮声",
-                        "反向滑动_厄愿潮声"
-                    ]
-                }
-            }
-        }
-    },
-    "选择策略_厄愿潮声_探潮者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "探潮者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_拾荒者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "拾荒者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_旅行剧团": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "旅行剧团"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_生存专家": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "生存专家"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_远征队": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "远征队"
-            }
-        }
-    },
-    "选择策略_厄愿潮声_渡厄者": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    310,
-                    1280,
-                    141
-                ],
-                "expected": "渡厄者"
-            }
-        }
-    },
-    "选择策略_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择策略_厄愿潮声_探潮者"
-                ],
-                "box_index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000,
-        "next": [
-            "下一步"
-        ]
-    },
-    "滑动_厄愿潮声": {
-        "max_hit": 3,
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        },
-        "action": {
-            "type": "Swipe",
-            "param": {
-                "begin": [
-                    916,
-                    435
-                ],
-                "end": [
-                    729,
-                    433
-                ]
-            }
-        },
-        "post_delay": 1000
-    },
-    "反向滑动_厄愿潮声": {
-        "max_hit": 1,
-        "action": {
-            "type": "Swipe",
-            "param": {
-                "begin": [
-                    150,
-                    350
-                ],
-                "end": [
-                    1280,
-                    150
-                ]
-            }
-        },
-        "post_delay": 2000
-    },
-    "调查团组建reco_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    563,
-                    45,
-                    166,
-                    65
-                ],
-                "expected": "调查团组建"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_浅听潮涌": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "浅听潮涌"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_征逐浪影": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "征逐浪影"
-            }
-        }
-    },
-    "选择难度_厄愿潮声_邂逅渊流": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    43,
-                    180,
-                    180,
-                    319
-                ],
-                "expected": "邂逅渊流"
-            }
-        }
-    },
-    "选择难度_厄愿潮声": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "选择难度_厄愿潮声_浅听潮涌"
-                ],
-                "box_index": 0
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "调查团组建reco_厄愿潮声",
-            "[JumpBack]下一步",
-            "[JumpBack]确定"
-        ]
-    },
-    "开始旅途_厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    1016,
-                    580,
-                    227,
-                    140
-                ],
-                "expected": "开始旅途"
-            }
-        },
-        "action": {
-            "type": "Click"
         }
     },
     "退出_厄愿潮声": {
@@ -2442,10 +544,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    1085,
+                    1020,
                     630,
-                    145,
-                    51
+                    210,
+                    75
                 ],
                 "expected": "退出"
             }
@@ -2454,35 +556,45 @@
             "type": "Click"
         }
     },
+    "返回重试_厄愿潮声": {
+        "desc": "BOSS 关点「返回」被忽略（2026-12-10 实测：BOSS 卡片刚出现时点，画面不变，卡住）时重点。只在 BOSS 卡片还在时命中，避免在厄愿潮声主界面多退一层；直到成功（不用 max_hit：它按整个任务累计）。",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "BOSS战_厄愿潮声",
+                    "返回_文字"
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "post_delay": 1500,
+        "next": [
+            "确定",
+            "[JumpBack]终止_厄愿潮声",
+            "返回重试_厄愿潮声"
+        ]
+    },
     "终止_厄愿潮声": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    793,
+                    733,
                     582,
-                    186,
+                    246,
                     138
                 ],
                 "expected": "终止"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1000
-    },
-    "打开厄愿潮声": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    355,
-                    454,
-                    923,
-                    54
-                ],
-                "expected": "厄愿潮声"
             }
         },
         "action": {

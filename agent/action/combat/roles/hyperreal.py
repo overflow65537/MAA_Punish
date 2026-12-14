@@ -161,8 +161,14 @@ class Hyperreal(BaseRole):
             return
 
         self.action.continuous_attack(_FARM_ATTACK_BURST, _FARM_ATTACK_INTERVAL_MS)
-        target = self.action.Arrange_Signal_Balls("any")
-        if self.action.count_signal_balls() >= _FARM_BALL_MIN or target > 0:
-            self.action.ball_elimination_target(target)
+        # 超刻核心被动=任意三消后消红球 → profile 配置 ball_target=red /
+        # target_first 在此生效（第二轮评审「死配置」项）
+        profile = self.profile
+        plan = self.action.plan_signal_ball_elimination(
+            profile.ball_target,
+            style=profile.ball_strategy,
+        )
+        if self.action.count_signal_balls() >= _FARM_BALL_MIN or plan.target > 0:
+            self.action.ball_elimination_target(plan)
         self.action.attack()
         self.phase = "idle"

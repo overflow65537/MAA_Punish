@@ -4,9 +4,9 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    891,
+                    809,
                     510,
-                    389,
+                    471,
                     210
                 ],
                 "expected": "下一步"
@@ -22,17 +22,40 @@
         "post_delay": 1000
     },
     "点击继续": {
+        "desc": "终止本局后下方的`点击继续`按钮,大概只能适配潮噬结局",
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    591,
-                    669,
-                    99,
-                    29
+                    548,
+                    631,
+                    195,
+                    89
                 ],
                 "expected": "继续",
-                "only_rec": true
+                "color_filter": "点击继续颜色"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "点击继续颜色": {
+        "desc": "终止本局后下方的`点击继续`按钮的颜色识别",
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 40,
+                "upper": [
+                    165,
+                    14,
+                    74
+                ],
+                "lower": [
+                    0,
+                    0,
+                    53
+                ]
             }
         },
         "action": {

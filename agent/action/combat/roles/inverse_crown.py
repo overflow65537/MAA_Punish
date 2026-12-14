@@ -87,10 +87,14 @@ class InverseCrown(BaseRole):
         return bool(self.action.check_status(_SPECIAL_BALL_NODE))
 
     def _is_cage_mode(self) -> bool:
-        node = self.combat.context.get_node_data("选择角色程序")
+        # 囚笼的 cage 开关写在选人节点上（区域节点 PPOverride → 选人_R/Y/B.attach）
+        node = self.combat.context.get_node_data("选人_R")
         if node is None:
             return False
-        return bool(node.get("attach", {}).get("cage", False))
+        attach = node.get("attach") or {}
+        if not isinstance(attach, dict):
+            return False
+        return bool(attach.get("cage", False))
 
     def _enter_skill(self, *, switch_after: bool) -> None:
         self._skill_switch_after = switch_after
@@ -105,9 +109,10 @@ class InverseCrown(BaseRole):
         self.phase = "skill"
 
     def _finish_skill(self) -> None:
+        # QTE 已停用（避免意外换人），此 guard 现在只防辅助机重复释放
         if not self._post_ult_qte_used:
             self.action.auxiliary_machine()
-            self.action.use_qte()
+            # self.action.use_qte()  # 停用：QTE 可能意外换人
             self._post_ult_qte_used = True
         self._skill_sub = ""
         self.phase = "switch" if self._skill_switch_after else "idle"

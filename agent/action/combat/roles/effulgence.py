@@ -23,7 +23,7 @@
 状态机（p2 只作进场标志，不单独作为常驻阶段）::
 
     idle ──► combat
-      大招 ──► ult ──► QTE ──► 切人
+      大招 ──► ult ──► 切人
       p1 核心条满 ──► 按下闪避 ──► 等到 p2 标志（1.5s 超时）──► 松手
         ──► 普攻最多 6s（命中 p2 核心则长按普攻 700ms）──► 有大招则放，否则回 p1
       球≥3 ──► 普攻 ──► 消 2 号球 ──► 普攻
@@ -136,8 +136,8 @@ class Effulgence(BaseRole):
             self.phase = "combat"
             return
 
-        self.action.logger.info("烬航: 大招结束，QTE 切人")
-        self.action.use_qte()
+        self.action.logger.info("烬航: 大招结束，切人")
+        # self.action.use_qte()  # 停用：QTE 可能意外换人
         self.combat.request_role_switch(self)
 
     def _phase_p1(self) -> None:

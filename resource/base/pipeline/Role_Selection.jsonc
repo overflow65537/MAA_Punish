@@ -6,13 +6,20 @@
                 "roi": [
                     77,
                     54,
-                    132,
+                    190,
                     590
                 ],
                 "template": [
                     "人物索引/露西亚/深红囚影/矩阵_深红囚影.png"
                 ],
                 "green_mask": true,
+                // 2026-12-08 从 0.6 提到 0.7：肉鸽选人页（厄愿潮声）实测 0.6 会放进 5 个
+                // 噪声框（0.603~0.638，x 为 77/140/170/175——贴 ROI 边界或整体错位），
+                // 真卡只有深谣一个 0.887，噪声天花板离阈值只差 0.038。0.7 能把它们全切掉。
+                // 已知代价：寒境曙光「编入队伍」成员页卡面小 4~12%，同卡同模板只有
+                // 0.48~0.66（2026-12-07 抓帧），0.7 会把那屏判成"没有卡"；真复现时要
+                // 给那条链单独 override 一个低阈值，别把这里改回去。
+                "threshold": 0.7,
                 "order_by": "Score"
             }
         }
@@ -25,7 +32,7 @@
                 "roi_offset": [
                     0,
                     0,
-                    150,
+                    92,
                     40
                 ],
                 "expected": "战斗参数"
@@ -63,6 +70,8 @@
             }
         }
     },
+    // 囚笼次数读数已改到代码里（selection/cage_bar.py：量"蓝长/底槽长"，分辨率自适应）。
+    // 下面三个探针节点不再被引用，保留一版用于真机 A/B 对照，确认后删除。
     "识别囚笼次数1": {
         "recognition": {
             "type": "ColorMatch",
@@ -71,7 +80,7 @@
                 "roi_offset": [
                     20,
                     40,
-                    -73,
+                    -131,
                     -20
                 ],
                 "lower": [
@@ -97,7 +106,7 @@
                 "roi_offset": [
                     107,
                     38,
-                    -71,
+                    -129,
                     -20
                 ],
                 "lower": [
@@ -123,7 +132,7 @@
                 "roi_offset": [
                     196,
                     40,
-                    -71,
+                    -129,
                     -26
                 ],
                 "lower": [
@@ -193,9 +202,9 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    983,
+                    920,
                     464,
-                    276,
+                    339,
                     244
                 ],
                 "expected": "编入"
@@ -209,49 +218,18 @@
             "timeout": 2000
         },
         "next": [
-            "角色耐力不足",
             "[JumpBack]关闭未拥有人物提示",
             "空任务"
         ]
-    },
-    "角色耐力不足": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    514,
-                    318,
-                    272,
-                    91
-                ],
-                "expected": "挑战角色耐力不足"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    618,
-                    16
-                ]
-            }
-        },
-        "next": [
-            "返回_重新选人"
-        ],
-        "on_error": [],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.角色耐力不足"
-        }
     },
     "卸下队伍": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    970,
+                    920,
                     459,
-                    137,
+                    187,
                     56
                 ],
                 "expected": "卸下队伍"
@@ -263,31 +241,14 @@
         },
         "post_delay": 1000
     },
-    "返回_重新选人": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "返回_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_delay": 1500,
-        "next": [
-            "选择首发_重新选人"
-        ]
-    },
     "清空红色位": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    1032,
+                    976,
                     641,
-                    148,
+                    204,
                     53
                 ],
                 "expected": "作战开始"
@@ -312,9 +273,9 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    1032,
+                    976,
                     641,
-                    148,
+                    204,
                     53
                 ],
                 "expected": "作战开始"
@@ -351,8 +312,7 @@
             "type": "Click"
         },
         "next": [
-            "队伍净空_红",
-            "[JumpBack]清空红色位"
+            "清零队伍色位"
         ]
     },
     "队伍净空_红": {
@@ -506,31 +466,6 @@
             "选择首发"
         ]
     },
-    "选择首发_重新选人": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    140,
-                    301,
-                    979,
-                    182
-                ],
-                "expected": "首发"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_wait_freezes": {
-            "time": 1000,
-            "timeout": 5000
-        },
-        "next": [
-            "选择角色程序_onlyNode",
-            "选择首发_重新选人"
-        ]
-    },
     "选择角色程序": {
         "recognition": {
             "type": "OCR",
@@ -547,114 +482,47 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "standard",
-                    "need_multi": true
-                }
+                "custom_action": "SelectRole"
             }
         },
         "next": [
-            "作战开始"
+            "肉鸽_编入"
         ],
         "attach": {
-            "cage": false,
-            "need_element": "",
-            "pick": [],
-            "need_multi": true
-        }
-    },
-    "选择角色程序_onlyNode": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    983,
-                    464,
-                    276,
-                    244
-                ],
-                "expected": "队伍"
-            }
-        },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "standard",
-                    "need_multi": true
-                }
-            }
-        },
-        "attach": {
-            "cage": false,
-            "need_element": "",
-            "pick": [],
-            "need_multi": true
+            // 肉鸽（宣叙妄响 / 厄愿潮声 / 寒境曙光共用）：先按角色权重（代数）挑人，
+            // 同一角色的本体 / 试用多张卡时再比战力。别改回 @max_power——那样战力养得
+            // 高、代数低的老角色会压过新角色（超刻 1794 被艾拉 5606 顶掉就是这么来的）。
+            "pick": "@weight",
+            "max_pages": 1,
+            "allow_trial": true
         }
     },
     "缓存角色": {
-        "next": [
-            "打开成员列表",
-            "[JumpBack]返回主菜单"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.缓存角色"
-        }
-    },
-    "缓存角色程序": {
+        // 手动入口：清缓存要删对账号那一份，所以先让 UID 模块读一次（JumpBack 回来再清）。
         "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    845,
-                    288,
-                    132,
-                    101
-                ],
-                "expected": "进化"
-            }
+            "type": "DirectHit"
+        },
+        "next": [
+            "[JumpBack]检查UID",
+            "缓存角色_清缓存"
+        ]
+    },
+    "缓存角色_清缓存": {
+        // 手动入口只负责"清掉缓存，下次自动组队重扫"。
+        // 不在这里自己找界面扫：只有选人列表里有试用角标和囚笼次数点，
+        // 换个界面扫会写出 cage 全默认的假数据。
+        "recognition": {
+            "type": "DirectHit"
         },
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "RoleSelection",
-                "custom_action_param": {
-                    "selection_mode": "cache_refresh",
-                    "need_multi": false
-                }
+                "custom_action": "ClearBoxCache"
             }
         },
-        "next": [
-            "返回主菜单"
-        ]
-    },
-    "打开成员列表": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    852,
-                    148,
-                    133,
-                    112
-                ],
-                "expected": "成员"
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "post_wait_freezes": {
-            "time": 100,
-            "timeout": 2000
-        },
-        "post_delay": 1000,
-        "next": [
-            "缓存角色程序",
-            "打开成员列表"
-        ]
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.缓存角色"
+        }
     },
     "作战准备": {
         "recognition": {
@@ -705,18 +573,6 @@
             }
         }
     },
-    "是否需要缓存": {
-        "max_hit": 1,
-        "recognition": {
-            "type": "Custom",
-            "param": {
-                "custom_recognition": "CacheRole"
-            }
-        },
-        "next": [
-            "缓存角色"
-        ]
-    },
     "检查人物是否拥有": {
         "recognition": {
             "type": "OCR",
@@ -733,6 +589,8 @@
         }
     },
     "切换预设": {
+        // 点完等预设页稳定再找编队：页面没加载完时「选择预设」认不到，标题「队伍预设」却已出来，
+        // 「滑动预设」会先往下翻，把要找的编队翻过去（2026-12-11 自动主线 10-2 实测）。
         "recognition": {
             "type": "OCR",
             "param": {
@@ -750,6 +608,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 3000
         },
         "next": [
             "选择预设",
@@ -813,7 +675,13 @@
                         "attach": {
                             "R": "GeneralFight",
                             "B": "GeneralFight",
-                            "Y": "GeneralFight"
+                            "Y": "GeneralFight",
+                            "names": {
+                                "R": "",
+                                "B": "",
+                                "Y": ""
+                            },
+                            "source": "preset"
                         }
                     }
                 }

@@ -26,12 +26,12 @@ MAA_Punish 战斗角色策略基类
 
 from __future__ import annotations
 
-import time
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from action.combat.actions.CombatActions import CombatActions
 from action.combat.config.LoadSetting import ROLE_ACTIONS
+from action.combat.config.role_profile import RoleProfile, profile_for
 
 if TYPE_CHECKING:
     from action.combat.core.session import CombatTask
@@ -55,15 +55,9 @@ _CLS_DISPLAY_OVERRIDES: dict[str, str] = {
     "GeneralFight": "通用作战",
 }
 
-_COLOR_DISPLAY: dict[str, str] = {
-    "R": "红",
-    "B": "蓝",
-    "Y": "黄",
-}
-
 
 def resolve_cls_label(cls_name: str) -> str:
-    """策略 cls_name → 中文展示名（队伍快照等日志用）。"""
+    """策略 cls_name → 中文展示名（日志与提示用）。"""
     key = cls_name.strip()
     if not key:
         return "空"
@@ -73,10 +67,6 @@ def resolve_cls_label(cls_name: str) -> str:
         if role_info.get("cls_name") == key:
             return str(role_info.get("name") or key)
     return key
-
-
-def format_color_label(color: str) -> str:
-    return _COLOR_DISPLAY.get(color.upper(), color.upper())
 
 
 class BaseRole:
@@ -92,6 +82,7 @@ class BaseRole:
         self.color = color.upper()
         self.cls_name = cls_name
         self.phase = "idle"
+        self.profile = profile_for(cls_name)  # 策略配置（Step 3；GeneralFight 覆写）
         self.action = CombatActions(
             combat.context,
             role_name=resolve_role_name(cls_name),
@@ -100,10 +91,13 @@ class BaseRole:
         self.action._role = self
 
     def perform(self) -> None:
+        """一次 tick：需要换人就换人，否则跑本角色的手法。
+
+        场上认人不再挂在这里——框架只在血量上限变化时对一次身份（见
+        core/field.py 的 FieldTracker），每 tick 不扫模板、也不每 tick 校验。
+        """
         if self.phase == self.SWITCH_PHASE:
             self.combat.request_role_switch(self)
-            return
-        if self.combat.refresh_field_role(self):
             return
         self.do_perform()
 
