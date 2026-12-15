@@ -346,7 +346,7 @@ class CombatTask:
         return self._should_stop()
 
     def load_team(self) -> bool:
-        """进战组队：只认战前名单，零截屏零模板匹配。"""
+        """进战组队：读取战前名单和进战帧对应的首发色位。"""
         snapshot = self.combat_check.detect_team(self.context, self)
         if snapshot is None:
             self.logger.warning("队伍信息缺失")

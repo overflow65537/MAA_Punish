@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from action.combat.core.notify import notify
 from action.combat.core.role import resolve_cls_label
-from action.combat.core.switch import detect_visible_team_colors
+from action.combat.core.switch import detect_visible_team_colors, infer_starting_color
 from action.combat.core.team import (
     ROSTER_SOURCE_FIELD,
     TEAM_COLORS,
@@ -303,10 +303,8 @@ class CombatCheck(BaseCombatCheck):
 
     def detect_team(self, context: Context, combat: CombatTask) -> TeamSnapshot | None:
         """
-        进战组队：只认战前写进 ``战斗队伍色位`` 的名单，不做任何场上识别。
-
-        选人链 / 编队读取链会在「点击作战开始」之前把 R/B/Y 的 cls_name 与角色全名
-        落进节点，这里直接采用——进战阶段零截屏、零模板匹配。
+        战前名单决定各色位的角色，复用进战帧的队友头像判断首发。
+        头像缺失或有歧义时沿用红位。
 
         名单**不在这里消费**：同一区连续挑战（囚笼一个区最多 3 次）复用同一份名单；
         换队/换区时由「清零队伍色位」（选人开头）把名单清空、再由选人/读取重写。
@@ -316,13 +314,17 @@ class CombatCheck(BaseCombatCheck):
         if roster and roster.get("R"):
             snapshot = TeamSnapshot.from_dict({**roster, "current": "R"})
             if snapshot is not None:
+                starter = infer_starting_color(context, combat.frame, snapshot.filled_colors())
+                if starter:
+                    snapshot.current = starter
                 names = load_team_names_from_context(context)
-                combat.current_role_name = names.get("R") or resolve_cls_label(
-                    snapshot.R
+                combat.current_role_name = names.get(snapshot.current) or resolve_cls_label(
+                    snapshot.current_cls()
                 )
                 # 内部排查信息，不进用户通知区
                 logger.debug(
-                    "进战采用战前名单: R=%s B=%s Y=%s",
+                    "进战采用战前名单: 首发=%s R=%s B=%s Y=%s",
+                    snapshot.current,
                     snapshot.R or "空",
                     snapshot.B or "空",
                     snapshot.Y or "空",
