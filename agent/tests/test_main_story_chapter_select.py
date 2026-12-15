@@ -85,7 +85,14 @@ def _load_task() -> dict:
 
 def _context(enabled: list[str] | None = None) -> FakeContext:
     node_data = {
-        LIST_NODE: {"next": [*CHAPTERS, "[JumpBack]继续打开"]},
+        # 真框架 get_node_data() 的 next 是 PipelineDumper 的节点对象，不是字符串列表
+        LIST_NODE: {
+            "next": [
+                {"name": key, "jump_back": False, "anchor": False}
+                for key in CHAPTERS
+            ]
+            + [{"name": "继续打开", "jump_back": True, "anchor": False}]
+        },
         TARGET_NODE: {
             "recognition": {
                 "type": "OCR",
@@ -176,6 +183,22 @@ class TestChapterSelectAction:
 
         assert _run(context) is True
         assert _expected(context) == [chapter_pattern("28_络勾陈")]
+
+    def test_framework_dump_next_objects_are_parsed(self) -> None:
+        """真框架 dump 的 next 项是 {name, jump_back, anchor} 对象。"""
+        context = _context(["10_永久列车"])
+
+        assert MainStoryChapterSelect._chapter_order(context) == CHAPTERS
+        assert _run(context) is True
+        assert _expected(context) == [chapter_pattern("10_永久列车")]
+
+    def test_plain_string_next_is_still_supported(self) -> None:
+        context = _context(["10_永久列车"])
+        context.get_node_data(LIST_NODE)["next"] = [*CHAPTERS, "[JumpBack]继续打开"]
+
+        assert MainStoryChapterSelect._chapter_order(context) == CHAPTERS
+        assert _run(context) is True
+        assert _expected(context) == [chapter_pattern("10_永久列车")]
 
 
 class TestChapterOptionWiring:
