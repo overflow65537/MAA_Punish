@@ -29,11 +29,14 @@
                 "expected": "士多"
             }
         },
+        "pre_delay": 1500,
         "action": {
             "type": "Click"
         },
+        "post_delay": 1000,
         "next": [
-            "进入商店_矩阵循生"
+            "进入商店_矩阵循生",
+            "商店_矩阵循生"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.商店_矩阵循生"
@@ -95,9 +98,13 @@
                 "expected": "确认"
             }
         },
+        // 「是否确认终止演算？」框刚弹出就点「确认」会被忽略（2026-12-12 20:01:27 点了没关，
+        // 流程回到地图候选里认不到，20 秒超时）。点前等弹窗动画结束。
+        "pre_delay": 1000,
         "action": {
             "type": "Click"
-        }
+        },
+        "post_delay": 1000
     },
     "结束购物_矩阵循生": {
         "recognition": {

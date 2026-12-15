@@ -52,7 +52,7 @@ def test_hard_battle_only_enabled_for_hard_case():
 def test_every_case_keeps_failure_and_boss_handling():
     for name, ov in _cases().items():
         nxt = ov["肉鸽内部_厄愿潮声"]["next"]
-        assert nxt[0] == "肉鸽失败_厄愿潮声", name
+        assert nxt[0] == "结局_潮噬_厄愿潮声", name
         assert J + "BOSS战_厄愿潮声" in nxt and J + "战斗完成_厄愿潮声" in nxt, name
 
 
