@@ -153,6 +153,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]战斗中",
+            "[JumpBack]历战_对刀",
             "[JumpBack]确定",
             "[JumpBack]开始挑战_点击丢失",
             "结算",
@@ -211,6 +212,98 @@
             "time": 500,
             "timeout": 2000
         }
+    },
+    "历战_对刀": {
+        // 对刀时常规战斗界面消失。识别白色圆心、深色底和白环四边，排除普通的技能特效。
+        "enabled": false,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1016, 532, 16, 16],
+                                "lower": [215, 215, 215],
+                                "upper": [255, 255, 255],
+                                "count": 175,
+                                "connected": false
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [988, 504, 72, 72],
+                                "lower": [0, 0, 0],
+                                "upper": [125, 125, 125],
+                                "count": 3000,
+                                "connected": false
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [970, 528, 16, 24],
+                                "lower": [160, 160, 160],
+                                "upper": [255, 255, 255],
+                                "count": 48,
+                                "connected": false
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1062, 528, 16, 24],
+                                "lower": [160, 160, 160],
+                                "upper": [255, 255, 255],
+                                "count": 48,
+                                "connected": false
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1012, 486, 24, 16],
+                                "lower": [160, 160, 160],
+                                "upper": [255, 255, 255],
+                                "count": 48,
+                                "connected": false
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1012, 578, 24, 16],
+                                "lower": [160, 160, 160],
+                                "upper": [255, 255, 255],
+                                "count": 48,
+                                "connected": false
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [1024, 540]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 80,
+        "rate_limit": 0
     },
     "战斗失败_历战": {
         "recognition": {

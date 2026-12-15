@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 from action.combat.core.provider import CombatCheck, EnemyBarReading
 from action.combat.core.session import CombatTask, classify_reason
-from test_support.fakes import FakeContext
+from test_support.fakes import FakeContext, FakeRecognitionResult
 
 
 class _FakeCheck(CombatCheck):
@@ -41,6 +43,46 @@ def _combat(check: CombatCheck | None = None, *, enemy_axis: bool = True) -> Com
     combat = CombatTask(FakeContext(), check or _FakeCheck())
     combat.enemy_axis_enabled = enemy_axis
     return combat
+
+
+class TestClashPrompt:
+    def test_only_click_while_prompt_visible(self):
+        combat = _combat()
+        combat.frame = b"clash"
+        combat.combat_ui_visible = False
+        combat._last_in_combat_time = combat._enemy_last_seen = 1.0
+        context = combat.context
+        context.node_data["历战_对刀"] = {"enabled": True}
+        context.result_seq["历战_对刀"] = [
+            FakeRecognitionResult(hit=True), FakeRecognitionResult(hit=False)
+        ]
+        context.run_action = Mock(return_value=SimpleNamespace(success=True))
+
+        assert combat._handle_clash()
+        assert combat._last_in_combat_time > 1.0
+        assert combat._check_enemy_axis() == ""
+        assert not combat._handle_clash()
+        context.run_action.assert_called_once_with("历战_对刀")
+
+    def test_disabled_or_normal_combat_skips_recognition(self):
+        combat = _combat()
+        combat.frame = b"normal"
+        combat.context.node_data["历战_对刀"] = {"enabled": False}
+        assert not combat._handle_clash()
+        combat.combat_ui_visible = True
+        combat.context.node_data["历战_对刀"]["enabled"] = True
+        assert not combat._handle_clash()
+        assert combat.context.recognition_calls == []
+
+    def test_failed_click_does_not_extend_combat(self):
+        combat = _combat()
+        combat.frame = b"clash"
+        combat.context.node_data["历战_对刀"] = {"enabled": True}
+        combat.context.recognition_map["历战_对刀"] = FakeRecognitionResult(hit=True)
+        combat.context.run_action = Mock(return_value=SimpleNamespace(success=False))
+        combat._last_in_combat_time = 1.0
+        assert not combat._handle_clash()
+        assert combat._last_in_combat_time == 1.0
 
 
 class TestNoBlindBackPress:
