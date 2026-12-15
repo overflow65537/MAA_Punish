@@ -21,6 +21,8 @@ TARGET_TEXT_NODES = tuple(f"招募目标_{pos}_文字_厄愿潮声" for pos in (
 NAME_ROI = [510, 288, 270, 42]
 SENTINEL = ["^招募目标未设置$"]
 CN_TO_EN = {"物理": "physical", "火": "fire", "冰": "ice", "雷": "lightning", "暗": "dark"}
+# 一局只开一次窗的开关节点：局内第 1 场读完编队后被关掉，任务入口「厄愿潮声」每局开头再打开。
+ONCE_NODE = "点击更换_厄愿潮声"
 
 
 def _nodes() -> dict:
@@ -58,6 +60,16 @@ def _sentinel_patch() -> dict:
         },
         "刷新找同属性_厄愿潮声": {"enabled": False},
     }
+
+
+def _reset_patch() -> dict:
+    """局内第 1 场：哨兵档 + 关掉开窗入口（这一局不用再读编队了）。"""
+    return {**_sentinel_patch(), ONCE_NODE: {"enabled": False}}
+
+
+def _entry_patch() -> dict:
+    """任务 / 新一局开头：同一份哨兵值，再把开窗入口重新打开。"""
+    return {**_sentinel_patch(), ONCE_NODE: {"enabled": True}}
 
 
 # ---------- 名单本身 ----------
@@ -226,26 +238,35 @@ def test_element_patch_only_hits_standalone_recognitions():
             )
 
 
-def test_element_tier_resets_every_battle():
-    """每场进战前先把「本属性」档和招募目标清回哨兵。
+def test_element_tier_resets_once_per_run():
+    """一局只开一次窗读编队：第 1 场清档 + 设档，之后每场直接开战。
 
-    不清的话：同一局第 N 场红位认不出（角色不在名单里 / OCR 读残），
-    上一场的属性会留下来继续挑藏品、继续按上一场的属性招人——拿错档比"没有本属性档"更糟。
+    清档必须留着（2026-12-14 实测）：Override 在同一个任务里是累积的，不清的话上一场的属性
+    会留下来继续挑藏品、继续按上一场的属性招人——拿错档比「没有本属性档」更糟。
+
+    「一局一次」的接法（2026-12-15）：这一局的出战人物开局选完就定了，局内不会换，所以第 1 场的
+    ``确认更换界面开启_厄愿潮声`` 清完档顺手把开窗入口 ``点击更换_厄愿潮声`` 关掉
+    （``enabled: false``）。作战开始门的 next 头部就是它，关掉后扫描会跳过它、直接落到
+    「点击作战开始」。任务入口「厄愿潮声」（任务开头 + 结局回到入口时）再把它打开，第二局照样读一次。
     """
     nodes = _nodes()
-    patch = _sentinel_patch()
     reset = nodes["确认更换界面开启_厄愿潮声"]["action"]
     assert reset["param"]["custom_action"] == "Override"
-    assert reset["param"]["custom_action_param"] == {"patch": patch}
+    assert reset["param"]["custom_action_param"] == {"patch": _reset_patch()}
 
-    # 链路顺序：点更换 → 确认窗口开启（清档）→ 读取编队 → 属性_<元素>（设档）
-    assert nodes["点击更换_厄愿潮声"]["next"][0] == "确认更换界面开启_厄愿潮声"
+    # 链路顺序：点更换 → 确认窗口开启（清档 + 关入口）→ 读取编队 → 属性_<元素>（设档）
+    assert nodes[ONCE_NODE]["next"][0] == "确认更换界面开启_厄愿潮声"
     assert nodes["确认更换界面开启_厄愿潮声"]["next"] == ["读取编队_厄愿潮声"]
 
-    # 入口节点开局也兜一遍（它一局只跑一次，管不到局内第 N 场）
+    # 关掉入口靠的是「作战开始门的 next 头部就是它」：关掉后扫描落到「点击作战开始」
+    gate_next = nodes["作战开始_厄愿潮声"]["next"]
+    assert gate_next[0] == ONCE_NODE
+    assert "点击作战开始" in gate_next
+
+    # 入口节点每局开头重新打开，否则第二局起再也不会读编队
     entry = nodes["厄愿潮声"]["action"]["param"]
     assert entry["custom_action"] == "Override"
-    assert entry["custom_action_param"] == {"patch": patch}
+    assert entry["custom_action_param"] == {"patch": _entry_patch()}
 
     # 清完不命中 属性_<元素> 就等于"没有本属性档"：默认 expected 就是哨兵
     for relic in RELIC_NODES:
