@@ -175,3 +175,44 @@ class TestAttemptSwitchGenericTarget:
         context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
         assert attempt_switch_to_color(context, "R", "GeneralFight") is False
 
+
+class TestSwitchInput:
+    def test_win32_uses_detected_slot_and_retries_until_arrival(self, monkeypatch):
+        ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 25, 25))})
+        ctx.node_data["qte1"] = {"action": {"type": "ClickKey"}}
+        arrived = iter((False, False, True))
+        monkeypatch.setattr(switch, "is_switch_arrived", lambda *_: next(arrived))
+        assert attempt_switch_to_color(
+            ctx, "B", "Spectre", attacker_callback=lambda: ctx.run_action("攻击"),
+        )
+        assert ctx.actions == ["攻击", "qte1", "攻击", "qte1"]
+        assert not ctx.tasker.controller.clicks
+
+    def test_win32_generic_target_uses_lower_slot(self):
+        ctx = FakeContext()
+        ctx.node_data["qte2"] = {"action": {"type": "ClickKey"}}
+        ctx.result_seq["切换黄色QTE"] = [make_hit((1220, 281, 25, 26)), make_miss()]
+        assert attempt_switch_to_color(ctx, "Y", "GeneralFight")
+        assert ctx.actions == ["qte2"]
+        assert not ctx.tasker.controller.clicks
+
+    def test_touch_keeps_detected_center(self):
+        ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 24, 26))})
+        ctx.node_data["qte1"] = {"action": {"type": "Click"}}
+        assert click_qte_by_color(ctx, "B", b"img")
+        assert ctx.tasker.controller.clicks == [(1232, 201)]
+        assert not ctx.actions
+
+    def test_locates_qte_on_selection_frame_and_verifies_on_new_frame(self, monkeypatch):
+        ctx = FakeContext()
+        ctx.tasker.controller.image = b"after"
+        ctx.node_data["qte2"] = {"action": {"type": "ClickKey"}}
+
+        def recognize(context, color, image):
+            return make_hit((1220, 281, 25, 26)) if image == b"selected" else None
+
+        monkeypatch.setattr(switch, "_recognize_qte", recognize)
+        monkeypatch.setattr(switch, "is_switch_arrived", lambda _, image, cls: image == b"after")
+        assert attempt_switch_to_color(ctx, "B", "Spectre", selection_frame=b"selected")
+        assert ctx.actions == ["qte2"]
+        assert ctx.tasker.controller.screencap_count == 1

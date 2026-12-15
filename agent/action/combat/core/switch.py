@@ -104,9 +104,15 @@ def _box_center(box: Any) -> tuple[int, int]:
     return int(box[0] + box[2] / 2), int(box[1] + box[3] / 2)
 
 
-def _click_box(context: Context, box: Any) -> None:
-    x, y = _box_center(box)
-    context.tasker.controller.post_click(x, y).wait()
+def _send_switch(context: Context, x: int, y: int) -> None:
+    """按已识别的色位切人。PC 锁鼠时点击头像会变成普攻，改用对应的换人键。"""
+    # QTE.onnx 识别的是头像右下角的色标，720p 下上下两枚中心约为 200 和 294。
+    node = "qte1" if y < 245 else "qte2"
+    action = (context.get_node_data(node) or {}).get("action") or {}
+    if action.get("type") == "ClickKey":
+        context.run_action(node)
+    else:
+        context.tasker.controller.post_click(x, y).wait()
 
 
 def _recognize_qte(
@@ -152,9 +158,9 @@ def click_qte_by_color(
     if not result:
         return False
 
-    box = result.best_result.box  # type: ignore[attr-defined]
+    x, y = _box_center(result.best_result.box)  # type: ignore[attr-defined]
     for _ in range(max(1, burst)):
-        _click_box(context, box)
+        _send_switch(context, x, y)
     return True
 
 
@@ -188,7 +194,7 @@ def _switch_generic_target(
         if now >= next_click_at:
             if attacker_callback is not None:
                 attacker_callback()
-            context.tasker.controller.post_click(qte_x, qte_y).wait()
+            _send_switch(context, qte_x, qte_y)
             clicks += 1
             next_click_at = now + _GENERIC_RECLICK_INTERVAL
         image = context.tasker.controller.post_screencap().wait().get()
@@ -213,13 +219,14 @@ def attempt_switch_to_color(
     color: str,
     target_cls: str,
     *,
+    selection_frame: Any = None,
     attacker_callback: Callable[[], Any] | None = None,
     verify_timeout: float = _DEFAULT_VERIFY_TIMEOUT,
     poll_interval: float = _DEFAULT_VERIFY_POLL,
     should_stop: Callable[[], bool] | None = None,
 ) -> bool:
     """
-    切人：首次截屏须识别到目标 QTE，之后盲发「攻击 + 换人」直到成功或超时。
+    切人：选人帧须识别到目标 QTE，之后盲发「攻击 + 换人」直到成功或超时。
 
     循环内不再重复识别 QTE 位置；仅截屏验证是否已切到目标角色。
     泛用目标（无 attack_template）改用「目标色 QTE 消失 + 短兜底」判定，见
@@ -237,7 +244,10 @@ def attempt_switch_to_color(
         "（泛用目标，按 QTE 消失判定）" if generic_target else "",
     )
 
-    image = context.tasker.controller.post_screencap().wait().get()
+    # 选人和定位使用同一帧，避免特效遮住下一帧的色标。按键后仍用新帧校验。
+    image = selection_frame
+    if image is None:
+        image = context.tasker.controller.post_screencap().wait().get()
     if not generic_target and is_switch_arrived(context, image, target_cls):
         logger.debug("切人到位: %s (%s)", target, target_cls)
         return True
@@ -267,7 +277,7 @@ def attempt_switch_to_color(
 
         if attacker_callback is not None:
             attacker_callback()
-        context.tasker.controller.post_click(qte_x, qte_y).wait()
+        _send_switch(context, qte_x, qte_y)
 
         image = context.tasker.controller.post_screencap().wait().get()
         if is_switch_arrived(context, image, target_cls):
