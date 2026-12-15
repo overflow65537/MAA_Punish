@@ -45,6 +45,7 @@ from action.combat.core.team import (
     load_team_attach,
     load_team_names_from_context,
     load_team_roster_from_context,
+    roster_entry_color,
 )
 
 if TYPE_CHECKING:
@@ -304,15 +305,16 @@ class CombatCheck(BaseCombatCheck):
     def detect_team(self, context: Context, combat: CombatTask) -> TeamSnapshot | None:
         """
         战前名单决定各色位的角色，复用进战帧的队友头像判断首发。
-        头像缺失或有歧义时沿用红位。
+        单人队直接使用唯一成员。多人队头像缺失或有歧义时沿用名单的起始位。
 
         名单**不在这里消费**：同一区连续挑战（囚笼一个区最多 3 次）复用同一份名单；
         换队/换区时由「清零队伍色位」（选人开头）把名单清空、再由选人/读取重写。
-        红位为空视为没有名单 → 播报 + 缺省通用作战。
+        红位确认未上阵时保留侧位角色；红位原因不明地缺失才退回通用作战。
         """
         roster = load_team_roster_from_context(context)
-        if roster and roster.get("R"):
-            snapshot = TeamSnapshot.from_dict({**roster, "current": "R"})
+        current = roster_entry_color(context, roster) if roster else None
+        if roster and current:
+            snapshot = TeamSnapshot.from_dict({**roster, "current": current})
             if snapshot is not None:
                 starter = infer_starting_color(context, combat.frame, snapshot.filled_colors())
                 if starter:
@@ -331,8 +333,8 @@ class CombatCheck(BaseCombatCheck):
                 )
                 # 节点还停在缺省值（source=generic 且没有名字）= 本轮没人写过名单
                 if (
-                    is_placeholder_cls(snapshot.R)
-                    and not names.get("R")
+                    is_placeholder_cls(snapshot.current_cls())
+                    and not names.get(snapshot.current)
                     and str(load_team_attach(context).get(ROSTER_SOURCE_FIELD, ""))
                     == "generic"
                 ):

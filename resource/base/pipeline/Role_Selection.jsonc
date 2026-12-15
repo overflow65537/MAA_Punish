@@ -669,23 +669,10 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "Override",
+                // 沿用「使用预设」命中时的截图，读取空位并重置名单。
+                "custom_action": "ReadTeamRoster",
                 "custom_action_param": {
-                    "patch": {
-                        "战斗队伍色位": {
-                            "attach": {
-                                "R": "GeneralFight",
-                                "B": "GeneralFight",
-                                "Y": "GeneralFight",
-                                "names": {
-                                    "R": "",
-                                    "B": "",
-                                    "Y": ""
-                                },
-                                "source": "preset"
-                            }
-                        }
-                    }
+                    "mode": "preset"
                 }
             }
         },

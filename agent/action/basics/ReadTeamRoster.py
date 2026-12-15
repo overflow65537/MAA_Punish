@@ -30,19 +30,18 @@
 **分工**：点「更换」、等窗口、关窗口都是界面导航，由 Pipeline 负责（每个入口一条独立链：
 ``点击更换_<入口>`` → ``确认更换界面开启_<入口>`` → 本动作 → ``关闭编队窗口_<入口>``，
 见 ``Auto_Battle/Team_Roster.jsonc``）。
-本动作被调到的时候窗口已经开着，只做三件事：截图一次 → 按三条 ROI 各读一次名字 →
-匹配落账；返回时窗口还开着，关窗交给 ``关闭编队窗口`` 节点。
+本动作被调到的时候窗口已经开着，一次 OCR 读取整行名字，全部未命中时另截一帧重读。
+返回时窗口还开着，关窗交给 ``关闭编队窗口`` 节点。
 
 **横排位置 = 色位：左=蓝(B)，中=红(R)，右=黄(Y)**；缺谁就空哪一格，卡片不挪位。
-中间那张带「当前选择」，也就是编队页右侧「首个进场」的红色位——进战站在场上的就是它，
-所以 current 固定按 R 处理。ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
+预设的「选择成员」和队长技窗口的「当前未上阵成员」都能确认空位。ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
 
 三条硬约束：
 
 1. **宁可认不出，绝不猜错**：名字只用来挑战斗手法，猜错等于用错手法，比退化成通用
    作战更糟。只接受「角色库全名精确」「短名精确」「唯一包含」三种命中，多义算认不出。
 2. **读取编队就是权威**：这一位读到角色名就写入，哪怕与上次不同——肉鸽局内换人、
-   编队被改都靠它跟上；只有没读到名字时才保留旧值，绝不清空。
+   编队被改都靠它跟上；未认出名字时保留旧值，明确未上阵才清空。
    （旧规则是「已有专属 cls 的色位一律保留，选人链比 OCR 可信」，但选人链根本不
    写编队——它只写 ``选择角色程序.attach.picked``；那条规则实际保护的是本函数上一次
    写进去的旧值，后果是局内换人后 OCR 读到新角色也被丢掉。）
@@ -55,6 +54,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
+import numpy as np
 from maa.context import Context
 from maa.custom_action import CustomAction
 
@@ -63,7 +63,9 @@ from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.notify import notify
 from action.combat.core.team import (
     GENERIC_CLS_NAME,
+    ROSTER_SOURCE_FIELD,
     TEAM_COLORS,
+    confirmed_empty_colors,
     load_team_attach,
     load_team_names_from_context,
     publish_team_roster,
@@ -78,8 +80,10 @@ POS_TO_COLOR: dict[str, str] = {"pos1": "B", "pos2": "R", "pos3": "Y"}
 # test_read_team_roster.py 会读 JSONC 逐个比对，改名漏改这里立刻红。
 #
 # 界面导航（点击更换_* / 确认更换界面开启_* / 关闭编队窗口_*）全在 Pipeline 里：本动作不再
-# 认按钮也不再点击，被调到就说明窗口已经开着，只读名字。
+# 认按钮也不再点击，只读角色名和空位提示。
 ROLE_NAME_NODE = "识别角色名"
+EMPTY_SLOT_NODE = "识别未上阵成员"
+PRESET_EMPTY_NODE = "识别预设空位"
 # 肉鸽3 队伍调整页：按角色头像模板匹配（节点只在 Team_Roster.jsonc 里定义一次）
 TEMPLATE_NODE = "识别角色模板"
 
@@ -106,14 +110,10 @@ SLOT_TEMPLATE_THRESHOLD = 0.7
 # 最高分要比次高分高这么多才算认出来，避免两张相似头像五五开时猜错
 SLOT_SCORE_MARGIN = 0.03
 
-# 三张卡下角色名的 ROI（1280x720）。位置沿用旧 IdentifyRoles 的实测值
-# （pos1 209,303 / pos2 514,308 / pos3 821,302），纵向放宽到 288..330：
-# 这一版界面的名字基线在 y≈297..318，照旧值会切掉字头。三条横向不重叠。
-SLOT_NAME_ROIS: dict[str, tuple[int, int, int, int]] = {
-    "pos1": (200, 288, 280, 42),
-    "pos2": (510, 288, 270, 42),
-    "pos3": (815, 288, 260, 42),
-}
+# 1280×720。每行只做一次 OCR，按文字框中心归位，不能用 OCR 返回顺序推断缺卡。
+WINDOW_CENTERS = {"B": 337, "R": 640, "Y": 943}
+PRESET_CENTERS = {"B": 445, "R": 772, "Y": 1098}
+CARD_CENTER_TOLERANCE = 65
 
 # 干扰字符：OCR 常把间隔号读成各种空心点，试用的方括号标记也会混进正文。
 _INTERPUNCT = "\u00b7\u2022\u2027\u30fb\u2219\uff65\u22c5"
@@ -175,12 +175,14 @@ def match_role_name(text: Any) -> str:
     return ""
 
 
-def slots_from_positions(positions: dict[str, str]) -> dict[str, str]:
+def slots_from_positions(
+    positions: dict[str, str], *, allow_solo_fallback: bool = True
+) -> dict[str, str]:
     """
     三张卡读到的角色名 → R/B/Y 色位（认不出的位留空串，三键每次都写满）。
 
     按横排位置映射：左 pos1=蓝(B)，中 pos2=红(R)，右 pos3=黄(Y)。
-    只有一个名字而它不在红位时兜底落到红位——单人队的唯一成员必然是首发红色。
+    预设或已有队友时，侧卡单独命中也要留在原位。其余情况沿用单人队红位兜底。
     """
     slots = {color: "" for color in TEAM_COLORS}
     for pos, name in positions.items():
@@ -191,7 +193,7 @@ def slots_from_positions(positions: dict[str, str]) -> dict[str, str]:
             slots[color] = name
 
     filled = [color for color in TEAM_COLORS if slots[color]]
-    if not slots["R"] and len(filled) == 1:
+    if allow_solo_fallback and not slots["R"] and len(filled) == 1:
         only = filled[0]
         slots["R"], slots[only] = slots[only], ""
     return slots
@@ -302,14 +304,6 @@ def _row_slot(rows: tuple[dict[str, Any], ...], box: Any) -> str | None:
 # -- 框架交互小工具 ---------------------------------------------------
 
 
-def _best_text(reco: Any) -> str:
-    """取最佳结果的文本；没命中就空串。"""
-    if not (reco and getattr(reco, "hit", False)):
-        return ""
-    best = getattr(reco, "best_result", None)
-    return str(getattr(best, "text", "") or "") if best is not None else ""
-
-
 def _box_of(reco: Any) -> Any | None:
     """取命中框；真没命中时框架会把 box 置 None，所以不能只看 hit。"""
     if not (reco and getattr(reco, "hit", False)):
@@ -322,6 +316,44 @@ def _box_of(reco: Any) -> Any | None:
                 if box is not None:
                     return box
     return getattr(getattr(reco, "best_result", None), "box", None)
+
+
+def _preset_has_plus(image: np.ndarray) -> bool:
+    """满队跳过空位 OCR。粗筛加号横臂，实际清空仍以整句「选择成员」为准。"""
+    for x in PRESET_CENTERS.values():
+        # 1280×720 下横臂约 88×10，中心 y=301。只看中间 56px，容许缩放偏移。
+        strip = image[290:313, x - 28 : x + 28, :3]
+        gray = (strip.min(axis=2) >= 130) & (strip.max(axis=2) <= 230)
+        if np.any(gray.sum(axis=1) >= 46):
+            return True
+    return False
+
+
+def _card_texts(
+    context: Context, image: Any, node: str, centers: dict[str, int]
+) -> dict[str, str]:
+    """一次读一行，忽略落在两张卡之间的文字和同一卡内相互矛盾的结果。"""
+    result = context.run_recognition(node, image)
+    if not result or not result.hit:
+        return {}
+    texts: dict[str, set[str]] = {}
+    for item in result.filtered_results:
+        if item.box is None or not item.text:
+            continue
+        x, _, width, _ = item.box
+        for color, center in centers.items():
+            if abs(x + width / 2 - center) <= CARD_CENTER_TOLERANCE:
+                texts.setdefault(color, set()).add(item.text)
+                break
+    return {color: next(iter(values)) for color, values in texts.items() if len(values) == 1}
+
+
+def _cached_frame(context: Context) -> Any:
+    """读前一节点的截图。部分 Agent 通道不提供缓存。"""
+    try:
+        return context.tasker.controller.cached_image
+    except (AttributeError, RuntimeError):
+        return None
 
 
 def _screencap(context: Context) -> Any:
@@ -345,7 +377,7 @@ def _parse_param(raw: Any) -> dict[str, Any]:
 class ReadTeamRoster(CustomAction):
     """编队名单读取：``window`` 模式读「队长技设置」窗口，``slots`` 模式读矩阵队伍调整页。
 
-    两种模式都**只读**：不点按钮、不开窗、不关窗，界面导航全在 Pipeline 里。
+    ``preset`` 模式复用「使用」按钮识别帧读空卡。各模式都**只读**：不点按钮、不开窗、不关窗，界面导航全在 Pipeline 里。
     """
 
     def run(
@@ -357,10 +389,29 @@ class ReadTeamRoster(CustomAction):
             mode = str(params.get("mode") or "window").strip().lower()
             if mode == "slots":
                 return self._run_slots(context, params)
+            if mode == "preset":
+                return self._run_preset(context)
+            # 读取编队节点刚用同一帧确认过窗口标题。
             return self._run_window(context)
         except Exception:  # noqa: BLE001
             _log().exception("读取编队: 未捕获异常，按未读到处理（不改节点）")
             return CustomAction.RunResult(success=True)
+
+    def _run_preset(self, context: Context) -> CustomAction.RunResult:
+        """使用预设后的 DirectHit 不截屏，缓存仍是点「使用」前的预设页。"""
+        empty: set[str] = set()
+        try:
+            image = _cached_frame(context)
+            if image is not None and _preset_has_plus(image):
+                empty = set(_card_texts(context, image, PRESET_EMPTY_NODE, PRESET_CENTERS))
+        except Exception:
+            _log().exception("读取预设空位失败，按预设占位初始化")
+        # 每次选预设都覆盖旧队伍。没有有效画面时也不能沿用上一队的名字。
+        if len(empty) == len(TEAM_COLORS):
+            empty.clear()
+        roster = {c: "" if c in empty else GENERIC_CLS_NAME for c in TEAM_COLORS}
+        publish_team_roster(context, roster, names={}, source="preset", empty_colors=empty)
+        return CustomAction.RunResult(success=True)
 
     # ── window 模式：窗口已由 Pipeline 点开（点击更换 → 确认更换界面开启）──
 
@@ -368,37 +419,66 @@ class ReadTeamRoster(CustomAction):
         """
         窗口已经开着，本方法只读不点。
 
-        截图一次 → 按 ``SLOT_NAME_ROIS`` 三条 ROI 各读一次名字 → 匹配落账。
+        三张卡共用一帧。窗口刚打开时名字可能尚未出现，全空才重新截一帧。
         不点按钮、不开窗、不关窗：关窗是 ``关闭编队窗口_<入口>`` 节点的事，所以这里任何
         提前返回都不会留下一个开着的窗口。
         """
-        positions = self._read_slot_names(context)
+        image = _cached_frame(context)
+        if image is None:
+            image = _screencap(context)
+        positions = self._read_slot_names(context, image)
+        if not any(positions.values()):
+            image = _screencap(context)
+            positions = self._read_slot_names(context, image)
 
-        slots = slots_from_positions(positions)
-        found = {color: name for color, name in slots.items() if name}
-        if not found:
-            self._warn(context, "读取编队失败：窗口里没认出任何角色，本场按节点现值（通用作战）")
+        missing = {POS_TO_COLOR[pos] for pos, name in positions.items() if not name}
+        empty = confirmed_empty_colors(context) & missing if missing else set()
+        if missing - empty:
+            # 只扫最后一帧。预设已经确认的空位无需重复跑 OCR。
+            vacant = _card_texts(context, image, EMPTY_SLOT_NODE, WINDOW_CENTERS)
+            empty.update(vacant.keys() & missing)
+
+        # 三张卡都空不可能开战，拒绝用异常画面覆盖上一次的名单。
+        if len(empty) == len(TEAM_COLORS) or (not empty and not any(positions.values())):
+            self._warn(context, "读取编队失败：未取得有效编队，保留原名单")
             return CustomAction.RunResult(success=True)
 
+        # 预设可能预填三个通用作战。空位和队友都按卡片位置记，漏读保留旧值。
+        attach = load_team_attach(context) if len(missing) == 2 else {}
+        slots = slots_from_positions(
+            positions,
+            allow_solo_fallback=(
+                not empty
+                and attach.get(ROSTER_SOURCE_FIELD) not in ("preset", "read")
+                and not attach.get("B")
+                and not attach.get("Y")
+            ),
+        )
         roster, names, changed = merge_with_existing(context, slots)
         if changed:
             _log().info(
                 "读取编队: 色位 %s 与上次不同，按读取编队为准更新",
                 ",".join(sorted(changed)),
             )
-        if not roster.get("R"):
-            # 红位 = 中间那张卡 = 进战时在场上的人，认不出他就不知道开谁的手法。
-            # 但队友信息不该跟着丢：红位占位通用作战，蓝/黄照写。
+        for color in empty:
+            roster[color] = names[color] = ""
+        if len(empty) == 2:
+            # 角色库未收录唯一成员时，只给这个位置保留通用作战。
+            only = next(color for color in TEAM_COLORS if color not in empty)
+            roster[only] = roster[only] or GENERIC_CLS_NAME
+        elif "R" not in empty and not roster["R"]:
             roster["R"] = GENERIC_CLS_NAME
-            self._warn(
-                context,
-                f"红位（在场上的人）没认出，本场按通用作战起手；队友仍记为 {found}",
-            )
+            self._warn(context, "红位角色没认出，保留已识别的队友，红位按通用作战处理")
 
-        publish_team_roster(context, roster, names=names, source="read")
+        if not any(roster.values()):
+            self._warn(context, "读取编队失败：未取得有效编队，保留原名单")
+            return CustomAction.RunResult(success=True)
+        publish_team_roster(context, roster, names=names, source="read", empty_colors=empty)
         _log().info(
             "读取编队完成: %s",
-            ", ".join(f"{color}={names[color] or '空'}" for color in TEAM_COLORS),
+            ", ".join(
+                f"{color}={names[color] or roster[color] or '空'}" for color in TEAM_COLORS
+            ),
         )
         return CustomAction.RunResult(success=True)
 
@@ -509,18 +589,6 @@ class ReadTeamRoster(CustomAction):
     def _warn(self, context: Context, message: str) -> None:
         notify(context, message)
 
-    def _read_slot_names(self, context: Context) -> dict[str, str]:
-        """窗口已开：一张卡一条 ROI，各读一次名字（三条 ROI 共用同一次截图）。"""
-        image = _screencap(context)
-        positions: dict[str, str] = {}
-        for pos, roi in SLOT_NAME_ROIS.items():
-            reco = context.run_recognition(
-                ROLE_NAME_NODE,
-                image,
-                {ROLE_NAME_NODE: {"recognition": {"param": {"roi": list(roi)}}}},
-            )
-            text = _best_text(reco)
-            positions[pos] = match_role_name(text)
-            if text and not positions[pos]:
-                _log().debug("读取编队: %s 读到 %r 但不是角色名", pos, text)
-        return positions
+    def _read_slot_names(self, context: Context, image: Any) -> dict[str, str]:
+        row = _card_texts(context, image, ROLE_NAME_NODE, WINDOW_CENTERS)
+        return {pos: match_role_name(row.get(color)) for pos, color in POS_TO_COLOR.items()}

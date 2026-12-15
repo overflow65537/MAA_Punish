@@ -105,6 +105,26 @@ class TestDetectTeamFromRoster:
         assert check.detect_team(context, _FakeCombat()).current == "Y"
         assert check.detect_team(context, _FakeCombat()).current == "R"
 
+    def test_no_red_pair_uses_visible_blue_to_select_yellow(self):
+        context = _context(_attach(R="", empty_colors=["R"]))
+        context.recognition_map["进战队友头像"] = _portraits(5)
+        combat = _FakeCombat()
+        snapshot = CombatCheck().detect_team(context, combat)
+
+        assert snapshot.current == "Y"
+        assert snapshot.current_cls() == Y_CLS
+        assert combat.current_role_name == Y_NAME
+
+    def test_solo_side_slot_skips_portrait_detection(self):
+        context = _context(_attach(R="", B="", source="read", empty_colors=["R", "B"]))
+        combat = _FakeCombat()
+        snapshot = CombatCheck().detect_team(context, combat)
+
+        assert snapshot.current == "Y"
+        assert snapshot.is_solo()
+        assert combat.current_role_name == Y_NAME
+        assert context.recognition_calls == []
+
     def test_cage_preset_with_generic_red_and_yellow_starter(self):
         context = _context(_attach(
             R=GENERIC_CLS_NAME, B="CrimsonWeave", Y="Startrail",
