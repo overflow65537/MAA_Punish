@@ -5,6 +5,7 @@ from action.basics.ClickAnchor import ClickAnchor
 from action.basics.ConsumeCage import ConsumeCage
 from action.basics.InterfaceZone.LoadRoiZone import LoadRoiZone
 from action.basics.MainStoryChapterSelect import MainStoryChapterSelect
+from action.basics.MatrixRecruitPick import MatrixRecruitPick
 from action.basics.NextCandidate import NextCandidate
 from action.basics.Notice import Notice
 from action.basics.PlanTeamAction import PlanTeam
@@ -114,6 +115,11 @@ class Agent_MainStoryQualified(MainStoryQualified):
 
 @AgentServer.custom_action("MainStoryChapterSelect")
 class Agent_MainStoryChapterSelect(MainStoryChapterSelect):
+    pass
+
+
+@AgentServer.custom_action("MatrixRecruitPick")
+class Agent_MatrixRecruitPick(MatrixRecruitPick):
     pass
 
 

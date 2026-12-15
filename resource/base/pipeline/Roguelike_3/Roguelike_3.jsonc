@@ -223,20 +223,29 @@
             "[JumpBack]滑动_选人"
         ]
     },
+    // 只认「精通等级」标签说明到了选人页；挑哪张卡交给 MatrixRecruitPick：
+    // 整页 OCR 读精通和战斗参数，点第一张 精通<max_mastery 且 战力>=min_power 的卡，
+    // 都没有就点战斗参数最高的。原来三项 And 只看精通，会点到没练过的本体卡
+    // （战斗参数 953），每局第一场连死，精通涨不上去又被下一局选中。
     "点击精通等级低于3的人物": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    "点击精通等级低于3的人物_标题",
-                    "点击精通等级低于3的人物_颜色",
-                    "点击精通等级低于3的人物_数字"
-                ],
-                "box_index": 2
+                    "点击精通等级低于3的人物_标题"
+                ]
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "MatrixRecruitPick"
+            }
+        },
+        "attach": {
+            "max_mastery": 3,
+            "min_power": 3000,
+            "max_pages": 6
         },
         "next": [
             "编入_矩阵循生"
