@@ -4,69 +4,71 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 // 任务开始时先把秘藏品「本属性」档清回哨兵值、把同属性招募目标整档关掉
                 // （跟「确认更换界面开启_厄愿潮声」里那份一样）。
-                // PPOverride 是 context 级、任务结束就没了，这里只是开局兜一遍；
+                // Override 默认是 context 级、任务结束就没了，这里只是开局兜一遍；
                 // 同一局内第 N 场认不出红位时不能沿用上一场的属性——那一步靠「确认更换界面开启_厄愿潮声」，
                 // 入口节点一局只跑一次，管不到局内。
                 "custom_action_param": {
-                    "藏品文字_本属性_左_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^本属性未设置$"
-                                ]
+                    "patch": {
+                        "藏品文字_本属性_左_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^本属性未设置$"
+                                    ]
+                                }
                             }
-                        }
-                    },
-                    "藏品文字_本属性_中_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^本属性未设置$"
-                                ]
+                        },
+                        "藏品文字_本属性_中_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^本属性未设置$"
+                                    ]
+                                }
                             }
-                        }
-                    },
-                    "藏品文字_本属性_右_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^本属性未设置$"
-                                ]
+                        },
+                        "藏品文字_本属性_右_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^本属性未设置$"
+                                    ]
+                                }
                             }
-                        }
-                    },
-                    "招募目标_左_文字_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^招募目标未设置$"
-                                ]
+                        },
+                        "招募目标_左_文字_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^招募目标未设置$"
+                                    ]
+                                }
                             }
-                        }
-                    },
-                    "招募目标_中_文字_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^招募目标未设置$"
-                                ]
+                        },
+                        "招募目标_中_文字_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^招募目标未设置$"
+                                    ]
+                                }
                             }
-                        }
-                    },
-                    "招募目标_右_文字_厄愿潮声": {
-                        "recognition": {
-                            "param": {
-                                "expected": [
-                                    "^招募目标未设置$"
-                                ]
+                        },
+                        "招募目标_右_文字_厄愿潮声": {
+                            "recognition": {
+                                "param": {
+                                    "expected": [
+                                        "^招募目标未设置$"
+                                    ]
+                                }
                             }
+                        },
+                        "刷新找同属性_厄愿潮声": {
+                            "enabled": false
                         }
-                    },
-                    "刷新找同属性_厄愿潮声": {
-                        "enabled": false
                     }
                 }
             }

@@ -85,7 +85,7 @@ def build_patch(plan: TeamPlan) -> dict[str, Any]:
 
 
 def _slot_cage(context: Context) -> bool:
-    """囚笼把 ``cage`` 写在选人节点上（区域节点 PPOverride），计划阶段跟随它。"""
+    """囚笼把 ``cage`` 写在选人节点上（区域节点 Override），计划阶段跟随它。"""
     return slot_attach_flag(context, "cage")
 
 

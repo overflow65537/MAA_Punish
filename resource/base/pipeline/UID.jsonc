@@ -34,9 +34,10 @@
     },
 
     // ── 模块入口：被任务 entry.next 首位引用 ─────────────────────
-    // 动作先把自己关掉（ResPPOverride 打 resource 级补丁）：链跑完 JumpBack 回入口
-    // 节点重扫 next 时，这个节点会被跳过，不会二次进主页；本次运行后续任务的 next 里
-    // 也会跳过它，直接读 UID信息。
+    // 动作先把自己关掉（Override 打 **resource 级**补丁，靠 "resource": true 指定）：
+    // 链跑完 JumpBack 回入口节点重扫 next 时，这个节点会被跳过，不会二次进主页；本次
+    // 运行后续任务的 next 里也会跳过它，直接读 UID信息。这里必须是 resource 级——任务级
+    // 补丁随任务结束就没了，下一个任务又会重新进主页。
     "检查UID": {
         "recognition": {
             "type": "DirectHit"
@@ -44,11 +45,14 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "ResPPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "检查UID": {
-                        "enabled": false
-                    }
+                    "patch": {
+                        "检查UID": {
+                            "enabled": false
+                        }
+                    },
+                    "resource": true
                 }
             }
         },

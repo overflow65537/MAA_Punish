@@ -3,7 +3,7 @@
 「属性_<元素>_厄愿潮声」读编队时按红位角色，把「招募目标_左/中/右_文字」的 expected 写成那一档，
 并打开「刷新找同属性」；默认都是哨兵/关闭，认不出红位时行为和以前完全一样（只按金 → 紫 → 蓝招）。
 
-名字格必须是**独立节点**：PPOverride 只能改整节点的字段，改不了写在 And 里的内联识别
+名字格必须是**独立节点**：Override 只能改整节点的字段，改不了写在 And 里的内联识别
 （2026-12-14 21:14 实测：属性_物理 把名单写进 And 节点，内联 OCR 的 expected 还是哨兵，36 次检查零命中）。
 """
 
@@ -40,7 +40,7 @@ def test_recruit_chain_priority():
 
 
 def test_name_ocr_is_a_standalone_node():
-    """名字格必须是独立节点：PPOverride 改不到 And 里内联的识别。"""
+    """名字格必须是独立节点：Override 改不到 And 里内联的识别。"""
     nodes = _nodes()
     for index, (text_node, target) in enumerate(zip(TEXT_NODES, TARGET_NODES, strict=True)):
         rec = nodes[text_node]["recognition"]
@@ -97,7 +97,9 @@ def test_every_element_writes_its_own_roster():
     """「属性_<元素>」只写自己那一档名单，写到独立的名字格节点上。"""
     nodes = _nodes()
     for element in roster.ELEMENTS:
-        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"]["custom_action_param"]
+        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"][
+            "custom_action_param"
+        ]["patch"]
         names = list(roster.ocr_names(element))
         assert patch["刷新找同属性_厄愿潮声"] == {"enabled": True}
         for node in TEXT_NODES:
@@ -108,7 +110,9 @@ def test_roster_names_all_shipped_to_pipeline():
     """名单里的每个名字都得真的进 pipeline，不然那个角色永远招不到。"""
     nodes = _nodes()
     for element in roster.ELEMENTS:
-        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"]["custom_action_param"]
+        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"][
+            "custom_action_param"
+        ]["patch"]
         assert set(patch[TEXT_NODES[0]]["recognition"]["param"]["expected"]) == set(
             roster.ocr_names(element)
         )

@@ -163,9 +163,11 @@ class FakeContext:
     def get_node_data(self, name: str) -> dict[str, Any] | None:
         return self.node_data.get(name)
 
-    def override_pipeline(self, patch: dict[str, Any]) -> None:
+    def override_pipeline(self, patch: dict[str, Any]) -> bool:
         self.pipeline_overrides.append(patch)
         _merge_nodes(self.node_data, patch)
+        # 真框架返回 bool（MaaContextOverridePipeline）；调用方用它判成败，别给 None。
+        return True
 
     def run_action(
         self,

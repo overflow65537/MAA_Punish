@@ -184,7 +184,8 @@ class TestSelectChain:
     def test_team_roster_is_cleared_before_slots(self, nodes):
         """账本在每轮选人开头清零，否则上一轮的 Y/B 会残留（R15 / N6）。"""
         clear = nodes["清零队伍色位"]
-        params = clear["action"]["param"]["custom_action_param"]
+        assert clear["action"]["param"]["custom_action"] == "Override"
+        params = clear["action"]["param"]["custom_action_param"]["patch"]
 
         assert params["战斗队伍色位"]["attach"] == {
             "R": "",
@@ -213,7 +214,7 @@ class TestCageChannel:
 
         assert len(cage_nodes) == 9
         for name, node in cage_nodes.items():
-            params = node["action"]["param"]["custom_action_param"]
+            params = node["action"]["param"]["custom_action_param"]["patch"]
             for slot in ("R", "Y", "B"):
                 assert params[f"选人_{slot}"]["attach"] == {"cage": True}, f"{name} 漏了 {slot}"
 
@@ -228,7 +229,7 @@ class TestCageChannel:
         }
 
         for name, element in expected.items():
-            params = nodes[name]["action"]["param"]["custom_action_param"]
+            params = nodes[name]["action"]["param"]["custom_action_param"]["patch"]
             assert params["计划队伍"]["attach"] == {"element": element}, name
 
     def test_war_zone_writes_element_to_plan_node(self, nodes):
@@ -243,7 +244,7 @@ class TestCageChannel:
         }
 
         for name, element in expected.items():
-            params = nodes[name]["action"]["param"]["custom_action_param"]
+            params = nodes[name]["action"]["param"]["custom_action_param"]["patch"]
             assert params["计划队伍"]["attach"] == {"element": element}, name
             assert "选择角色程序" not in params, f"{name} 还在写旧节点"
 
@@ -338,7 +339,7 @@ class TestCageCharge:
         assert offenders == [], f"这些节点绕过了扣次数: {offenders}"
 
     def test_round_reset_clears_charged_flag(self, nodes):
-        params = nodes["清零队伍色位"]["action"]["param"]["custom_action_param"]
+        params = nodes["清零队伍色位"]["action"]["param"]["custom_action_param"]["patch"]
 
         assert params["战斗结束_扣次数"]["attach"] == {"charged": False}
 

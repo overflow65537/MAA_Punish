@@ -15,7 +15,7 @@ from action.basics import roguelike2_roster as roster
 RELIC_NODES = tuple(f"藏品文字_本属性_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
 ELEMENT_NODES = tuple(f"属性_{element}_厄愿潮声" for element in roster.ELEMENTS)
 TARGET_NODES = tuple(f"招募目标_{pos}_厄愿潮声" for pos in ("左", "中", "右"))
-# 名字格单独成节点，PPOverride 改的是它（改不了 And 里的内联识别）
+# 名字格单独成节点，Override 改的是它（改不了 And 里的内联识别）
 TARGET_TEXT_NODES = tuple(f"招募目标_{pos}_文字_厄愿潮声" for pos in ("左", "中", "右"))
 # 只认红位（中格）：ReadTeamRoster window 模式三条名字 ROI 里 pos2 = 510..780，纵向 288..330
 NAME_ROI = [510, 288, 270, 42]
@@ -33,7 +33,7 @@ def _relic_override(element: str) -> dict:
 
 
 def _element_patch(element: str) -> dict:
-    """「属性_<元素>」节点应该写进 PPOverride 的那份参数。"""
+    """「属性_<元素>」节点应该写进 Override 的那份参数。"""
     names = list(roster.ocr_names(element))
     return {
         **_relic_override(element),
@@ -104,15 +104,17 @@ def test_roster_has_no_nihil_roles():
 
 
 def test_element_node_sets_relic_and_recruit_target():
-    """每个属性一个节点：OCR 红位名字 → PPOverride 同时改秘藏品「本属性」档和招募目标名单。"""
+    """每个属性一个节点：OCR 红位名字 → Override 同时改秘藏品「本属性」档和招募目标名单。"""
     nodes = _nodes()
     for element in roster.ELEMENTS:
         node = nodes[f"属性_{element}_厄愿潮声"]
         assert node["recognition"]["type"] == "OCR"
         assert node["recognition"]["param"]["roi"] == NAME_ROI
         assert node["recognition"]["param"]["expected"] == list(roster.ocr_names(element))
-        assert node["action"]["param"]["custom_action"] == "PPOverride"
-        assert node["action"]["param"]["custom_action_param"] == _element_patch(element)
+        assert node["action"]["param"]["custom_action"] == "Override"
+        assert node["action"]["param"]["custom_action_param"] == {
+            "patch": _element_patch(element)
+        }
         assert node["next"] == ["关闭编队窗口_进战_厄愿潮声"]
     # 按角色建的老节点已经换成按属性
     assert not [k for k in nodes if k.startswith("属性_") and k not in ELEMENT_NODES]
@@ -202,7 +204,7 @@ def test_task_override_routes_rogue_writeback_to_own_gate():
 
 
 def test_element_patch_only_hits_standalone_recognitions():
-    """PPOverride 只能改「整个节点」的字段：名单必须写在独立的 OCR 节点上。
+    """Override 只能改「整个节点」的字段：名单必须写在独立的 OCR 节点上。
 
     2026-12-14 21:14 实测踩过：名单写进 And 节点的 param.expected，MaaFramework 只是把这个
     不存在的字段存下来，And 里内联 OCR 的 expected 还是哨兵——招募目标 36 次检查零命中。
@@ -211,13 +213,15 @@ def test_element_patch_only_hits_standalone_recognitions():
     """
     nodes = _nodes()
     for element in roster.ELEMENTS:
-        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"]["custom_action_param"]
+        patch = nodes[f"属性_{element}_厄愿潮声"]["action"]["param"][
+            "custom_action_param"
+        ]["patch"]
         for key, data in patch.items():
             assert key in nodes, (element, key)
             if "expected" not in data.get("recognition", {}).get("param", {}):
                 continue
             assert nodes[key]["recognition"]["type"] == "OCR", (
-                f"{key} 不是独立 OCR 节点，PPOverride 改不动它",
+                f"{key} 不是独立 OCR 节点，Override 改不动它",
                 nodes[key]["recognition"]["type"],
             )
 
@@ -231,8 +235,8 @@ def test_element_tier_resets_every_battle():
     nodes = _nodes()
     patch = _sentinel_patch()
     reset = nodes["确认更换界面开启_厄愿潮声"]["action"]
-    assert reset["param"]["custom_action"] == "PPOverride"
-    assert reset["param"]["custom_action_param"] == patch
+    assert reset["param"]["custom_action"] == "Override"
+    assert reset["param"]["custom_action_param"] == {"patch": patch}
 
     # 链路顺序：点更换 → 确认窗口开启（清档）→ 读取编队 → 属性_<元素>（设档）
     assert nodes["点击更换_厄愿潮声"]["next"][0] == "确认更换界面开启_厄愿潮声"
@@ -240,8 +244,8 @@ def test_element_tier_resets_every_battle():
 
     # 入口节点开局也兜一遍（它一局只跑一次，管不到局内第 N 场）
     entry = nodes["厄愿潮声"]["action"]["param"]
-    assert entry["custom_action"] == "PPOverride"
-    assert entry["custom_action_param"] == patch
+    assert entry["custom_action"] == "Override"
+    assert entry["custom_action_param"] == {"patch": patch}
 
     # 清完不命中 属性_<元素> 就等于"没有本属性档"：默认 expected 就是哨兵
     for relic in RELIC_NODES:

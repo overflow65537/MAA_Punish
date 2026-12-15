@@ -61,6 +61,10 @@ jobs:
           python -m pip install jsonschema==4.26.0 referencing==0.37.0
           python tools/ci/validate_schema.py
 
+      - name: Check Override Action Params
+        run: |
+          python tools/ci/check_override_scope.py
+
       - name: Check Android PI Profile
         run: |
           python tools/ci/check_android_pi_profile.py
