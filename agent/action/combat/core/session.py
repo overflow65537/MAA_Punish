@@ -844,9 +844,9 @@ class CombatTask:
         if not (self.context.get_node_data(node) or {}).get("enabled"):
             return False
         result = self.context.run_recognition(node, self.frame)
-        if not result or not result.hit or self._should_stop():
+        if not result or not result.hit or not result.best_result or self._should_stop():
             return False
-        action = self.context.run_action(node)
+        action = self.context.run_action(node, box=result.best_result.box)
         if not action or not action.success:
             return False
         now = time.monotonic()

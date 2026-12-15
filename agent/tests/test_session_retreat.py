@@ -13,7 +13,7 @@ from unittest.mock import Mock
 import numpy as np
 from action.combat.core.provider import CombatCheck, EnemyBarReading
 from action.combat.core.session import CombatTask, classify_reason
-from test_support.fakes import FakeContext, FakeRecognitionResult
+from test_support.fakes import FakeBestResult, FakeContext, FakeRecognitionResult
 
 
 class _FakeCheck(CombatCheck):
@@ -54,7 +54,8 @@ class TestClashPrompt:
         context = combat.context
         context.node_data["历战_对刀"] = {"enabled": True}
         context.result_seq["历战_对刀"] = [
-            FakeRecognitionResult(hit=True), FakeRecognitionResult(hit=False)
+            FakeRecognitionResult(hit=True, best_result=FakeBestResult((1004, 555, 1, 1))),
+            FakeRecognitionResult(hit=False),
         ]
         context.run_action = Mock(return_value=SimpleNamespace(success=True))
 
@@ -62,7 +63,7 @@ class TestClashPrompt:
         assert combat._last_in_combat_time > 1.0
         assert combat._check_enemy_axis() == ""
         assert not combat._handle_clash()
-        context.run_action.assert_called_once_with("历战_对刀")
+        context.run_action.assert_called_once_with("历战_对刀", box=(1004, 555, 1, 1))
 
     def test_disabled_or_normal_combat_skips_recognition(self):
         combat = _combat()
@@ -78,7 +79,9 @@ class TestClashPrompt:
         combat = _combat()
         combat.frame = b"clash"
         combat.context.node_data["历战_对刀"] = {"enabled": True}
-        combat.context.recognition_map["历战_对刀"] = FakeRecognitionResult(hit=True)
+        combat.context.recognition_map["历战_对刀"] = FakeRecognitionResult(
+            hit=True, best_result=FakeBestResult((1024, 540, 1, 1))
+        )
         combat.context.run_action = Mock(return_value=SimpleNamespace(success=False))
         combat._last_in_combat_time = 1.0
         assert not combat._handle_clash()
