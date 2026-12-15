@@ -13,7 +13,7 @@ from action.combat.core.team import TEAM_ROSTER_NODE, publish_team_roster, role_
 from test_support.fakes import FakeContext, make_hit, make_miss
 
 
-NAMES = {"21号·森息": "Feral", "渡边·尘铭": "Epitaph", "万事·明晰梦": "LucidDreamer"}
+NAMES = {"21号·森息": "Feral", "万事·明晰梦": "LucidDreamer"}
 COLORS = {"r": "red", "b": "blue", "y": "yellow", "-": None}
 
 
@@ -32,7 +32,7 @@ def make_role(name, *, solo=False):
     return role
 
 
-def tick(role, balls="", *, ready=False, energy=0, image=None):
+def tick(role, balls="", *, ready=False, image=None):
     combat = role.combat
     context = combat.context
     start = len(context.actions)
@@ -41,7 +41,6 @@ def tick(role, balls="", *, ready=False, energy=0, image=None):
         ball_sequence=tuple(COLORS[c] for c in balls),
         ball_count=len(balls.replace("-", "")),
         energy_ready=ready,
-        energy_value=energy,
     )
     role.perform()
     assert context.tasker.controller.screencap_count == 0
@@ -217,30 +216,6 @@ def test_pc_snapshot_stops_at_missing_key_in_colored_scene():
     assert not frame.energy_ready
 
 
-def test_epitaph_separates_skills_and_waits_for_red_slots():
-    role = make_role("渡边·尘铭")
-    assert tick(role, "yyy") == ["消球1"]
-    assert tick(role, "bbb", energy=15) == ["技能"]
-    assert tick(role, "bbb", ready=True) == ["消球1"]
-    for _ in range(3):
-        assert tick(role, "rrrr", ready=True) == ["消球1"]
-        assert tick(role, "r") == ["攻击"]
-        assert tick(role, "r") == ["消球1"]
-    assert tick(role, "rrr", ready=True) == ["技能"]
-    tick(role, "yyy")
-    assert role.combat.telemetry.switch_requests == 1
-    assert role.phase == "idle"
-
-
-def test_epitaph_no_red_target_does_not_count_as_burn():
-    role = make_role("渡边·尘铭")
-    for _ in range(4):
-        tick(role, "rrr")
-        tick(role, "r")
-        assert tick(role, ready=True) == ["攻击"]
-    assert "技能" not in role.combat.context.actions
-
-
 @pytest.mark.parametrize("triples, duration", [(1, 2650), (2, 680)])
 def test_lucid_dreamer_calibrates_then_reloads(triples, duration):
     role = make_role("万事·明晰梦", solo=True)
@@ -413,7 +388,7 @@ def test_invalid_slots_stop_and_failed_action(name, monkeypatch):
     assert tick(role, "rrr", ready=True) == []
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", [*NAMES, "阿德莱德·破渊"])
 def test_persistent_ready_never_switches_or_spams_ult(name):
     role = make_role(name)
     role.finish()
@@ -433,7 +408,7 @@ def test_failed_hold_does_not_continue_to_volley(monkeypatch):
 
 
 def test_no_switch_when_disabled():
-    role = make_role("渡边·尘铭")
+    role = make_role("21号·森息")
     role.combat.SWITCH_DISABLED = True
     role.finish()
     tick(role)
@@ -453,8 +428,7 @@ def test_lost_triples_can_still_finish(name):
     [
         ("21号·森息", "阿德莱德·破渊"),
         ("阿德莱德·破渊", "万事·明晰梦"),
-        ("万事·明晰梦", "渡边·尘铭"),
-        ("渡边·尘铭", "21号·森息"),
+        ("万事·明晰梦", "21号·森息"),
     ],
 )
 def test_rotation_switches_through_combat_task(monkeypatch, outgoing, incoming):

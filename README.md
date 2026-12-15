@@ -153,7 +153,6 @@
 | 谬影 | Daemonissa | `agent/action/combat/roles/daemonissa.py` |
 | 破渊 | Adelaide | `agent/action/combat/roles/adelaide.py` |
 | 森息 | Feral | `agent/action/combat/roles/feral.py` |
-| 尘铭 | Epitaph | `agent/action/combat/roles/epitaph.py` |
 | 明晰梦 | LucidDreamer | `agent/action/combat/roles/lucid_dreamer.py` |
 | 芒星之迹 | Startrail | `agent/action/combat/roles/startrail.py` |
 | 灼惘 | Geiravor | `agent/action/combat/roles/geiravor.py` |

@@ -554,7 +554,7 @@ ROLE_ACTIONS = {
     "渡边·尘铭": {
         "name": "尘铭",
         "type": "Tank",
-        "cls_name": "Epitaph",
+        "cls_name": "GeneralFight",
         "metadata": {
             "fire": 100,
             "generation": 0,
