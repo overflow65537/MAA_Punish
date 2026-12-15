@@ -471,10 +471,21 @@ ROLE_ACTIONS = {
         ],
         "attack_template": ["自定义战斗/通用/太刀.png"],
     },
+    "阿德莱德·破渊": {
+        "name": "破渊",
+        "type": "Support",
+        "cls_name": "Adelaide",
+        "metadata": {
+            "dark": 100,
+            "generation": 3,
+        },
+        "template": ["人物索引/阿德莱德/破渊/破渊.png"],
+        "attack_template": ["自定义战斗/阿德莱德/破渊/破渊.png"],
+    },
     "21号·森息": {
         "name": "森息",
         "type": "Support",
-        "cls_name": "GeneralFight",
+        "cls_name": "Feral",
         "metadata": {
             "lightning": 100,
             "generation": 0,
@@ -543,7 +554,7 @@ ROLE_ACTIONS = {
     "渡边·尘铭": {
         "name": "尘铭",
         "type": "Tank",
-        "cls_name": "GeneralFight",
+        "cls_name": "Epitaph",
         "metadata": {
             "fire": 100,
             "generation": 0,
@@ -558,7 +569,7 @@ ROLE_ACTIONS = {
     "万事·明晰梦": {
         "name": "明晰梦",
         "type": "Tank",
-        "cls_name": "GeneralFight",
+        "cls_name": "LucidDreamer",
         "metadata": {
             "ice": 100,
             "generation": 0,

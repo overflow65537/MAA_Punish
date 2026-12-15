@@ -385,11 +385,14 @@ class CombatActions:
         if combat is not None:
             combat.telemetry.ball_eliminations += count
 
-    def ball_elimination_target(self, target: int | EliminationPlan = 2):
+    def ball_elimination_target(
+        self, target: int | EliminationPlan = 2, *, auto_dodge: bool = True
+    ):
         """
         指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
         传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
         :param target: 消球位置（1~8）或 EliminationPlan，默认2；负数按绝对值处理
+        :param auto_dodge: 消球前是否检查闪避，持续按键期间可关闭以免打断动作
         """
         if isinstance(target, EliminationPlan):
             target = target.target
@@ -401,7 +404,8 @@ class CombatActions:
         effective = abs(target)
         if effective < 1 or effective > 8:
             return False
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         node = f"消球{effective}"
         result = self.context.run_action(node)
         self._record_ball_elimination()
@@ -664,6 +668,11 @@ class CombatActions:
             image = self._get_image(fresh=True)
 
         role = getattr(self, "_role", None)
+        read_snapshot = getattr(role, "read_pc_snapshot", None)
+        if read_snapshot is not None:
+            snapshot = read_snapshot(image)
+            if snapshot is not None:
+                return snapshot
         # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
         # 与 plan_signal_ball_elimination 共用同一策略点
         sequence = self._observations(image)
