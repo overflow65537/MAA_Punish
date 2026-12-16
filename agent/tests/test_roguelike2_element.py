@@ -22,6 +22,7 @@ NAME_ROI = [510, 288, 270, 42]
 SENTINEL = ["^招募目标未设置$"]
 CN_TO_EN = {"物理": "physical", "火": "fire", "冰": "ice", "雷": "lightning", "暗": "dark"}
 # 一局只开一次窗的开关节点：局内第 1 场读完编队后被关掉，任务入口「厄愿潮声」每局开头再打开。
+SET_RED = "设置红位首发_厄愿潮声"
 ONCE_NODE = "点击更换_厄愿潮声"
 
 
@@ -64,12 +65,12 @@ def _sentinel_patch() -> dict:
 
 def _reset_patch() -> dict:
     """局内第 1 场：哨兵档 + 关掉开窗入口（这一局不用再读编队了）。"""
-    return {**_sentinel_patch(), ONCE_NODE: {"enabled": False}}
+    return {**_sentinel_patch(), SET_RED: {"enabled": False}, ONCE_NODE: {"enabled": False}}
 
 
 def _entry_patch() -> dict:
     """任务 / 新一局开头：同一份哨兵值，再把开窗入口重新打开。"""
-    return {**_sentinel_patch(), ONCE_NODE: {"enabled": True}}
+    return {**_sentinel_patch(), SET_RED: {"enabled": True}, ONCE_NODE: {"enabled": True}}
 
 
 # ---------- 名单本身 ----------
@@ -147,14 +148,17 @@ def test_element_judgement_hangs_off_roster_read():
 def test_battle_gate_owns_the_team_window():
     """开战必须走厄愿潮声自己的门。
 
-    通用「作战开始」的 next 头是「点击更换_战区」：窗口它开、它读、它关，一条龙做完；
+    通用「作战开始」走「点击更换_战区」：窗口它开、它读、它关，一条龙做完；
     等「读取编队_厄愿潮声」轮到时「队长技设置」早没了，属性_<元素> 一次都不命中
     （2026-12-13 22:48 实测 data.name=属性_* 命中 0 次）。
     """
     nodes = _nodes()
     gate = nodes["作战开始_厄愿潮声"]
     assert gate["recognition"]["param"]["all_of"] == ["作战开始识别", "作战开始背景颜色识别"]
-    assert gate["next"][0] == "点击更换_厄愿潮声"
+    assert gate["next"][:2] == [SET_RED, ONCE_NODE]
+    assert nodes[SET_RED]["recognition"]["param"]["all_of"] == ["清除队伍", ONCE_NODE]
+    assert nodes[SET_RED]["action"] == {"type": "Click"}
+    assert nodes[SET_RED]["next"] == [ONCE_NODE]
     assert "点击作战开始" in gate["next"]
     assert nodes["点击更换_厄愿潮声"]["next"] == [
         "确认更换界面开启_厄愿潮声",
@@ -262,9 +266,9 @@ def test_element_tier_resets_once_per_run():
     assert nodes[ONCE_NODE]["next"][0] == "确认更换界面开启_厄愿潮声"
     assert nodes["确认更换界面开启_厄愿潮声"]["next"] == ["读取编队_厄愿潮声"]
 
-    # 关掉入口靠的是「作战开始门的 next 头部就是它」：关掉后扫描落到「点击作战开始」
+    # 关掉首发和开窗两个入口：关掉后扫描落到「点击作战开始」
     gate_next = nodes["作战开始_厄愿潮声"]["next"]
-    assert gate_next[0] == ONCE_NODE
+    assert gate_next[:2] == [SET_RED, ONCE_NODE]
     assert "点击作战开始" in gate_next
 
     # 入口节点每局开头重新打开，否则第二局起再也不会读编队
@@ -285,7 +289,10 @@ def test_only_roster_route_closes_window():
         if "关闭编队窗口_厄愿潮声" in nxt:
             assert name == "未知事件_厄愿潮声", f"{name} 不该直连只关窗的叶子"
 
-    closer_users = {"读取编队_厄愿潮声", "关闭编队窗口_进战_厄愿潮声"} | set(ELEMENT_NODES)
+    closer_users = {
+        "读取编队_厄愿潮声",
+        "关闭编队窗口_进战_厄愿潮声",
+    } | set(ELEMENT_NODES)
     for name, node in nodes.items():
         nxt = [str(x).removeprefix("[JumpBack]") for x in node.get("next") or []]
         if "关闭编队窗口_进战_厄愿潮声" in nxt:
