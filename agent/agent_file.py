@@ -10,11 +10,10 @@ from action.basics.NextCandidate import NextCandidate
 from action.basics.Notice import Notice
 from action.basics.PlanTeamAction import PlanTeam
 from action.basics.Post_Stop import PostStop
-from action.basics.PPOverride import PPOverride
+from action.basics.Override import Override
 from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.RedmeeCode import CheckRedeemCode, RedeemCode
 from action.basics.ResetCount import ResetCount
-from action.basics.ResPPOverride import ResPPOverride
 from action.basics.ScanRoles import ScanRoles
 from action.basics.ScreenShot import ScreenShot
 from action.basics.SelectRole import SelectRole
@@ -90,11 +89,6 @@ class Agent_PostStop(PostStop):
 
 @AgentServer.custom_action("CheckUID")
 class Agent_CheckUID(CheckUID):
-    pass
-
-
-@AgentServer.custom_action("ResPPOverride")
-class Agent_ResPPOverride(ResPPOverride):
     pass
 
 
@@ -174,8 +168,8 @@ class Agent_ChainLoopCircuit(ChainLoopCircuit):
     pass
 
 
-@AgentServer.custom_action("PPOverride")
-class Agent_PPOverride(PPOverride):
+@AgentServer.custom_action("Override")
+class Agent_Override(Override):
     pass
 
 
