@@ -363,11 +363,16 @@
         }
     },
     "暂离_寒境曙光": {
-        "action": {
-            "type": "Click",
+        "recognition": {
+            "type": "And",
             "param": {
-                "target": "重新进入_寒境曙光"
+                "all_of": [
+                    "重新进入_寒境曙光"
+                ]
             }
+        },
+        "action": {
+            "type": "Click"
         },
         "post_delay": 1000,
         "next": [
