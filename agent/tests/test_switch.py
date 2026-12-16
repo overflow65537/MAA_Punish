@@ -51,12 +51,12 @@ class TestClickQteByColor:
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         assert click_qte_by_color(context, "R", b"img", burst=2) is True
-        assert context.tasker.controller.clicks == [(120, 220), (120, 220)]
+        assert context.actions == ["qte1", "qte1"]
 
     def test_returns_false_when_qte_missing(self):
         context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
         assert click_qte_by_color(context, "R", b"img") is False
-        assert context.tasker.controller.clicks == []
+        assert not context.actions
 
 
 class TestAttemptSwitchToColor:
@@ -68,7 +68,7 @@ class TestAttemptSwitchToColor:
             lambda _ctx, _img, cls_name: cls_name == "Spectre",
         )
         assert attempt_switch_to_color(context, "R", "Spectre") is True
-        assert context.tasker.controller.clicks == []
+        assert not context.actions
 
     def test_returns_false_when_qte_not_found(self, monkeypatch):
         context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
@@ -96,7 +96,7 @@ class TestAttemptSwitchToColor:
             verify_timeout=5.0,
             poll_interval=0.01,
         ) is True
-        assert context.tasker.controller.clicks
+        assert context.actions == ["qte1"]
 
     def test_times_out_when_never_arrives(self, monkeypatch):
         context = FakeContext(
@@ -149,7 +149,7 @@ class TestAttemptSwitchGenericTarget:
 
         assert attempt_switch_to_color(context, "R", "GeneralFight") is True
         assert arrived_calls["n"] == 0  # 泛用目标不做模板到位判定
-        assert context.tasker.controller.clicks == [(120, 220)]
+        assert context.actions == ["qte1"]
 
     def test_timeout_assumes_arrived_without_long_wait(self, monkeypatch):
         context = FakeContext(
@@ -169,7 +169,7 @@ class TestAttemptSwitchGenericTarget:
 
         assert attempt_switch_to_color(context, "R", "GeneralFight") is True
         # 1.5s 兜底 + 0.5s 重点间隔，不会像旧逻辑那样连点 12s
-        assert 0 < len(context.tasker.controller.clicks) <= switch._GENERIC_MAX_CLICKS
+        assert 0 < context.actions.count("qte1") <= switch._GENERIC_MAX_CLICKS
 
     def test_returns_false_when_qte_missing(self):
         context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
@@ -177,9 +177,8 @@ class TestAttemptSwitchGenericTarget:
 
 
 class TestSwitchInput:
-    def test_win32_uses_detected_slot_and_retries_until_arrival(self, monkeypatch):
+    def test_uses_detected_slot_and_retries_until_arrival(self, monkeypatch):
         ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 25, 25))})
-        ctx.node_data["qte1"] = {"action": {"type": "ClickKey"}}
         arrived = iter((False, False, True))
         monkeypatch.setattr(switch, "is_switch_arrived", lambda *_: next(arrived))
         assert attempt_switch_to_color(
@@ -188,25 +187,16 @@ class TestSwitchInput:
         assert ctx.actions == ["攻击", "qte1", "攻击", "qte1"]
         assert not ctx.tasker.controller.clicks
 
-    def test_win32_generic_target_uses_lower_slot(self):
+    def test_generic_target_uses_lower_slot(self):
         ctx = FakeContext()
-        ctx.node_data["qte2"] = {"action": {"type": "ClickKey"}}
         ctx.result_seq["切换黄色QTE"] = [make_hit((1220, 281, 25, 26)), make_miss()]
         assert attempt_switch_to_color(ctx, "Y", "GeneralFight")
         assert ctx.actions == ["qte2"]
         assert not ctx.tasker.controller.clicks
 
-    def test_touch_keeps_detected_center(self):
-        ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 24, 26))})
-        ctx.node_data["qte1"] = {"action": {"type": "Click"}}
-        assert click_qte_by_color(ctx, "B", b"img")
-        assert ctx.tasker.controller.clicks == [(1232, 201)]
-        assert not ctx.actions
-
     def test_locates_qte_on_selection_frame_and_verifies_on_new_frame(self, monkeypatch):
         ctx = FakeContext()
         ctx.tasker.controller.image = b"after"
-        ctx.node_data["qte2"] = {"action": {"type": "ClickKey"}}
 
         def recognize(context, color, image):
             return make_hit((1220, 281, 25, 26)) if image == b"selected" else None

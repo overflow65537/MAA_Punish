@@ -23,7 +23,7 @@
 import time
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
-from action.combat.roles import _rotation
+from action.combat.core import rotation
 
 
 # 蓝球切换模式时会吞掉过早的点按，回响动画也晚于点按生效。
@@ -31,7 +31,7 @@ _MODE_CHANGE_S = 1.05
 _ECHO_WAIT_S = 0.65
 
 
-class Anabasis(_rotation.Rotation):
+class Anabasis(rotation.Rotation):
     """执炬单大：蓝球开超算，点按攒回响、长按耗尽，必杀后切人。"""
 
     def reset_state(self) -> None:
@@ -39,7 +39,7 @@ class Anabasis(_rotation.Rotation):
         self._wait_until = 0.0
 
     def step(self, frame: BattleSnapshot) -> None:
-        if frame.energy_ready:
+        if self.skill_ready():
             self.finish()
             return
 
@@ -56,28 +56,16 @@ class Anabasis(_rotation.Rotation):
                 self._wait_until = time.monotonic() + _MODE_CHANGE_S
             return
 
-        if self.phase == "charge":
-            if not self.uses_keys() and not state:
-                self._charge()
-                return
-            if state is None:
-                self.reset_state()
-                return
-
         self.phase = "tap"
-        if (
-            self.uses_keys() and state is not None and self._farm_ticks < 8
-            and not self.hit("破渊_三颗白球", self.combat.frame)
-        ):
-            self.farm(frame)
+        if self._farm_ticks < 8 and not self.hit("破渊_三颗白球", self.combat.frame):
+            self._farm_ticks += 1
+            self.action.attack_burst(3, 90)
             return
         if self.ping(3):
             self.phase = "charge"
             self._wait_until = time.monotonic() + _ECHO_WAIT_S
 
     def _echoes(self, image):
-        if self.uses_keys() and not self.hit("破渊_三号键帽", image):
-            return None
         for i in range(1, 4):
             if not self.hit(f"破渊_回响{i}", image):
                 return i - 1
@@ -85,17 +73,12 @@ class Anabasis(_rotation.Rotation):
 
     def _charge(self) -> None:
         empty_frames = 0
-        seen = self.uses_keys() or self.hit("破渊_回响1", self.combat.frame)
 
         def spent(image, _now):
-            nonlocal empty_frames, seen
-            echoes = self._echoes(image)
-            # 触屏回响可能晚于点按出现，尚未亮起时不能将空槽判为蓄力结束。
-            if echoes:
-                seen = True
-            empty_frames = empty_frames + 1 if seen and echoes == 0 else 0
+            nonlocal empty_frames
+            empty_frames = 0 if self._echoes(image) else empty_frames + 1
             return empty_frames >= 2
 
-        if self.hold_until("3号球", spent, 3.5 if self.uses_keys() else 2.95):
+        if self.hold_until("3号球", spent, 3.5):
             self.phase = "recover"
             self._wait_until = time.monotonic() + 0.12

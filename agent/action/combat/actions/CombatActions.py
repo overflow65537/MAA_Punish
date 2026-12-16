@@ -668,11 +668,6 @@ class CombatActions:
             image = self._get_image(fresh=True)
 
         role = getattr(self, "_role", None)
-        read_snapshot = getattr(role, "read_pc_snapshot", None)
-        if read_snapshot is not None:
-            snapshot = read_snapshot(image)
-            if snapshot is not None:
-                return snapshot
         # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
         # 与 plan_signal_ball_elimination 共用同一策略点
         sequence = self._observations(image)

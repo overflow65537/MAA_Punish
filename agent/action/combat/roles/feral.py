@@ -21,10 +21,10 @@
 """21号·森息。三消接追击积攒超束，满槽时直接长按普攻。"""
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
-from action.combat.roles import _rotation
+from action.combat.core import rotation
 
 
-class Feral(_rotation.Rotation):
+class Feral(rotation.Rotation):
     def reset_state(self) -> None:
         super().reset_state()
         self._pursuits = 0
@@ -35,7 +35,7 @@ class Feral(_rotation.Rotation):
         # 轮切回来时可能已满，不要求先在本轮打出追击。
         charge = self._charge_state(self.combat.frame)
         if self.phase == "finisher":
-            if frame.energy_ready:
+            if self.skill_ready():
                 self.finish()
                 return
             # 超束没有消耗时可能未接敌。先用信号球突进，不能原地反复长按。
@@ -46,17 +46,12 @@ class Feral(_rotation.Rotation):
                 self.action.attack_burst(2, 65)
                 return
 
-        if self.phase == "farm" and frame.energy_ready and self._released:
+        if self.phase == "farm" and self._released and self.skill_ready():
             self.finish()
             return
 
-        fallback = self.phase == "release" and not self.uses_keys() and charge is None
-        if self.phase in ("release", "farm") and not self._need_pursuit and (charge or fallback):
-            if fallback:
-                released = self.hold("长按攻击", 2750 if self._pursuits else 2200)
-            else:
-                released = self._discharge()
-            if released:
+        if self.phase in ("release", "farm") and not self._need_pursuit and charge:
+            if self._discharge():
                 self._released = True
                 self._pursuits = 2
                 self.phase = "finisher"
@@ -66,11 +61,13 @@ class Feral(_rotation.Rotation):
             self.phase = "farm"
 
         if self.phase == "field":
-            slot = _rotation.single_slot(frame)
             self.phase = "pursuit"
-            if slot:
-                self.ping(slot)
-                return
+            # 开领域只需补一球，尽量把现成的三消留给下一次追击。
+            triple = frame.to_plan().target
+            for slot, color in enumerate(frame.ball_sequence, 1):
+                if color and not (triple > 0 and triple <= slot < triple + 3):
+                    self.ping(slot)
+                    return
 
         if self.phase == "pursuit":
             self.action.attack_burst(4, 75)
@@ -79,20 +76,23 @@ class Feral(_rotation.Rotation):
             self.phase = "release" if self._pursuits >= 2 else "farm"
             return
 
-        slot = _rotation.triple_slot(frame)
-        if frame.energy_ready and self._farm_ticks >= 8:
+        if self._farm_ticks >= 8 and self.skill_ready():
             self.finish()
-        elif slot:
+            return
+
+        plan = frame.to_plan()
+        slot = plan.target
+        # 三消后才进追击。移球、空槽和普攻都留在攒球阶段。
+        if slot > 0 and frame.ball_sequence[slot - 1] and slot + 2 <= frame.ball_count:
             if self.ping(slot):
                 self.phase = "pursuit" if self._pursuits else "field"
-        elif (bridge := _rotation.bridge_slot(frame)):
-            self.ping(bridge)
-        elif self._need_pursuit and not self._farm_ticks and (single := _rotation.single_slot(frame)):
-            # 球不够三消时，用单球位移接敌，再用普攻补球。
-            self.ping(single)
-            self._farm_ticks += 1
+            return
+
+        self._farm_ticks += 1
+        if slot < 0 and (self._need_pursuit or frame.ball_count >= 4) and self._farm_ticks % 2:
+            self.action.ball_elimination_target(plan)
         else:
-            self.farm(frame)
+            self.action.attack_burst(3, 90)
 
     def _charge_state(self, image):
         if self.hit("森息_超束光效", image) or not self.hit("森息_超束过半", image):
