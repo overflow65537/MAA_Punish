@@ -123,39 +123,6 @@ def _recognize_qte(
     return None
 
 
-def infer_starting_color(
-    context: Context, image: Any, filled: tuple[str, ...]
-) -> str | None:
-    """从进战帧的队友头像推断首发，只有名单中恰好缺一个色位才采用。"""
-    if image is None or len(filled) < 2:
-        return None
-    result = context.run_recognition("进战队友头像", image)
-    if not result or not result.hit:
-        return None
-
-    labels = {
-        index: color
-        for classes in (COLOR_TO_SWITCH_CLASS, COLOR_TO_SKILL_CLASS)
-        for color, index in classes.items()
-    }
-    visible = set()
-    rows = []
-    for item in result.filtered_results:
-        color = labels.get(item.cls_index)
-        if color not in filled:
-            return None
-        # 同一个头像框被判成两种颜色时，不用它推断首发。
-        _, y, _, height = item.box
-        center = y + height / 2
-        if any(abs(center - cy) < min(height, h) / 2 and color != c for cy, h, c in rows):
-            return None
-        rows.append((center, height, color))
-        visible.add(color)
-
-    missing = set(filled) - visible
-    return missing.pop() if len(missing) == 1 else None
-
-
 def detect_visible_team_colors(
     context: Context, image: Any | None = None
 ) -> list[str]:

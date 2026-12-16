@@ -48,8 +48,6 @@ GENERIC_CLS_NAME = "GeneralFight"
 # 战斗入口只读不消费，所以同一区连续挑战会复用同一份（队伍本来也没变）。
 ROSTER_NAMES_FIELD = "names"
 ROSTER_SOURCE_FIELD = "source"
-# 仅记录预设页或队长技窗口明确显示为空的色位。
-EMPTY_COLORS_FIELD = "empty_colors"
 
 # 节点缺省值：战前没有任何流程写名单时，只认 R 位是通用作战（其余空位）。
 DEFAULT_ROSTER: dict[str, str] = {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
@@ -108,31 +106,12 @@ def load_team_names_from_context(context: Context) -> dict[str, str]:
     return {color: str(attached.get(color, "")).strip() for color in TEAM_COLORS}
 
 
-def confirmed_empty_colors(context: Context) -> set[str]:
-    """只用本轮读编队的空卡记录，避免换预设后复用上次的空位。"""
-    attach = load_team_attach(context)
-    values = attach.get(EMPTY_COLORS_FIELD)
-    if attach.get(ROSTER_SOURCE_FIELD) not in ("read", "preset") or not isinstance(values, list):
-        return set()
-    return {color for color in TEAM_COLORS if color in values and not attach.get(color)}
-
-
-def roster_entry_color(context: Context, roster: dict[str, str]) -> str | None:
-    """默认红位。只有确认红卡为空时，才从实际在队的色位中选起始位。"""
-    if roster.get("R"):
-        return "R"
-    if "R" not in confirmed_empty_colors(context):
-        return None
-    return next((color for color in TEAM_COLORS if roster.get(color)), None)
-
-
 def publish_team_roster(
     context: Context,
     roster: dict[str, str],
     *,
     names: dict[str, str] | None = None,
     source: str = "",
-    empty_colors: set[str] | None = None,
 ) -> None:
     """
     战前写入 Pipeline attach，供战斗内读取（选人链 / 编队读取链的唯一写入口）。
@@ -149,8 +128,6 @@ def publish_team_roster(
             color: str(names.get(color, "")).strip() for color in TEAM_COLORS
         }
     attach[ROSTER_SOURCE_FIELD] = str(source or "").strip()
-    # attach 按键合并，名单更新时也必须覆盖上一轮的空位。
-    attach[EMPTY_COLORS_FIELD] = sorted(empty_colors or ())
     context.override_pipeline({TEAM_ROSTER_NODE: {"attach": attach}})
 
 

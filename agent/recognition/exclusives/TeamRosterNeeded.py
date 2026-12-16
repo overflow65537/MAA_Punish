@@ -8,9 +8,12 @@
 
 本识别只回答一个问题：**这轮还需要去读编队吗**。
 
-默认检查红位。红位明确未上阵时，改查实际在队的起始色位。
-找不到起始位，或起始位只有通用占位且没有角色名时，需要读编队。
-已有专属战斗逻辑或已读到角色名时，跳过这次读取。
+命中语义（返回 box = 命中 = 需要读）：
+
+- 名单节点缺失 / R 位为空 / R 位是通用占位且没有角色名 → 命中；
+- R 位是专属 cls → 不命中（专属战斗逻辑已经能用，不必再绕一圈）；
+- R 位是通用占位但**有角色名** → 不命中：人已经认出来了，只是这个角色没有专属逻辑，
+  再读一次结果也一样；重复读只会白绕一圈界面。
 
 Pipeline 用法（见 ``HighRankMapping.jsonc`` 的 ``历战_战前读编队``）::
 
@@ -28,7 +31,6 @@ from action.combat.core.team import (
     is_placeholder_cls,
     load_team_names_from_context,
     load_team_roster_from_context,
-    roster_entry_color,
 )
 
 # 命中框只表示「命中」，没有实际语义；给一个固定小框便于日志里看到命中位置。
@@ -38,12 +40,12 @@ HIT_BOX = (0, 0, 100, 100)
 def roster_missing(context) -> bool:
     """战前名单是否还需要读一次（与 ``detect_team`` 的降级判据保持一致）。"""
     roster = load_team_roster_from_context(context) or {}
-    current = roster_entry_color(context, roster)
-    if not current:
+    red_cls = str(roster.get("R", "") or "").strip()
+    if not red_cls:
         return True
-    if not is_placeholder_cls(roster[current]):
+    if not is_placeholder_cls(red_cls):
         return False
-    return not load_team_names_from_context(context).get(current)
+    return not load_team_names_from_context(context).get("R")
 
 
 class TeamRosterNeeded(CustomRecognition):
