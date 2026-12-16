@@ -208,6 +208,12 @@
                 ],
                 "end_hold": 500
             }
+        },
+        // 等轮播停稳再识别章节名；否则章节标题在滚动帧里 OCR 常常读不到，
+        // 会一路滑到列表末尾（13:09 那次连续滑了 96 次）。
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
         }
     },
     "继续打开": {
@@ -228,18 +234,21 @@
         }
     },
     "检查需要进入的关卡": {
+        // 按章节标题框 + 卡面布局裁本地 ROI 读进度，再按 next 顺序取第一个
+        // 未满进度的章节，都在 MainStoryUnfinishedChapter 里做；4 种卡面布局
+        //（进度在右上/左上）也由它处理。这里不再用整屏固定偏移的 ROI。
         "recognition": {
-            "type": "And",
+            "type": "Custom",
             "param": {
-                "all_of": [
-                    "检查需要进入的关卡_章节名",
-                    "检查需要进入的关卡_未满进度"
-                ],
-                "box_index": 1
+                "custom_recognition": "MainStoryUnfinishedChapter"
             }
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
         },
         "next": [
             "09_黑星坠落",
@@ -298,22 +307,6 @@
             "[JumpBack]继续打开",
             "检查需要进入的关卡"
         ]
-    },
-    "检查需要进入的关卡_未满进度": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "检查需要进入的关卡_章节名",
-                "roi_offset": [
-                    -155,
-                    -268,
-                    360,
-                    230
-                ],
-                "expected": "^(?:[0-9]|[1-9]\\d)%$",
-                "color_filter": "选择最新关卡_OCR_colorfilter"
-            }
-        }
     },
     "检查需要进入的关卡_章节名": {
         "recognition": {

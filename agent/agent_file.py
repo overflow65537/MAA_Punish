@@ -29,6 +29,9 @@ from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryQualified import MainStoryQualified
+from recognition.exclusives.MainStoryUnfinishedChapter import (
+    MainStoryUnfinishedChapter,
+)
 from sink.resolution_check import AspectRatioChecker
 from sink.uid_module_reset import UidModuleReset
 
@@ -109,6 +112,11 @@ class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
 
 @AgentServer.custom_recognition("MainStoryQualified")
 class Agent_MainStoryQualified(MainStoryQualified):
+    pass
+
+
+@AgentServer.custom_recognition("MainStoryUnfinishedChapter")
+class Agent_MainStoryUnfinishedChapter(MainStoryUnfinishedChapter):
     pass
 
 
