@@ -442,6 +442,7 @@ def test_rotation_switches_through_combat_task(monkeypatch, outgoing, incoming):
     ctx.tasker.controller.image = battle_frame()
     ctx.recognition_map["切换蓝色QTE"] = make_hit((1200, 170, 24, 26))
     ctx.recognition_map["切换黄色QTE"] = make_hit((1200, 280, 24, 26))
+    ctx.recognition_map["换人区位置"] = SimpleNamespace(hit=True, box=(1171, 136, 84, 184))
     combat.field.mark_dead("B")
     monkeypatch.setattr("action.combat.core.role_detect._role_nodes_available", True)
     target = "检查角色_" + roster["Y"]

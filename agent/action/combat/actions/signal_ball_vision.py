@@ -58,6 +58,7 @@ class VisionConfig:
     yellow_hi: int = 45
     blue_lo: int = 90
     blue_hi: int = 130
+    offset: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -128,8 +129,9 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
     if hsv.size == 0:
         return []
 
-    x0, x1 = max(0, cfg.x_min), min(hsv.shape[1], cfg.x_max)
-    y0, y1 = max(0, cfg.y_min), min(hsv.shape[0], cfg.y_max)
+    dx, dy = cfg.offset
+    x0, x1 = max(0, cfg.x_min + dx), min(hsv.shape[1], cfg.x_max + dx)
+    y0, y1 = max(0, cfg.y_min + dy), min(hsv.shape[0], cfg.y_max + dy)
     if x1 <= x0 or y1 <= y0:
         return []
 
@@ -243,6 +245,8 @@ def detect_balls_slotwise(
 
     observations: list[BallObservation] = []
     for slot, (cx, cy) in enumerate(SIGNAL_BALL_SLOT_CENTERS):
+        cx += cfg.offset[0]
+        cy += cfg.offset[1]
         if not (0 <= cx < width and 0 <= cy < height):
             continue
         r = cfg.slot_radius

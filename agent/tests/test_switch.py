@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import pytest
+
 from action.combat.core import switch
 from action.combat.core.switch import (
     attempt_switch_to_color,
@@ -45,23 +49,29 @@ class TestDetectVisibleTeamColors:
         assert detect_visible_team_colors(context, b"img") == ["B", "Y", "R"]
 
 
+def switch_context(**kwargs):
+    ctx = FakeContext(**kwargs)
+    ctx.recognition_map["换人区位置"] = SimpleNamespace(hit=True, box=(1171, 136, 84, 184))
+    return ctx
+
+
 class TestClickQteByColor:
     def test_clicks_when_qte_visible(self):
-        context = FakeContext(
+        context = switch_context(
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         assert click_qte_by_color(context, "R", b"img", burst=2) is True
         assert context.actions == ["qte1", "qte1"]
 
     def test_returns_false_when_qte_missing(self):
-        context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
+        context = switch_context(recognition_map={"切换红色QTE": make_miss()})
         assert click_qte_by_color(context, "R", b"img") is False
         assert not context.actions
 
 
 class TestAttemptSwitchToColor:
     def test_already_arrived_returns_true_without_qte_click(self, monkeypatch):
-        context = FakeContext()
+        context = switch_context()
         monkeypatch.setattr(
             switch,
             "is_switch_arrived",
@@ -71,12 +81,12 @@ class TestAttemptSwitchToColor:
         assert not context.actions
 
     def test_returns_false_when_qte_not_found(self, monkeypatch):
-        context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
+        context = switch_context(recognition_map={"切换红色QTE": make_miss()})
         monkeypatch.setattr(switch, "is_switch_arrived", lambda *_args: False)
         assert attempt_switch_to_color(context, "R", "Spectre") is False
 
     def test_succeeds_after_qte_click(self, monkeypatch):
-        context = FakeContext(
+        context = switch_context(
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         calls = {"n": 0}
@@ -99,7 +109,7 @@ class TestAttemptSwitchToColor:
         assert context.actions == ["qte1"]
 
     def test_times_out_when_never_arrives(self, monkeypatch):
-        context = FakeContext(
+        context = switch_context(
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         monkeypatch.setattr(switch, "is_switch_arrived", lambda *_args: False)
@@ -129,7 +139,7 @@ class TestAttemptSwitchGenericTarget:
     """泛用目标（无 attack_template）走「目标色 QTE 消失 + 短兜底」，不跑 12s。"""
 
     def test_uses_qte_disappearance_not_templates(self, monkeypatch):
-        context = FakeContext(
+        context = switch_context(
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         seen = {"n": 0}
@@ -152,7 +162,7 @@ class TestAttemptSwitchGenericTarget:
         assert context.actions == ["qte1"]
 
     def test_timeout_assumes_arrived_without_long_wait(self, monkeypatch):
-        context = FakeContext(
+        context = switch_context(
             recognition_map={"切换红色QTE": make_hit((100, 200, 40, 40))}
         )
         monkeypatch.setattr(
@@ -172,13 +182,13 @@ class TestAttemptSwitchGenericTarget:
         assert 0 < context.actions.count("qte1") <= switch._GENERIC_MAX_CLICKS
 
     def test_returns_false_when_qte_missing(self):
-        context = FakeContext(recognition_map={"切换红色QTE": make_miss()})
+        context = switch_context(recognition_map={"切换红色QTE": make_miss()})
         assert attempt_switch_to_color(context, "R", "GeneralFight") is False
 
 
 class TestSwitchInput:
     def test_uses_detected_slot_and_retries_until_arrival(self, monkeypatch):
-        ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 25, 25))})
+        ctx = switch_context(recognition_map={"切换蓝色QTE": make_hit((1220, 188, 25, 25))})
         arrived = iter((False, False, True))
         monkeypatch.setattr(switch, "is_switch_arrived", lambda *_: next(arrived))
         assert attempt_switch_to_color(
@@ -188,14 +198,14 @@ class TestSwitchInput:
         assert not ctx.tasker.controller.clicks
 
     def test_generic_target_uses_lower_slot(self):
-        ctx = FakeContext()
+        ctx = switch_context()
         ctx.result_seq["切换黄色QTE"] = [make_hit((1220, 281, 25, 26)), make_miss()]
         assert attempt_switch_to_color(ctx, "Y", "GeneralFight")
         assert ctx.actions == ["qte2"]
         assert not ctx.tasker.controller.clicks
 
     def test_locates_qte_on_selection_frame_and_verifies_on_new_frame(self, monkeypatch):
-        ctx = FakeContext()
+        ctx = switch_context()
         ctx.tasker.controller.image = b"after"
 
         def recognize(context, color, image):
@@ -206,3 +216,35 @@ class TestSwitchInput:
         assert attempt_switch_to_color(ctx, "B", "Spectre", selection_frame=b"selected")
         assert ctx.actions == ["qte2"]
         assert ctx.tasker.controller.screencap_count == 1
+
+
+@pytest.mark.parametrize(
+    "target_y, other_y, expected",
+    [(300, 400, "qte1"), (185, 65, "qte2")],
+)
+def test_moved_pair_uses_same_detection_including_ready_teammate(target_y, other_y, expected):
+    target = SimpleNamespace(box=(1050, target_y, 25, 25), cls_index=0, score=0.95)
+    other = SimpleNamespace(box=(1000, other_y, 94, 90), cls_index=5, score=0.88)
+    hit = SimpleNamespace(hit=True, best_result=target, all_results=[other, target])
+    ctx = FakeContext(recognition_map={"切换红色QTE": hit})
+    assert click_qte_by_color(ctx, "R", b"selected")
+    assert ctx.actions == [expected]
+    assert [c["entry"] for c in ctx.recognition_calls] == ["切换红色QTE"]
+    assert ctx.tasker.controller.screencap_count == 0
+
+
+@pytest.mark.parametrize("top, y, expected", [(240, 300, "qte1"), (20, 170, "qte2")])
+def test_lone_qte_uses_layout_position(top, y, expected):
+    ctx = FakeContext(recognition_map={
+        "切换红色QTE": make_hit((1000, y, 20, 20)),
+        "换人区位置": SimpleNamespace(hit=True, box=(950, top, 96, 184)),
+    })
+    assert click_qte_by_color(ctx, "R")
+    assert ctx.actions == [expected]
+    assert ctx.tasker.controller.screencap_count == 1
+
+
+def test_lone_qte_without_a_layout_does_not_guess():
+    ctx = FakeContext(recognition_map={"切换蓝色QTE": make_hit()})
+    assert not click_qte_by_color(ctx, "B", b"selected")
+    assert not ctx.actions

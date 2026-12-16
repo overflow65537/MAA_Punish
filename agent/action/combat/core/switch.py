@@ -100,19 +100,33 @@ def search_action_tick(
         context.run_action("攻击")
 
 
-def _qte_node(box: Any) -> str:
-    """QTE 色标中心在上、下两排，具体操作由对应的动作节点决定。"""
-    return "qte1" if box[1] + box[3] / 2 < 245 else "qte2"
+def _qte_node(context: Context, image: Any, result: Any) -> str | None:
+    """同一帧有两人时按上下顺序选键，单人时参考布局中的换人区。"""
+    target = result.best_result
+    top, height = target.box[1], target.box[3]
+    # all_results 里还保留了另一名队友的普通或已就绪头像，复用本次检测。
+    positions = set()
+    for other in result.all_results:
+        if other.score < 0.5 or other.cls_index // 2 == target.cls_index // 2:
+            continue
+        if other.box[1] >= top + height:
+            positions.add("qte1")
+        elif other.box[1] + other.box[3] <= top:
+            positions.add("qte2")
+    if len(positions) == 1:
+        return positions.pop()
+
+    zone = context.run_recognition("换人区位置", image)
+    if not zone or not zone.hit or not zone.box or zone.box[3] <= 0:
+        return None
+    center = zone.box[1] + zone.box[3] / 2
+    return "qte1" if top + height / 2 < center else "qte2"
 
 
-def _recognize_qte(
-    context: Context, color: str, image: Any | None
-) -> Any | None:
+def _recognize_qte(context: Context, color: str, image: Any) -> Any | None:
     node = COLOR_TO_QTE_NODE.get(color.upper())
     if not node:
         return None
-    if image is None:
-        image = context.tasker.controller.post_screencap().wait().get()
     result = context.run_recognition(node, image)
     if result and result.hit and result.best_result:
         return result
@@ -144,11 +158,15 @@ def click_qte_by_color(
     context: Context, color: str, image: Any | None = None, *, burst: int = 1
 ) -> bool:
     """按色位持续点击 QTE 换人区（QTE.onnx），默认可连点 burst 次。"""
+    if image is None:
+        image = context.tasker.controller.post_screencap().wait().get()
     result = _recognize_qte(context, color, image)
     if not result:
         return False
 
-    node = _qte_node(result.best_result.box)  # type: ignore[attr-defined]
+    node = _qte_node(context, image, result)
+    if not node:
+        return False
     for _ in range(max(1, burst)):
         context.run_action(node)
     return True
@@ -246,7 +264,9 @@ def attempt_switch_to_color(
         logger.debug("切人失败: 色位=%s 未识别到 QTE", target)
         return False
 
-    node = _qte_node(qte_result.best_result.box)  # type: ignore[attr-defined]
+    node = _qte_node(context, image, qte_result)
+    if not node:
+        return False
     logger.debug("切人 QTE 已识别: 色位=%s 节点=%s", target, node)
 
     if generic_target:
