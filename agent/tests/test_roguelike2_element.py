@@ -142,7 +142,9 @@ def test_element_judgement_hangs_off_roster_read():
     assert read["action"]["param"]["custom_action"] == "ReadTeamRoster"
     assert read["post_delay"] == 300
     assert read["next"] == [*ELEMENT_NODES, "关闭编队窗口_进战_厄愿潮声"]
-    assert read["on_error"] == ["关闭编队窗口_进战_厄愿潮声"]
+    assert set(read["next"]).isdisjoint(read["on_error"])
+    assert read["on_error"] == ["读取编队失败_厄愿潮声"]
+    assert nodes["读取编队失败_厄愿潮声"]["next"] == ["关闭编队窗口_进战_厄愿潮声"]
     assert not [k for k in nodes if k.startswith("主属性_")]
 
 
@@ -286,7 +288,11 @@ def test_only_roster_route_closes_window():
         if "关闭编队窗口_厄愿潮声" in nxt:
             assert name == "未知事件_厄愿潮声", f"{name} 不该直连只关窗的叶子"
 
-    closer_users = {"读取编队_厄愿潮声", "关闭编队窗口_进战_厄愿潮声"} | set(ELEMENT_NODES)
+    closer_users = {
+        "读取编队_厄愿潮声",
+        "读取编队失败_厄愿潮声",
+        "关闭编队窗口_进战_厄愿潮声",
+    } | set(ELEMENT_NODES)
     for name, node in nodes.items():
         nxt = [str(x).removeprefix("[JumpBack]") for x in node.get("next") or []]
         if "关闭编队窗口_进战_厄愿潮声" in nxt:
