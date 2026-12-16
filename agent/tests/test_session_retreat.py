@@ -46,10 +46,10 @@ def _combat(check: CombatCheck | None = None, *, enemy_axis: bool = True) -> Com
 
 
 class TestClashPrompt:
-    def test_only_click_while_prompt_visible(self):
+    def test_clash_takes_priority_even_when_pause_icon_visible(self):
         combat = _combat()
         combat.frame = b"clash"
-        combat.combat_ui_visible = False
+        combat.combat_ui_visible = True
         combat._last_in_combat_time = combat._enemy_last_seen = 1.0
         context = combat.context
         context.node_data["历战_对刀"] = {"enabled": True}
@@ -65,12 +65,12 @@ class TestClashPrompt:
         assert not combat._handle_clash()
         context.run_action.assert_called_once_with("历战_对刀", box=(1004, 555, 1, 1))
 
-    def test_disabled_or_normal_combat_skips_recognition(self):
+    def test_disabled_or_missing_frame_skips_recognition(self):
         combat = _combat()
         combat.frame = b"normal"
         combat.context.node_data["历战_对刀"] = {"enabled": False}
         assert not combat._handle_clash()
-        combat.combat_ui_visible = True
+        combat.frame = None
         combat.context.node_data["历战_对刀"]["enabled"] = True
         assert not combat._handle_clash()
         assert combat.context.recognition_calls == []

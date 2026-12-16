@@ -838,7 +838,8 @@ class CombatTask:
 
     def _handle_clash(self) -> bool:
         """对刀期间只按当前帧的提示点击，下一帧重新判断。"""
-        if self.combat_ui_visible or self.frame is None:
+        # 对刀时暂停图标仍可能可见，不能用战斗界面是否消失来判断。
+        if self.frame is None:
             return False
         node = "历战_对刀"
         if not (self.context.get_node_data(node) or {}).get("enabled"):
