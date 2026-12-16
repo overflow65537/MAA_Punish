@@ -152,6 +152,7 @@
         },
         "rate_limit": 0,
         "next": [
+            "[JumpBack]历战_对刀",
             "[JumpBack]战斗中",
             "[JumpBack]确定",
             "[JumpBack]开始挑战_点击丢失",
@@ -211,6 +212,24 @@
             "time": 500,
             "timeout": 2000
         }
+    },
+    "历战_对刀": {
+        "enabled": false,
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "ClashPrompt"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 80,
+        "rate_limit": 0
     },
     "战斗失败_历战": {
         "recognition": {

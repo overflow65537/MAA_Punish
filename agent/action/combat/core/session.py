@@ -269,6 +269,9 @@ class CombatTask:
                     self.out_of_combat_reason = exit_reason
                     break
 
+                if self._handle_clash():
+                    continue
+
                 # 进战先照常打；本场一直没见血条且攒满窗口 → 停手搜敌，搜到接着打。
                 if self._should_search_enemy():
                     if not self._run_enemy_search():
@@ -840,6 +843,26 @@ class CombatTask:
                 )
             return ""
         return ui_reason
+
+    def _handle_clash(self) -> bool:
+        """对刀期间只按当前帧的提示点击，下一帧重新判断。"""
+        # 对刀时暂停图标仍可能可见，不能用战斗界面是否消失来判断。
+        if self.frame is None:
+            return False
+        node = "历战_对刀"
+        if not (self.context.get_node_data(node) or {}).get("enabled"):
+            return False
+        result = self.context.run_recognition(node, self.frame)
+        if not result or not result.hit or not result.best_result or self._should_stop():
+            return False
+        action = self.context.run_action(node, box=result.best_result.box)
+        if not action or not action.success:
+            return False
+        now = time.monotonic()
+        self._last_in_combat_time = now
+        if self._enemy_last_seen is not None:
+            self._enemy_last_seen = now
+        return True
 
     def _should_search_enemy(self) -> bool:
         """本场一直没见到敌方血条、且攒满确认窗口 → 该停手搜敌了。
