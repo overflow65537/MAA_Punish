@@ -46,7 +46,7 @@ ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
    （旧规则是「已有专属 cls 的色位一律保留，选人链比 OCR 可信」，但选人链根本不
    写编队——它只写 ``选择角色程序.attach.picked``；那条规则实际保护的是本函数上一次
    写进去的旧值，后果是局内换人后 OCR 读到新角色也被丢掉。）
-3. 窗口中一个角色也没认出时返回失败，不改名单，由 Pipeline 的 on_error 关窗。
+3. 窗口中一个角色也没认出时返回失败，不改名单，由已有节点恢复。
 """
 
 from __future__ import annotations
@@ -357,8 +357,7 @@ class ReadTeamRoster(CustomAction):
         窗口已经开着，本方法只读不点。
 
         截图一次 → 按 ``SLOT_NAME_ROIS`` 三条 ROI 各读一次名字 → 匹配落账。
-        不点按钮、不开窗、不关窗：关窗是 ``关闭编队窗口_<入口>`` 节点的事，所以这里任何
-        提前返回都不会留下一个开着的窗口。
+        不点按钮、不开窗、不关窗：界面导航由 Pipeline 负责。
         """
         positions = self._read_slot_names(context)
 

@@ -142,9 +142,6 @@ def test_element_judgement_hangs_off_roster_read():
     assert read["action"]["param"]["custom_action"] == "ReadTeamRoster"
     assert read["post_delay"] == 300
     assert read["next"] == [*ELEMENT_NODES, "关闭编队窗口_进战_厄愿潮声"]
-    assert set(read["next"]).isdisjoint(read["on_error"])
-    assert read["on_error"] == ["读取编队失败_厄愿潮声"]
-    assert nodes["读取编队失败_厄愿潮声"]["next"] == ["关闭编队窗口_进战_厄愿潮声"]
     assert not [k for k in nodes if k.startswith("主属性_")]
 
 
@@ -290,7 +287,6 @@ def test_only_roster_route_closes_window():
 
     closer_users = {
         "读取编队_厄愿潮声",
-        "读取编队失败_厄愿潮声",
         "关闭编队窗口_进战_厄愿潮声",
     } | set(ELEMENT_NODES)
     for name, node in nodes.items():

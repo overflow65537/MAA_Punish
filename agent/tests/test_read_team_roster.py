@@ -7,7 +7,7 @@
 - 读名字沿用旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次，三条共用一次截图；
 - 三张卡横排 = 左蓝(B) / 中红(R) / 右黄(Y)，缺位留空；
 - 读取编队是权威：读到角色名就写入，哪怕与旧值不同（肉鸽局内换人靠这条跟上）；
-- 窗口里一个都没认出 → 不改名单，返回失败，由 on_error 关窗；
+- 窗口里一个都没认出 → 不改名单，返回失败，交给已有节点恢复；
 - 任何异常都不许往上抛：读不到编队是正常结局，不能把任务链打断。
 """
 
@@ -353,10 +353,6 @@ class TestPipelineChainWiring:
         ], "窗口没弹出来要能补点"
         assert nodes[f"确认更换界面开启{suffix}"]["next"] == [f"读取编队{suffix}"]
         assert nodes[f"读取编队{suffix}"]["next"] == [f"关闭编队窗口{suffix}"]
-        read = nodes[f"读取编队{suffix}"]
-        assert set(read["next"]).isdisjoint(read["on_error"])
-        assert read["on_error"] == [f"读取编队失败{suffix}"]
-        assert nodes[f"读取编队失败{suffix}"]["next"] == [f"关闭编队窗口{suffix}"]
         close_next = nodes[f"关闭编队窗口{suffix}"]["next"]
         # 本地：允许先认自己（✕ 没点上就再点，2026-12-11 厄愿潮声 BOSS 战前丢局），其余仍只能是本入口的开战节点
         assert close_next[-1] == button and set(close_next) <= {f"关闭编队窗口{suffix}", button}, (
