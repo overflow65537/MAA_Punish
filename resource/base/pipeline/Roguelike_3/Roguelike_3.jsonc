@@ -231,38 +231,73 @@
         "next": [
             "点击精通等级低于3的人物",
             "选择首发2_矩阵循生",
-            "[JumpBack]滑动_选人"
+            "[JumpBack]物归新主_滑动",
+            "物归新主_保底",
+            "[JumpBack]物归新主_反向滑动",
+            "[JumpBack]物归新主_重置滑动次数"
         ]
     },
-    // 只认「精通等级」标签说明到了选人页；挑哪张卡交给 MatrixRecruitPick：
-    // 整页 OCR 读精通和战斗参数，点第一张 精通<max_mastery 且 战力>=min_power 的卡，
-    // 都没有就点战斗参数最高的。原来三项 And 只看精通，会点到没练过的本体卡
-    // （战斗参数 953），每局第一场连死，精通涨不上去又被下一局选中。
+    // 物归新主开局选首发：精通低于 3、且战斗参数 >= 3000 的最上面那张卡。
+    // 只看精通会点到没练过的本体卡（战斗参数 953，精通 0），每局第一场连死，
+    // 精通涨不上去又被下一局选中。
+    // And 里 _战力够 的 roi 引用 _精通低 时，会对 _精通低 命中的每个框各读一次，
+    // 所以读到的是「精通 0~2 那几张卡」各自的战斗参数，box_index 1 点其中最上面那张。
     "点击精通等级低于3的人物": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    "点击精通等级低于3的人物_标题"
-                ]
+                    "物归新主_精通低",
+                    "物归新主_战力够"
+                ],
+                "box_index": 1
             }
         },
         "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "MatrixRecruitPick"
-            }
-        },
-        "attach": {
-            "max_mastery": 3,
-            "min_power": 3000,
-            "max_pages": 6
+            "type": "Click"
         },
         "next": [
-            "编入_矩阵循生"
+            "物归新主_选中后重置"
         ]
     },
-    "点击精通等级低于3的人物_标题": {
+    // 卡片右上角的精通数字那一列
+    "物归新主_精通低": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    270,
+                    71,
+                    60,
+                    574
+                ],
+                "expected": [
+                    "^0$",
+                    "^1$",
+                    "^2$"
+                ]
+            }
+        }
+    },
+    // 精通数字左下方那一行「战斗参数 NNNN」；只认数字，不分语言
+    "物归新主_战力够": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "物归新主_精通低",
+                "roi_offset": [
+                    -102,
+                    14,
+                    110,
+                    8
+                ],
+                "expected": "([3-9]\\d{3}|[1-9]\\d{4,})$",
+                "order_by": "Vertical"
+            }
+        }
+    },
+    // 本页往下都没有合适的卡、已经翻到底（物归新主_滑动 次数用完）：点第一张战斗参数 >= 3000 的卡
+    "物归新主_保底": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -272,54 +307,105 @@
                     267,
                     574
                 ],
-                "expected": "精通等级"
+                "expected": "([3-9]\\d{3}|[1-9]\\d{4,})$",
+                "order_by": "Vertical",
+                "index": 0
             }
-        }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "物归新主_选中后重置"
+        ]
     },
-    "点击精通等级低于3的人物_颜色": {
+    "物归新主_滑动": {
         "recognition": {
-            "type": "ColorMatch",
+            "type": "And",
             "param": {
-                "roi": "点击精通等级低于3的人物_标题",
-                "roi_offset": [
-                    88,
-                    -2,
-                    -32,
-                    3
-                ],
-                "method": 40,
-                "lower": [
-                    103,
-                    108,
-                    187
-                ],
-                "upper": [
-                    108,
-                    255,
-                    199
+                "all_of": [
+                    "返回"
                 ]
             }
-        }
-    },
-    "点击精通等级低于3的人物_数字": {
-        "recognition": {
-            "type": "OCR",
+        },
+        "action": {
+            "type": "Swipe",
             "param": {
-                "roi": "点击精通等级低于3的人物_颜色",
-                "roi_offset": [
-                    -2,
-                    -2,
-                    4,
-                    4
+                "begin": [
+                    150,
+                    580
                 ],
-                "expected": [
-                    "^0$",
-                    "^1$",
-                    "^2$"
+                "end": [
+                    [
+                        150,
+                        120
+                    ],
+                    [
+                        235,
+                        120
+                    ]
                 ],
-                "only_rec": true
+                "end_hold": 200
+            }
+        },
+        "post_delay": 1000,
+        "max_hit": 4
+    },
+    "物归新主_反向滑动": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回"
+                ]
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    150,
+                    120
+                ],
+                "end": [
+                    150,
+                    580
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "max_hit": 4
+    },
+    "物归新主_重置滑动次数": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "物归新主_滑动",
+                        "物归新主_反向滑动"
+                    ]
+                }
             }
         }
+    },
+    "物归新主_选中后重置": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "物归新主_滑动",
+                        "物归新主_反向滑动"
+                    ]
+                }
+            }
+        },
+        "next": [
+            "编入_矩阵循生"
+        ]
     },
     "打开矩阵循生": {
         "recognition": {
