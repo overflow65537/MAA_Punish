@@ -1,24 +1,25 @@
-"""读个人主页上的 UID / 等级 / 勋阶，派生前缀，写进 UID 模块的数据节点。
+"""主界面 UID 模块识别：在主界面读指挥官 ID 并写入 ``UID信息``。
 
-**分工**：导航（进/出个人主页、点入口、确认页面）全在 ``UID.jsonc`` 的 next 链里；
-本动作只在**人已经站在个人主页上**时被调用，做且只做：
+节点契约（``UID.jsonc`` 的 ``检查UID``）::
 
-1. 取一次屏；
-2. 按三个识别节点各跑一次 ``run_recognition``，拿 OCR 文本；
-3. 校验 UID → 派生前缀（盐 / 硬件码见 ``uid_identity``）→ 写 ``UID信息.attach``。
+    "检查UID": {
+        "max_hit": 1,
+        "recognition": {"type": "Custom", "param": {"custom_recognition": "CheckUID"}}
+    }
 
-**失败即硬报错**：取硬件码、OCR、校验、派生、写入，任何一步不成立都只做
-``logger.error`` + ``success=False``，链上 ``检查UID_失败`` 直接 ``PostStop``
-停掉本次运行。不做自愈，也不拿空值 / 默认账号继续。
+行为：
 
-**不推数据**：不往任何消费节点写 attach，谁要前缀谁自己 ``get_cache_prefix()``。
+1. 先认 ``主界面_战斗节点``（与 ``检查主界面`` 同一套：右侧战斗色块 + OCR「战斗」），
+   不在主界面直接未命中——不读 ID、不写入、不报错；
+2. 在主界面才 OCR ``主界面_读UID``（only_rec），取灰色 ID 行文字；
+3. 校验 UID、派生前缀，写 ``UID信息.attach`` 的 ``uid`` / ``cache_prefix``；
+4. 主界面读不到合法 UID / 派生或写入失败：记录错误并 ``post_stop``，硬报错停下。
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
 from action.basics.uid_identity import (
     IdentityError,
@@ -27,80 +28,89 @@ from action.basics.uid_identity import (
     load_or_create_salt,
     normalize_uid,
 )
-from action.basics.uid_module import UID_DATA_NODE, publish
+from action.basics.uid_module import UID_DATA_NODE, publish_uid
 from maa.context import Context
-from maa.custom_action import CustomAction
+from maa.custom_recognition import CustomRecognition
 
-# 低代码侧的识别节点（定义在 resource/base/pipeline/UID.jsonc）。
-# ROI / 识别类型全在 pipeline 节点里声明，这里只按节点名取值。
-UID_NODE = "个人主页_读UID"
-LEVEL_NODE = "个人主页_读等级"
-RANK_NODE = "个人主页_读勋阶"
+MAIN_SCREEN_NODE = "主界面_战斗节点"
+MAIN_UID_OCR_NODE = "主界面_读UID"
+# CustomRecognition 回调要求 box 非空才算命中；本节点无动作，不需要实际点击。
+HIT_BOX = (0, 0, 1, 1)
 
 
 def _log():
-    """惰性取文件 logger（模块导入时不建文件，单测里退化成普通 logger）。"""
     return get_logger(__name__)
 
 
-def _read_text(context: Context, image: Any, node: str) -> str:
-    """对一个低代码 OCR 节点跑一次识别，取最可信的文本；没命中返回空串。
-
-    直接取 ``hit`` / ``best_result`` / ``text``：三者分别是 ``RecognitionDetail``
-    的必填字段和 ``OCRResult`` 的字段。节点要是被改成非 OCR，这里就该当场抛错，
-    而不是用 ``getattr`` 静默返回空串——那会把配置错误报成"UID 读不到"。
-    """
-    reco = context.run_recognition(node, image)
-    if reco is None or not reco.hit:
-        return ""
-    best = reco.best_result
-    return best.text.strip() if best is not None else ""
-
-
-def _parse_level(raw: str) -> int | None:
-    """等级：取文本里的第一段数字；没有数字就是 None（采集项，不参与判定）。"""
-    digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
-    return int(digits) if digits else None
+def _ocr_texts(reco: Any) -> list[str]:
+    """取一次 OCR 的所有文本块，best_result 优先（主界面 ID 通常只有一个块）。"""
+    if reco is None:
+        return []
+    texts: list[str] = []
+    best = getattr(reco, "best_result", None)
+    if best is not None:
+        texts.append(str(getattr(best, "text", "") or ""))
+    results = (
+        getattr(reco, "all_results", None)
+        or getattr(reco, "filtered_results", None)
+        or []
+    )
+    texts.extend(str(getattr(item, "text", "") or "") for item in results)
+    return texts
 
 
-def _parse_rank(raw: str) -> str | None:
-    """勋阶：去空白后非空即为有效。"""
-    return "".join(str(raw or "").split()) or None
-
-
-class CheckUID(CustomAction):
-    """读 UID → 派生前缀 → 写 ``UID信息``（导航由 pipeline 负责）。"""
-
-    @guarded
-    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
-        log = _log()
-
-        # 一条直线：任何一步不成立都要么在这里抛 IdentityError，要么写入失败，
-        # 两种都直接判失败——UID 是必须拿到的信息，没有中间状态。
+def _extract_uid(texts: list[str]) -> str:
+    for text in texts:
         try:
-            hardware = hardware_id(context.tasker.controller)
-            image = context.tasker.controller.post_screencap().wait().get()
-            uid_text = _read_text(context, image, UID_NODE)
-            level = _parse_level(_read_text(context, image, LEVEL_NODE))
-            rank = _parse_rank(_read_text(context, image, RANK_NODE))
-            uid = normalize_uid(uid_text)
-            salt = load_or_create_salt()
-            prefix = derive_prefix(uid, salt, hardware)
+            return normalize_uid(text)
+        except IdentityError:
+            continue
+    return ""
+
+
+class CheckUID(CustomRecognition):
+    """主界面（必须命中 主界面_战斗节点）→ OCR 主界面 ID → 写 UID信息。"""
+
+    def analyze(
+        self,
+        context: Context,
+        argv: CustomRecognition.AnalyzeArg,
+    ) -> CustomRecognition.AnalyzeResult | None:
+        log = _log()
+        main_screen = context.run_recognition(MAIN_SCREEN_NODE, argv.image)
+        if main_screen is None or not main_screen.hit:
+            return None
+
+        reco = context.run_recognition(MAIN_UID_OCR_NODE, argv.image)
+        uid = _extract_uid(_ocr_texts(reco))
+        if not uid:
+            log.error("检查UID: 主界面没有读到合法指挥官 ID")
+            context.tasker.post_stop()
+            return None
+
+        try:
+            prefix = derive_prefix(
+                uid,
+                load_or_create_salt(),
+                hardware_id(context.tasker.controller),
+            )
         except IdentityError as exc:
             log.error("检查UID: %s", exc)
-            return CustomAction.RunResult(success=False)
+            context.tasker.post_stop()
+            return None
 
-        if not publish(
-            context.tasker.resource, cache_prefix=prefix, level=level, rank=rank
-        ):
+        if not publish_uid(context.tasker.resource, uid=uid, cache_prefix=prefix):
             log.error("检查UID: 写 %s 失败", UID_DATA_NODE)
-            return CustomAction.RunResult(success=False)
+            context.tasker.post_stop()
+            return None
 
         log.info(
-            "检查UID: 读到账号，前缀 %s（等级 %s / 勋阶 %s）已写入 %s",
+            "检查UID: 主界面读到 UID %s（前缀 %s）已写入 %s",
+            uid,
             prefix,
-            level,
-            rank,
             UID_DATA_NODE,
         )
-        return CustomAction.RunResult(success=True)
+        return CustomRecognition.AnalyzeResult(
+            box=HIT_BOX,
+            detail={"reason": "uid_written"},
+        )
