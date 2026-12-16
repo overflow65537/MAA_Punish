@@ -184,7 +184,11 @@ def test_close_before_battle_continues_to_start():
     nodes = _nodes()
     closer = nodes["关闭编队窗口_进战_厄愿潮声"]
     assert closer["recognition"]["param"]["all_of"] == ["关闭编队窗口_战区"]
-    assert closer["next"] == ["关闭编队窗口_进战_厄愿潮声", "点击作战开始"]
+    nxt = closer["next"]
+    assert nxt[0] == "关闭编队窗口_进战_厄愿潮声"
+    assert nxt[-1] == "点击作战开始"
+    # 中间只能挂 JumpBack（队友首发的补队友 / 首个进场），做完回来仍然点作战开始
+    assert all(name.startswith("[JumpBack]") for name in nxt[1:-1])
     assert closer["pre_delay"] >= 500
     # 未知事件用的那个仍然是只关窗、不开战的叶子
     assert "next" not in nodes["关闭编队窗口_厄愿潮声"]
