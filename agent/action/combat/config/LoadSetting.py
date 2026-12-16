@@ -474,7 +474,7 @@ ROLE_ACTIONS = {
     "阿德莱德·破渊": {
         "name": "破渊",
         "type": "Support",
-        "cls_name": "Adelaide",
+        "cls_name": "Anabasis",
         "metadata": {
             "dark": 100,
             "generation": 3,

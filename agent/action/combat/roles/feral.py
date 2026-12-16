@@ -20,14 +20,11 @@
 
 """21号·森息。三消接追击积攒超束，满槽时直接长按普攻。"""
 
-from action.combat.actions import rotation_vision as hud
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.roles import _rotation
 
 
 class Feral(_rotation.Rotation):
-    read_pc_snapshot = hud.read_snapshot
-
     def reset_state(self) -> None:
         super().reset_state()
         self._pursuits = 0
@@ -36,7 +33,7 @@ class Feral(_rotation.Rotation):
 
     def step(self, frame: BattleSnapshot) -> None:
         # 轮切回来时可能已满，不要求先在本轮打出追击。
-        charge = hud.feral_charge(self.combat.frame)
+        charge = self._charge_state(self.combat.frame)
         if self.phase == "finisher":
             if frame.energy_ready:
                 self.finish()
@@ -53,7 +50,7 @@ class Feral(_rotation.Rotation):
             self.finish()
             return
 
-        fallback = self.phase == "release" and not hud.pc_layout(self.combat.frame)
+        fallback = self.phase == "release" and not self.uses_keys() and charge is None
         if self.phase in ("release", "farm") and not self._need_pursuit and (charge or fallback):
             if fallback:
                 released = self.hold("长按攻击", 2750 if self._pursuits else 2200)
@@ -97,12 +94,17 @@ class Feral(_rotation.Rotation):
         else:
             self.farm(frame)
 
+    def _charge_state(self, image):
+        if self.hit("森息_超束光效", image) or not self.hit("森息_超束过半", image):
+            return None
+        return self.hit("森息_超束满", image)
+
     def _discharge(self) -> bool:
         drained_at = None
 
         def check(image, now):
             nonlocal drained_at
-            if not hud.feral_drained(image):
+            if self.hit("森息_超束剩余", image):
                 drained_at = None
                 return False
             # 让耗尽超束后自动触发的残痕收割打出，再接必杀。

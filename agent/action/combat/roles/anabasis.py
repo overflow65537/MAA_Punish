@@ -22,7 +22,6 @@
 
 import time
 
-from action.combat.actions import rotation_vision as hud
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.roles import _rotation
 
@@ -32,24 +31,20 @@ _MODE_CHANGE_S = 1.05
 _ECHO_WAIT_S = 0.65
 
 
-class Adelaide(_rotation.Rotation):
+class Anabasis(_rotation.Rotation):
     """执炬单大：蓝球开超算，点按攒回响、长按耗尽，必杀后切人。"""
-
-    read_pc_snapshot = hud.read_snapshot
 
     def reset_state(self) -> None:
         super().reset_state()
         self._wait_until = 0.0
-        self._pc_hud_seen = False
 
     def step(self, frame: BattleSnapshot) -> None:
         if frame.energy_ready:
             self.finish()
             return
 
-        self._pc_hud_seen |= hud.pc_layout(self.combat.frame)
-        state = hud.torch_state(self.combat.frame)
-        if self.phase != "recover" and state and state[0] == 3:
+        state = self._echoes(self.combat.frame)
+        if self.phase != "recover" and state == 3:
             self._charge()
             return
         if time.monotonic() < self._wait_until:
@@ -62,35 +57,45 @@ class Adelaide(_rotation.Rotation):
             return
 
         if self.phase == "charge":
-            # 触屏没有 PC 键帽，按原有长按节点执行。
-            if not self._pc_hud_seen:
+            if not self.uses_keys() and not state:
                 self._charge()
                 return
-            if not state:
+            if state is None:
                 self.reset_state()
                 return
 
         self.phase = "tap"
-        if state and state[1] < 3 and self._farm_ticks < 8:
+        if (
+            self.uses_keys() and state is not None and self._farm_ticks < 8
+            and not self.hit("破渊_三颗白球", self.combat.frame)
+        ):
             self.farm(frame)
             return
         if self.ping(3):
             self.phase = "charge"
             self._wait_until = time.monotonic() + _ECHO_WAIT_S
 
+    def _echoes(self, image):
+        if self.uses_keys() and not self.hit("破渊_三号键帽", image):
+            return None
+        for i in range(1, 4):
+            if not self.hit(f"破渊_回响{i}", image):
+                return i - 1
+        return 3
+
     def _charge(self) -> None:
-        if hud.pc_layout(self.combat.frame):
-            empty_frames = 0
+        empty_frames = 0
+        seen = self.uses_keys() or self.hit("破渊_回响1", self.combat.frame)
 
-            def spent(image, _now):
-                nonlocal empty_frames
-                state = hud.torch_state(image)
-                empty_frames = empty_frames + 1 if state and state[0] == 0 else 0
-                return empty_frames >= 2
+        def spent(image, _now):
+            nonlocal empty_frames, seen
+            echoes = self._echoes(image)
+            # 触屏回响可能晚于点按出现，尚未亮起时不能将空槽判为蓄力结束。
+            if echoes:
+                seen = True
+            empty_frames = empty_frames + 1 if seen and echoes == 0 else 0
+            return empty_frames >= 2
 
-            released = self.hold_until("3号球", spent, 3.5)
-        else:
-            released = self.hold("长按3号球", 2950)
-        if released:
+        if self.hold_until("3号球", spent, 3.5 if self.uses_keys() else 2.95):
             self.phase = "recover"
             self._wait_until = time.monotonic() + 0.12

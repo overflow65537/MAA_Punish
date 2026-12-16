@@ -151,7 +151,7 @@
 | 逆冕 | InverseCrown | `agent/action/combat/roles/inverse_crown.py` |
 | 霁梦 | Limpidity | `agent/action/combat/roles/limpidity.py` |
 | 谬影 | Daemonissa | `agent/action/combat/roles/daemonissa.py` |
-| 破渊 | Adelaide | `agent/action/combat/roles/adelaide.py` |
+| 破渊 | Anabasis | `agent/action/combat/roles/anabasis.py` |
 | 森息 | Feral | `agent/action/combat/roles/feral.py` |
 | 明晰梦 | LucidDreamer | `agent/action/combat/roles/lucid_dreamer.py` |
 | 芒星之迹 | Startrail | `agent/action/combat/roles/startrail.py` |

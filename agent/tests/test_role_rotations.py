@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import numpy as np
 import pytest
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
@@ -17,10 +16,22 @@ NAMES = {"21号·森息": "Feral", "万事·明晰梦": "LucidDreamer"}
 COLORS = {"r": "red", "b": "blue", "y": "yellow", "-": None}
 
 
+class RotationContext(FakeContext):
+    """以每帧命中的节点驱动手法，按钮、切人和消球仍走正式入口。"""
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        if isinstance(image, dict) and entry in image:
+            result = make_hit()
+            if entry.startswith(("战斗_红球", "战斗_黄球", "战斗_蓝球")):
+                return SimpleNamespace(hit=True, best_result=SimpleNamespace(count=image[entry]))
+            return result
+        return super().run_recognition(entry, image, pipeline_override)
+
+
 def make_role(name, *, solo=False):
-    context = FakeContext()
+    context = RotationContext()
     cls = role_display_name_to_cls(name)
-    assert cls == {**NAMES, "阿德莱德·破渊": "Adelaide"}[name]
+    assert cls == {**NAMES, "阿德莱德·破渊": "Anabasis"}[name]
     context.node_data[TEAM_ROSTER_NODE] = {
         "attach": {"R": cls, "B": "" if solo else "Startrail", "Y": "", "source": "read"}
     }
@@ -36,6 +47,7 @@ def tick(role, balls="", *, ready=False, image=None):
     combat = role.combat
     context = combat.context
     start = len(context.actions)
+    context.node_data["按下攻击"] = {"action": {"type": "TouchDown" if image is None else "KeyDown"}}
     combat.frame = b"frame" if image is None else image
     combat.snapshot = BattleSnapshot(
         ball_sequence=tuple(COLORS[c] for c in balls),
@@ -63,30 +75,21 @@ def test_feral_opens_field_then_pursues_twice_before_ult():
     assert role._pursuits == 0
 
 
-def keycap(image, x, y):
-    image[y-5:y+6, x-5:x+6] = 255
-    image[y-4:y+4, x] = 0
-
-
-def pc_frame():
-    image = np.zeros((720, 1280, 3), dtype=np.uint8)
-    keycap(image, 1054, 683)
-    return image
+def pc_frame(*nodes):
+    return dict.fromkeys(("战斗_普攻键帽", *nodes), True)
 
 
 def test_feral_full_on_entry_skips_triples(monkeypatch):
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[622:633, 617:663] = (235, 120, 153)
-    partial = pc_frame()
-    partial[622:633, 617:625] = (235, 120, 153)
+    image = pc_frame("森息_超束剩余", "森息_超束过半", "森息_超束满")
+    partial = pc_frame("森息_超束剩余")
     capture = fire_frames(role, monkeypatch, image, partial, pc_frame(), partial, pc_frame(), pc_frame())
     clock = Mock(side_effect=[i / 4 for i in range(50)])
     monkeypatch.setattr("action.combat.roles._rotation.time.monotonic", clock)
     assert tick(role, "rybybby", image=image) == ["按下攻击", "松开攻击"]
     assert capture.call_count == 6
     assert tick(role, ready=True, image=image) == ["技能"]
-    assert tick(role, image=np.zeros_like(image)) == []
+    assert tick(role, image={}) == []
     assert role.phase == "confirm"
     tick(role, image=image)
     assert role.combat.telemetry.switch_requests == 1
@@ -95,8 +98,7 @@ def test_feral_full_on_entry_skips_triples(monkeypatch):
 
 def test_feral_stalled_release_closes_gap_instead_of_repeating_hold(monkeypatch):
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[622:633, 617:663] = (235, 120, 153)
+    image = pc_frame("森息_超束剩余", "森息_超束过半", "森息_超束满")
     fire_frames(role, monkeypatch, image, image)
     clock = Mock(side_effect=[1, 1, 1, 7, 8, 8, 8, 14])
     monkeypatch.setattr("action.combat.roles._rotation.time.monotonic", clock)
@@ -110,9 +112,10 @@ def test_feral_stalled_release_closes_gap_instead_of_repeating_hold(monkeypatch)
 def test_cutscene_false_ready_does_not_repeat_ult():
     role = make_role("万事·明晰梦")
     image = pc_frame()
+    role.combat.context.node_data["按下攻击"] = {"action": {"type": "KeyDown"}}
     role.combat.frame = image
     role.finish()
-    cutscene = np.full_like(image, 255)
+    cutscene = {}
     assert not role.action.build_snapshot(cutscene).energy_ready
     for _ in range(4):
         assert tick(role, ready=True, image=cutscene) == []
@@ -123,16 +126,13 @@ def test_cutscene_false_ready_does_not_repeat_ult():
 
 
 def torch_image(marks, stars):
-    image = pc_frame()
-    keycap(image, 1035, 547)
-    for x in (580, 643, 705)[:marks]:
-        image[623:630, x-7:x+7] = (74, 40, 235)
-    for x in (1207, 1121, 1035)[:stars]:
-        image[452:466, x-5:x+5] = 250
+    image = pc_frame("破渊_三号键帽", *(f"破渊_回响{i+1}" for i in range(marks)))
+    if stars == 3:
+        image["破渊_三颗白球"] = True
     return image
 
 
-def test_adelaide_uses_stored_echo_before_farming(monkeypatch):
+def test_anabasis_uses_stored_echo_before_farming(monkeypatch):
     role = make_role("阿德莱德·破渊")
     empty = torch_image(0, 0)
     capture = fire_frames(role, monkeypatch, torch_image(2, 0), empty, pc_frame(), torch_image(1, 0), empty, empty)
@@ -144,10 +144,10 @@ def test_adelaide_uses_stored_echo_before_farming(monkeypatch):
     assert role.phase == "idle"
 
 
-def test_adelaide_torch_single_ult(monkeypatch):
+def test_anabasis_torch_single_ult(monkeypatch):
     role = make_role("阿德莱德·破渊")
     clock = Mock(return_value=10)
-    monkeypatch.setattr("action.combat.roles.adelaide.time.monotonic", clock)
+    monkeypatch.setattr("action.combat.roles.anabasis.time.monotonic", clock)
     empty = torch_image(0, 3)
     assert tick(role, image=empty) == ["消球2"]
     clock.return_value = 10.6
@@ -168,28 +168,29 @@ def test_adelaide_torch_single_ult(monkeypatch):
     assert "消球1" not in role.combat.context.actions
 
 
-def test_adelaide_releases_on_lost_frame(monkeypatch):
+def test_anabasis_releases_on_lost_frame(monkeypatch):
     role = make_role("阿德莱德·破渊")
     fire_frames(role, monkeypatch, None)
     assert tick(role, image=torch_image(3, 0)) == ["按下3号球", "松开3号球"]
     assert role.phase == "idle"
 
 
-def test_adelaide_touch_uses_long_press(monkeypatch):
+def test_anabasis_touch_waits_for_echo_before_releasing(monkeypatch):
     role = make_role("阿德莱德·破渊")
     clock = Mock(return_value=10)
-    monkeypatch.setattr("action.combat.roles.adelaide.time.monotonic", clock)
+    monkeypatch.setattr("action.combat.roles.anabasis.time.monotonic", clock)
     assert tick(role) == ["消球2"]
     clock.return_value = 12
     assert tick(role) == ["消球3"]
     clock.return_value = 13
-    assert tick(role) == ["长按3号球"]
+    frames = fire_frames(role, monkeypatch, {}, {"破渊_回响1": True}, {}, {})
+    assert tick(role) == ["按下3号球", "松开3号球"]
+    assert frames.call_count == 4
 
 
 def test_feral_partial_charge_and_bridge():
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[622:633, 617:649] = (235, 120, 153)
+    image = pc_frame("森息_超束过半")
     role.phase = "release"
     assert tick(role, "rybybby", image=image) == ["消球4"]
     assert tick(role, "rybbby", image=image) == ["消球3"]
@@ -197,8 +198,7 @@ def test_feral_partial_charge_and_bridge():
 
 def test_feral_beam_is_not_a_full_gauge():
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[600:660, 605:670] = (247, 104, 167)
+    image = pc_frame("森息_超束光效", "森息_超束过半", "森息_超束满")
     assert tick(role, "bybryy", image=image) == ["消球3"]
     assert tick(role, "byryy", image=image) == ["消球3"]
     assert tick(role, "byyy", image=image) == ["消球2"]
@@ -206,10 +206,9 @@ def test_feral_beam_is_not_a_full_gauge():
 
 def test_pc_snapshot_stops_at_missing_key_in_colored_scene():
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[478:522] = (255, 0, 0)
-    for x in (1207, 1121, 949):
-        keycap(image, x, 539)
+    role.combat.context.node_data["按下攻击"] = {"action": {"type": "KeyDown"}}
+    image = pc_frame("战斗_球键1", "战斗_球键2", "战斗_球键4")
+    image.update({"战斗_红球1": 80, "战斗_蓝球1": 200, "战斗_蓝球2": 180, "战斗_蓝球4": 190})
     frame = role.action.build_snapshot(image)
     assert frame.ball_count == 2
     assert frame.ball_sequence == ("blue", "blue")
@@ -240,11 +239,7 @@ def test_lucid_dreamer_calibrates_then_reloads(triples, duration):
 
 
 def show_calibration_icon(image):
-    keycap(image, 1207, 539)
-    icon = image[480:530, 1182:1232]
-    icon[18:23, 5:13] = 235
-    icon[5:12, 21:24] = 230
-    icon[37:43, 36:42] = 160
+    image.update({"战斗_球键1": True, "明晰梦_校准图标": True})
 
 
 def fire_frames(role, monkeypatch, *images):
@@ -256,23 +251,14 @@ def fire_frames(role, monkeypatch, *images):
 
 
 def full_stacks():
-    image = pc_frame()
-    show_calibration_icon(image)
-    digits = [
-        "..###...###.", "######.#####", "....##.#..##",
-        "....##.#..##", "..###..#..##", "...##.##..##",
-        "#...#.##..##", "##..#.##..##", ".###...####.",
-    ]
-    image[622:631, 634:646][np.array([list(row) for row in digits]) == "#"] = (240, 210, 70)
-    return image
+    return pc_frame("战斗_球键1", "明晰梦_校准图标", "明晰梦_三十层")
 
 
 def test_lucid_dreamer_uses_existing_calibration_and_ends_on_30(monkeypatch):
     role = make_role("万事·明晰梦")
     image = pc_frame()
-    image[600:607, 637:644] = (240, 210, 70)
-    for x in (614, 666):
-        image[655:660, x-2:x+3] = (240, 210, 70)
+    image["明晰梦_主弹仓有弹"] = True
+    image["明晰梦_校准就绪"] = True
     context = role.combat.context
     context.run_action = Mock(wraps=context.run_action)
     assert tick(role, "rbbb", image=image) == ["长按闪避"]
@@ -303,11 +289,11 @@ def test_lucid_dreamer_holds_through_reload_and_waits_for_last_round(monkeypatch
     empty = pc_frame()
     show_calibration_icon(empty)
     last = empty.copy()
-    last[600:607, 637:644] = (230, 244, 64)
+    last["明晰梦_主弹仓有弹"] = True
     clock = Mock(return_value=10)
     monkeypatch.setattr("action.combat.roles.lucid_dreamer.time.monotonic", clock)
     shifted = empty.copy()
-    shifted[595:602, 632:639] = (230, 244, 64)
+    shifted["明晰梦_主弹仓有弹"] = True
     role.combat.context.recognition_map["自动闪避"] = make_hit()
     capture = fire_frames(
         role, monkeypatch, last, pc_frame(), empty, shifted, empty, last,
@@ -346,11 +332,10 @@ def test_lucid_dreamer_unconfirmed_mode_only_retries_once(monkeypatch, loaded):
     role = make_role("万事·明晰梦")
     image = pc_frame()
     if loaded:
-        image[600:655, 612:668] = (240, 210, 70)
-    for x in (614, 666):
-        image[655:660, x-2:x+3] = (240, 210, 70)
-    keycap(image, 1207, 539)
-    image[480:530, 1182:1232] = 245
+        image["明晰梦_主弹仓有弹"] = True
+    image["明晰梦_校准就绪"] = True
+    show_calibration_icon(image)
+    image["明晰梦_图标过亮"] = True
     assert tick(role, "r", image=image) == ["长按闪避"]
     assert tick(role, "r", image=image) == []
     clock.return_value = 10.4
@@ -366,7 +351,7 @@ def test_lucid_dreamer_fires_when_retry_enters_calibration(monkeypatch):
     monkeypatch.setattr("action.combat.roles.lucid_dreamer.time.monotonic", clock)
     role = make_role("万事·明晰梦")
     image = pc_frame()
-    image[600:607, 637:644] = (240, 210, 70)
+    image["明晰梦_主弹仓有弹"] = True
     assert tick(role, "rbbb", image=image) == ["消球2"]
     assert tick(role, "r", image=image) == ["长按闪避"]
     clock.return_value = 10.4
@@ -433,7 +418,8 @@ def test_lost_triples_can_still_finish(name):
 )
 def test_rotation_switches_through_combat_task(monkeypatch, outgoing, incoming):
     # 只给出编队和识别结果，选人、点击、重试、到位和离场冷却走正式逻辑。
-    ctx = FakeContext()
+    ctx = RotationContext()
+    ctx.node_data["按下攻击"] = {"action": {"type": "KeyDown"}}
     names = {"R": outgoing, "Y": incoming, "B": "七实·芒星之迹"}
     roster = {color: role_display_name_to_cls(name) for color, name in names.items()}
     publish_team_roster(ctx, roster, names=names, source="read")
@@ -504,8 +490,7 @@ def test_rotation_keeps_attacking_when_no_qte_is_available():
 
 def test_rotation_releases_held_key_when_task_stops(monkeypatch):
     role = make_role("21号·森息")
-    image = pc_frame()
-    image[622:633, 617:663] = (235, 120, 153)
+    image = pc_frame("森息_超束剩余", "森息_超束过半", "森息_超束满")
 
     def stop(*, fresh):
         assert fresh

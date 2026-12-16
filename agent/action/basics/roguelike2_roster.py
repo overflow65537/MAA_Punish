@@ -113,11 +113,20 @@ ROLE_ELEMENT: dict[str, tuple[str, str]] = {
     "晖暮": ("比安卡·晖暮", "暗"),
     "谬影": ("莉莉丝·谬影", "暗"),
     "极锋": ("罗塞塔·极锋", "暗"),
-    "破渊": ("阿德莱德·破渊", "暗"),
     "破晓": ("洁塔薇·破晓", "暗"),
     "觅语": ("布偶熊·觅语", "暗"),
     # 新 A 级（WIKI 刻命表还没收录，按机体属性补：破晓=暗、耀炎=火、徊闪=雷、觅语=暗）
 }
+
+# 已支持自动战斗、尚未确认能在厄愿潮声招募的机体只参与属性查询。
+_COMBAT_ONLY: dict[str, tuple[str, str]] = {
+    "破渊": ("阿德莱德·破渊", "暗"),
+}
+
+
+def _role_info(short: str) -> tuple[str, str]:
+    return ROLE_ELEMENT.get(short) or _COMBAT_ONLY.get(short, (short, ""))
+
 
 # OCR 实测的残读 / 最简写法（只加在确实出现过的名字上）
 ALIASES: dict[str, tuple[str, ...]] = {
@@ -144,12 +153,12 @@ def ocr_names(element: str) -> tuple[str, ...]:
 
 def element_of_role(short: str) -> str:
     """短名 → 属性；不在表里返回空串。"""
-    return ROLE_ELEMENT.get(short, ("", ""))[1]
+    return _role_info(short)[1]
 
 
 def full_name(short: str) -> str:
     """短名 → 完整机体名；不在表里返回短名本身。"""
-    return ROLE_ELEMENT.get(short, (short, ""))[0]
+    return _role_info(short)[0]
 
 
 def roster_by_element() -> dict[str, tuple[str, ...]]:

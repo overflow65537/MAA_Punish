@@ -25,7 +25,6 @@ from __future__ import annotations
 import time
 
 from action.combat.actions.battle_snapshot import BattleSnapshot
-from action.combat.actions.rotation_vision import pc_layout
 from action.combat.core.role import BaseRole
 
 
@@ -91,6 +90,47 @@ class Rotation(BaseRole):
     def on_switch_failed(self) -> None:
         self.reset_state()
 
+    def hit(self, node: str, image) -> bool:
+        """对同一帧运行节点，便于按平台覆盖 ROI 并保留框架识别记录。"""
+        if image is None:
+            return False
+        result = self.combat.context.run_recognition(node, image)
+        return bool(result and result.hit)
+
+    def uses_keys(self) -> bool:
+        node = self.combat.context.get_node_data("按下攻击") or {}
+        return (node.get("action") or {}).get("type") == "KeyDown"
+
+    def hud_visible(self, image) -> bool:
+        return self.uses_keys() and self.hit("战斗_普攻键帽", image)
+
+    def read_pc_snapshot(self, image) -> BattleSnapshot | None:
+        if not self.hud_visible(image):
+            if self.phase == "confirm" and time.monotonic() < self._wait_hud_until:
+                return BattleSnapshot(current_color=self.color, current_cls=self.cls_name)
+            return None
+        # 按右侧连续显示的键帽确定球数，背景特效不补空槽。
+        colors = []
+        for i in range(1, 9):
+            key = f"战斗_球键{i}"
+            if not self.hit(key, image):
+                break
+            colors.append(self._ball_color(image, i))
+        return BattleSnapshot(
+            ball_sequence=tuple(colors), ball_count=len(colors),
+            energy_ready=self.hit("战斗_必杀键帽", image),
+            current_color=self.color, current_cls=self.cls_name,
+        )
+
+    def _ball_color(self, image, slot: int) -> str | None:
+        # 同一球上可能同时有多种颜色，按节点命中的像素数取主色。
+        best, count = None, 0
+        for node, color in (("战斗_红球", "red"), ("战斗_黄球", "yellow"), ("战斗_蓝球", "blue")):
+            result = self.combat.context.run_recognition(f"{node}{slot}", image)
+            if result and result.hit and result.best_result and result.best_result.count > count:
+                best, count = color, result.best_result.count
+        return best
+
     def do_perform(self) -> None:
         if self.combat.context.tasker.stopping:
             return
@@ -104,7 +144,7 @@ class Rotation(BaseRole):
             return
         if self.phase == "confirm":
             # 动画特效会被通用能量识别误判为满能量，先等按键栏恢复。
-            if time.monotonic() < self._wait_hud_until and not pc_layout(self.combat.frame):
+            if time.monotonic() < self._wait_hud_until and not self.hud_visible(self.combat.frame):
                 return
             if not frame.energy_ready:
                 team = self.combat.team
@@ -145,7 +185,7 @@ class Rotation(BaseRole):
         return True
 
     def hold_until(self, key: str, done, timeout: float) -> bool:
-        """PC 按住按键时逐帧检查角色状态，停止任务或丢失界面也要松键。"""
+        """按住期间逐帧检查。触控走 TouchDown/TouchUp，键盘走 KeyDown/KeyUp。"""
         ctx = self.combat.context
         try:
             result = ctx.run_action(f"按下{key}")
@@ -161,7 +201,7 @@ class Rotation(BaseRole):
                     self.reset_state()
                     return False
                 now = time.monotonic()
-                if not pc_layout(image):
+                if self.uses_keys() and not self.hud_visible(image):
                     if now - last_seen > 0.55:
                         self.reset_state()
                         return False
@@ -174,7 +214,7 @@ class Rotation(BaseRole):
             ctx.run_action(f"松开{key}")
 
     def finish(self) -> None:
-        if self._ult_attempts == 0 and pc_layout(self.combat.frame):
+        if self._ult_attempts == 0 and self.hud_visible(self.combat.frame):
             self._wait_hud_until = time.monotonic() + 7.0
         self.action.use_skill()
         self._ult_attempts += 1

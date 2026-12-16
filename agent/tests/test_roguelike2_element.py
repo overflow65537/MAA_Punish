@@ -86,10 +86,9 @@ def test_roster_names_are_unique_across_elements():
 
 
 def test_roster_covers_every_role_action_with_an_element():
-    """仓库角色表（ROLE_ACTIONS）里有属性的机体都得在名单里，属性也要对得上。
+    """仓库角色表（ROLE_ACTIONS）里有属性的机体都应能查到一致的属性。
 
-    ROLE_ACTIONS 只收自动战斗支持的 39 个，肉鸽里还有一堆老机体只在 WIKI 名单里；
-    这里只反向校验「角色表有的，名单必须覆盖且属性一致」。
+    这里只校验属性和机体名，是否可招募由招募名单单独决定。
     """
     from action.basics.selection.types import element_of
     from action.combat.config.LoadSetting import ROLE_ACTIONS
@@ -103,6 +102,13 @@ def test_roster_covers_every_role_action_with_an_element():
             cn for cn, en in CN_TO_EN.items() if en == element
         ), full
         assert roster.full_name(short) == full, full
+
+
+def test_anabasis_is_not_a_recruit_target():
+    assert roster.full_name("破渊") == "阿德莱德·破渊"
+    assert roster.element_of_role("破渊") == "暗"
+    for element in roster.ELEMENTS:
+        assert "破渊" not in roster.ocr_names(element)
 
 
 def test_roster_has_no_nihil_roles():

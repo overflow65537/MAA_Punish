@@ -22,36 +22,31 @@
 
 import time
 
-from action.combat.actions import rotation_vision as hud
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.roles import _rotation
 
 
 class LucidDreamer(_rotation.Rotation):
-    read_pc_snapshot = hud.read_snapshot
-
     def reset_state(self) -> None:
         super().reset_state()
         self._triples = 0
         self._volleys = 0
         self._reload_misses = 0
-        self._pc_hud_seen = False
         self._retry_calibration = False
         self._calibration_until = 0.0
 
     def step(self, frame: BattleSnapshot) -> None:
-        self._pc_hud_seen |= hud.pc_layout(self.combat.frame)
-        if frame.energy_ready and hud.max_stacks(self.combat.frame):
+        if frame.energy_ready and self._max_stacks(self.combat.frame):
             self.finish()
             return
-        if self.phase in ("farm", "check_calibration") and hud.in_calibration(self.combat.frame):
+        if self.phase in ("farm", "check_calibration") and self._in_calibration(self.combat.frame):
             self._sustained_volley()
             return
         if self.phase == "check_calibration":
             # 松开闪避后图标会延迟切换。未确认前不射击，也不计入换弹轮次。
             if time.monotonic() < self._calibration_until:
                 return
-            if self._retry_calibration or not hud.pc_layout(self.combat.frame):
+            if self._retry_calibration or not self.hud_visible(self.combat.frame):
                 if frame.energy_ready:
                     self.finish()
                 else:
@@ -63,7 +58,7 @@ class LucidDreamer(_rotation.Rotation):
         if self.phase == "farm":
             # 右侧红球留给换弹。一次三消得 80 点，两次到 160 点。
             slot = _rotation.triple_slot(frame, ("blue", "yellow"))
-            charged = hud.calibrated(self.combat.frame)
+            charged = self._calibrated(self.combat.frame)
             if slot and self._triples < 2 and not charged:
                 if self.ping(slot):
                     self._triples += 1
@@ -103,11 +98,26 @@ class LucidDreamer(_rotation.Rotation):
                 self.action.attack()
                 self.reset_state()
 
+    def _calibrated(self, image) -> bool:
+        return self.hit("明晰梦_校准就绪", image)
+
+    def _in_calibration(self, image) -> bool:
+        return (
+            self.hud_visible(image) and self.hit("战斗_球键1", image)
+            and self.hit("明晰梦_校准图标", image) and not self.hit("明晰梦_图标过亮", image)
+        )
+
+    def _max_stacks(self, image) -> bool:
+        return (
+            self.hud_visible(image) and self.hit("明晰梦_三十层", image)
+            and not self.hit("明晰梦_零字中间有光", image)
+        )
+
     def _enter_calibration(self) -> None:
-        short_charge = hud.calibrated(self.combat.frame) or self._triples == 2
+        short_charge = self._calibrated(self.combat.frame) or self._triples == 2
         if not self.hold("长按闪避", 680 if short_charge else 2650):
             return
-        self.phase = "check_calibration" if self._pc_hud_seen else "volley"
+        self.phase = "check_calibration" if self.uses_keys() else "volley"
         self._calibration_until = time.monotonic() + 0.35
 
     def _sustained_volley(self) -> None:
@@ -118,14 +128,14 @@ class LucidDreamer(_rotation.Rotation):
 
         def check(image, now):
             nonlocal last_seen, empty_frames, reloads, retry_at
-            if hud.max_stacks(image):
+            if self._max_stacks(image):
                 return True
-            if not hud.in_calibration(image):
+            if not self._in_calibration(image):
                 empty_frames = 0
                 return now - last_seen > 0.55
             last_seen = now
             # 射击时弹仓会短暂偏移，连续两帧空仓才能换弹。
-            if hud.loaded_rounds(image) == 0:
+            if not self.hit("明晰梦_主弹仓有弹", image):
                 empty_frames += 1
                 if empty_frames >= 2 and reloads < 2 and now >= retry_at:
                     self.action.ball_elimination_target(1, auto_dodge=False)
