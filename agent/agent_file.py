@@ -1,6 +1,5 @@
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
 from action.basics.CheckLevel import CheckLevel
-from action.basics.CheckUID import CheckUID
 from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.ClickAnchor import ClickAnchor
 from action.basics.ConsumeCage import ConsumeCage
@@ -18,6 +17,7 @@ from action.basics.ScanRoles import ScanRoles
 from action.basics.ScreenShot import ScreenShot
 from action.basics.SelectRole import SelectRole
 from action.basics.SiegePickRole import SiegePickRole
+from action.basics.WriteUID import WriteUID
 from action.combat.entry.runner import CombatRunner
 from maa.agent.agent_server import AgentServer
 from recognition.exclusives.AutoCounter import AutoCounter
@@ -96,13 +96,13 @@ class Agent_PostStop(PostStop):
     pass
 
 
-@AgentServer.custom_recognition("CheckUID")
-class Agent_CheckUID(CheckUID):
+@AgentServer.custom_action("CheckLevel")
+class Agent_CheckLevel(CheckLevel):
     pass
 
 
-@AgentServer.custom_action("CheckLevel")
-class Agent_CheckLevel(CheckLevel):
+@AgentServer.custom_action("WriteUID")
+class Agent_WriteUID(WriteUID):
     pass
 
 
