@@ -3,7 +3,7 @@
 // 每个角色固定三个节点（加角色时三处一起加；扫描顺序即这里 next 的顺序）：
 //   A级角色_<角色>       角色卡 OCR + 点击。enabled 默认 false，由「选择A级角色」多选框逐项打开；
 //                        max_hit 1 保证一次运行里只刷一次。
-//   A级角色_刷取_<角色>   点中后把 A级角色_完成_<角色> 刷回「恒 true」（Custom: PPOverride），再进自动作战流程。
+//   A级角色_刷取_<角色>   点中后把 A级角色_完成_<角色> 刷回「恒 true」（Custom: Override），再进自动作战流程。
 //   A级角色_完成_<角色>   And 的子识别：恒 true = 该角色已处理完；被勾选时选项把 count 改成 100000（恒 false = 还没刷）。
 //
 // A级角色_全部完成：全部「完成」子识别都 true 才命中。命中即收尾，
@@ -24,6 +24,8 @@
 {
     "刷A级碎片": {
         "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "检查是否是资源副本界面",
             "[JumpBack]进入资源副本",
             "[JumpBack]打开战斗",
@@ -158,22 +160,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_破晓": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_破晓": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -239,22 +243,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_徊闪": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_徊闪": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -320,22 +326,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_耀炎": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_耀炎": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -401,22 +409,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_觅语": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_觅语": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -482,22 +492,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_擎驱": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_擎驱": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -563,22 +575,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_清商": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_清商": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -644,22 +658,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_琉璃": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_琉璃": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -725,22 +741,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_XXI": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_XXI": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -806,22 +824,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_明觉": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_明觉": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -887,22 +907,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_游麟": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_游麟": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -968,22 +990,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_瑰丽": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_瑰丽": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1049,22 +1073,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_弧光": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_弧光": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1130,22 +1156,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_银牙": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_银牙": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1211,22 +1239,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_溢彩": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_溢彩": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1292,22 +1322,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_重能": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_重能": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1373,22 +1405,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_零度": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_零度": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1454,22 +1488,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_流光": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_流光": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1535,22 +1571,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_夙星": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_夙星": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1616,22 +1654,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_夜刃": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_夜刃": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1697,22 +1737,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_爆裂": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_爆裂": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1778,22 +1820,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_异火": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_异火": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1859,22 +1903,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_风暴": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_风暴": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -1940,22 +1986,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_蚀暗": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_蚀暗": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -2021,22 +2069,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_黎明": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_黎明": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
@@ -2102,22 +2152,24 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "A级角色_完成_红莲": {
-                        "recognition": {
-                            "param": {
-                                "lower": [
-                                    0,
-                                    0,
-                                    0
-                                ],
-                                "upper": [
-                                    255,
-                                    255,
-                                    255
-                                ],
-                                "count": 1
+                    "patch": {
+                        "A级角色_完成_红莲": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
                             }
                         }
                     }
