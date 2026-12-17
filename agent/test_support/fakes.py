@@ -98,10 +98,6 @@ class FakeTasker:
     controller: FakeController = field(default_factory=FakeController)
     resource: FakeResource = field(default_factory=FakeResource)
     stopping: bool = False
-    stopped: bool = False
-
-    def post_stop(self) -> None:
-        self.stopped = True
 
 
 @dataclass

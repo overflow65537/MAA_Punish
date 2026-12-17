@@ -1,16 +1,16 @@
-"""UID / 等级模块的对外契约：一个数据节点 + 两个入口。
+"""UID 模块的对外契约：一个数据节点 + 一个入口开关。
 
-两个模块的出口都只有一个数据节点 ``UID信息.attach``（resource 级，跨任务可见）：
+UID 是**基础能力**，不是某个任务的私有流程：
 
-- **UID 模块**：``检查UID`` 在任务入口用 ``[JumpBack]检查UID`` 接入（max_hit 1）。
-  OCR 主界面左上角的指挥官 ID（only_rec），Custom ``CheckUID`` 校验、派生前缀，
-  写 ``uid`` + ``cache_prefix``。不导航、不进个人主页。
-- **等级模块**：只有自动主线入口用 ``[JumpBack]检查等级`` 接入（max_hit 1）。
-  走原个人主页导航路径读等级/勋阶，Custom ``CheckLevel`` 写 ``level`` + ``rank``。
-
-两个模块各写各的 attach 字段（attach 按 key merge），互不覆盖。占位符 ``UID信息``
-的默认 attach 在 ``UID.jsonc``。谁要用谁自己读：缓存前缀走
-``uid_cache.get_cache_prefix``，自动主线资格走 ``MainStoryQualified``。
+- **出口**：模块只把结果写进 ``UID信息.attach``（resource 级，跨任务可见）；
+  不往任何业务节点推 attach。谁需要谁自己 ``get_cache_prefix(context)`` 来读
+  （见 ``uid_cache.py``）。加一个消费方不需要改这个模块。
+- **入口**：``检查UID`` 由消费任务自己在入口节点的 ``next`` 首位用
+  ``[JumpBack]检查UID`` 接入，跑完自动退回原任务继续。开关由 pipeline 里的
+  ``Override``（``"resource": true``）打在 Resource 上，不在 Python 里判断。
+- **一次运行只读一次**：命中后入口节点 ``enabled: false``，本次运行后续任务的
+  next 扫描会跳过它；队列结束（``MaaTaskerPostStop``）由
+  ``sink/uid_module_reset.py`` 复位（清数据 + 重开入口）。
 """
 
 from __future__ import annotations
@@ -19,14 +19,12 @@ from typing import Any
 
 from action.basics.selection.logging_util import get_logger
 
-# 数据节点：两个模块的唯一出口，只存不跑。
+# 数据节点：UID 模块唯一出口，只存不跑。
 UID_DATA_NODE = "UID信息"
+# 模块入口：被任务 entry.next 首位以 [JumpBack] 引用，命中后关掉自己。
+UID_GATE_NODE = "检查UID"
 
-# 主界面指挥官 ID（已 normalize 的 6~12 位数字）。
-UID_FIELD = "uid"
-# 由 uid 派生的缓存前缀（box_cache 文件名用）。
 CACHE_PREFIX_FIELD = "cache_prefix"
-# 个人主页读到的等级 / 勋阶（只有等级模块写）。
 LEVEL_FIELD = "level"
 RANK_FIELD = "rank"
 
@@ -36,29 +34,23 @@ def _log():
     return get_logger(__name__)
 
 
-def publish_uid(resource: Any, *, uid: str, cache_prefix: str) -> bool:
-    """写 UID 模块的字段；只写这两个 key，保留 level/rank。"""
+def publish(
+    resource: Any,
+    *,
+    cache_prefix: str,
+    level: int | None,
+    rank: str | None,
+) -> bool:
+    """把识别结果写进数据节点（resource 级，跨任务可见）。
+
+    三个键每次都写满：attach 是 dict merge，缺键会留下上一轮的值。
+    """
     return bool(
         resource.override_pipeline(
             {
                 UID_DATA_NODE: {
                     "attach": {
-                        UID_FIELD: str(uid or ""),
                         CACHE_PREFIX_FIELD: str(cache_prefix or ""),
-                    }
-                }
-            }
-        )
-    )
-
-
-def publish_level(resource: Any, *, level: int | None, rank: str | None) -> bool:
-    """写等级模块的字段；只写这两个 key，保留 uid/cache_prefix。"""
-    return bool(
-        resource.override_pipeline(
-            {
-                UID_DATA_NODE: {
-                    "attach": {
                         LEVEL_FIELD: level,
                         RANK_FIELD: rank,
                     }
@@ -69,11 +61,11 @@ def publish_level(resource: Any, *, level: int | None, rank: str | None) -> bool
 
 
 def reset(resource: Any) -> None:
-    """手动停止后清空数据，下次运行重新读。"""
-    if not publish_uid(resource, uid="", cache_prefix=""):
-        _log().warning("UID 模块复位: 清空 %s UID 字段失败", UID_DATA_NODE)
-    if not publish_level(resource, level=None, rank=None):
-        _log().warning("UID 模块复位: 清空 %s 等级字段失败", UID_DATA_NODE)
+    """队列结束复位：清空数据 + 重新打开入口，下次运行重新读。"""
+    if not publish(resource, cache_prefix="", level=None, rank=None):
+        _log().warning("UID 模块复位: 清空 %s 失败", UID_DATA_NODE)
+    if not resource.override_pipeline({UID_GATE_NODE: {"enabled": True}}):
+        _log().warning("UID 模块复位: 重新打开入口失败")
 
 
 def read_attach(context: Any) -> dict[str, Any]:

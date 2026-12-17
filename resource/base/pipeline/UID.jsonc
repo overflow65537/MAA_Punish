@@ -1,22 +1,24 @@
 {
-    // UID 模块 + 等级模块：基础能力，不是某个任务的私有流程。
+    // UID 模块：基础能力，不是某个任务的私有流程。
     //
-    // UID 模块（所有需要缓存前缀的任务共用）：
-    //   任务入口 next 首位 [JumpBack]检查UID；节点 max_hit 1，无动作。
-    //   Custom 识别 CheckUID 先认「主界面_战斗节点」确保在主界面，再 OCR 主界面
-    //   左上角「ID: xxxxxxxx」灰色文字（only_rec），校验、派生缓存前缀，
-    //   写入 UID信息（uid / cache_prefix）。不导航、不进个人主页。
+    // 接入方式（消费方自己接，模块不认识任何消费方）：
+    //   在任务入口节点的 next 最前面写 "[JumpBack]检查UID"。
     //
-    // 等级模块（只有自动主线入口接 [JumpBack]检查等级）：
-    //   还是原来的个人主页导航路径：回主界面 → 进个人主页 → 读等级/勋阶 → 退出；
-    //   节点 max_hit 1；Custom CheckLevel 写 UID信息（level / rank）。
+    // 一次运行里的完整流程：
+    //   检查UID（DirectHit）→ 动作把自己在 resource 级关掉（本次运行不再进主页）
+    //     → 不在主界面就先 [JumpBack]返回主菜单 回主界面，回来重扫
+    //     → 导航进个人主页 → 确认进来了 → 检查UID_读取（Python 读 OCR、校验、派生前缀）
+    //     → 退出个人主页（回主界面）→ JumpBack 回入口节点，next 继续跑任务
+    //   任何一步失败（导航超时 / UID 读不出 / 写入失败）→ 检查UID_失败 → PostStop
+    //   停掉本次运行，不做自愈、不重试。
     //
-    // 失败：UID 在主界面读不到/写入失败由 CheckUID 识别里直接 post_stop；
-    //       等级导航/写入失败走 检查等级_失败 → PostStop。
-    // 结果节点：UID信息.attach = { uid, cache_prefix, level, rank }（resource 级）。
-    // ROI 基准 1280×720，MAA 运行时自动缩放。
+    // 结果只写一个节点：``UID信息.attach = { cache_prefix, level, rank }``（resource 级，
+    // 跨任务可见）。谁要用谁自己读（``uid_cache.get_cache_prefix``），模块不往任何
+    // 业务节点里推数据——加一个消费方不需要改这个文件。
+    //
+    // ROI 基准 1280×720，MAA 运行时自动缩放；2026-12-10 真机 OCR 标定。
 
-    // ── 数据节点：模块出口，只存不跑 ─────────────────────────────
+    // ── 数据节点：模块唯一出口，只存不跑 ─────────────────────────
     "UID信息": {
         "recognition": {
             "type": "DirectHit"
@@ -25,50 +27,36 @@
             "type": "DoNothing"
         },
         "attach": {
-            "uid": "",
             "cache_prefix": "",
             "level": null,
             "rank": null
         }
     },
 
-    // ── UID 模块入口：被任务 entry.next 首位引用，max_hit 1，无动作 ──
-    // CheckUID 是 Custom 识别：先认主界面（和 检查主界面 同一套 主界面_战斗节点），
-    // 不在主界面直接返回未命中；在主界面才 OCR 主界面_读UID 并写 UID信息。
+    // ── 模块入口：被任务 entry.next 首位引用 ─────────────────────
+    // 动作先把自己关掉（Override 打 **resource 级**补丁，靠 "resource": true 指定）：
+    // 链跑完 JumpBack 回入口节点重扫 next 时，这个节点会被跳过，不会二次进主页；本次
+    // 运行后续任务的 next 里也会跳过它，直接读 UID信息。这里必须是 resource 级——任务级
+    // 补丁随任务结束就没了，下一个任务又会重新进主页。
     "检查UID": {
-        "max_hit": 1,
-        "recognition": {
-            "type": "Custom",
-            "param": {
-                "custom_recognition": "CheckUID"
-            }
-        }
-    },
-    // 主界面左上角玩家名下方的「ID: 26732591」整行，由 CheckUID 识别里 run_recognition 调用。
-    // ROI 以 1280x720 标定，留出异形屏/避让屏的左右余量；不要扩大 ROI，昵称/BP 徽标
-    // 一起进 only_rec 会读坏。
-    "主界面_读UID": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    125,
-                    78,
-                    180,
-                    44
-                ],
-                "only_rec": true
-            }
-        }
-    },
-
-    // ── 等级模块入口：只有自动主线入口 next 接 [JumpBack]检查等级 ──
-    // 还是原来的个人主页导航路径，只是不再读个人主页的识别码（UID 已从主界面读）。
-    "检查等级": {
-        "max_hit": 1,
         "recognition": {
             "type": "DirectHit"
         },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "Override",
+                "custom_action_param": {
+                    "patch": {
+                        "检查UID": {
+                            "enabled": false
+                        }
+                    },
+                    "resource": true
+                }
+            }
+        },
+        "max_hit": 1,
         "timeout": 5000,
         "next": [
             "个人主页_找入口",
@@ -76,11 +64,11 @@
             "[JumpBack]返回主菜单"
         ],
         "on_error": [
-            "检查等级_失败"
+            "检查UID_失败"
         ]
     },
 
-    // ── 导航：进个人主页（等级模块用） ─────────────────────────────
+    // ── 导航：进个人主页 ──────────────────────────────────────
     "个人主页_找入口": {
         "recognition": {
             "type": "OCR",
@@ -115,7 +103,7 @@
             "个人主页_确认进入"
         ],
         "on_error": [
-            "检查等级_失败"
+            "检查UID_失败"
         ]
     },
     "个人主页_确认进入": {
@@ -140,14 +128,29 @@
         },
         "timeout": 3000,
         "next": [
-            "检查等级_读取"
+            "检查UID_读取"
         ],
         "on_error": [
-            "检查等级_失败"
+            "检查UID_失败"
         ]
     },
 
-    // ── 识别节点：只声明「认哪块区域」，由 CheckLevel 在个人主页上 run_recognition 取值 ──
+    // ── 识别节点：只声明「认哪块区域」，由 Python 按节点名 run_recognition 取值 ──
+    // 不在任何 next 里：识别由 CheckUID 在个人主页上做一次，避免链上再跑一遍。
+    "个人主页_读UID": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                // 右侧信息栏的「识别码：24527703」整行（OCR 会把标签和数字当一块）
+                "roi": [
+                    980,
+                    194,
+                    224,
+                    40
+                ]
+            }
+        }
+    },
     "个人主页_读等级": {
         "recognition": {
             "type": "OCR",
@@ -178,14 +181,14 @@
     },
 
     // ── 读 + 保存：人已经在个人主页上 ────────────────────────────
-    "检查等级_读取": {
+    "检查UID_读取": {
         "recognition": {
             "type": "DirectHit"
         },
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "CheckLevel"
+                "custom_action": "CheckUID"
             }
         },
         "max_hit": 1,
@@ -194,7 +197,7 @@
             "个人主页_退出"
         ],
         "on_error": [
-            "检查等级_失败"
+            "检查UID_失败"
         ]
     },
 
@@ -225,7 +228,7 @@
             "个人主页_确认退出"
         ],
         "on_error": [
-            "检查等级_失败"
+            "检查UID_失败"
         ]
     },
     "个人主页_确认退出": {
@@ -253,8 +256,10 @@
         "next": []
     },
 
-    // ── 等级模块失败：直接停掉本次运行 ─────────────────────────
-    "检查等级_失败": {
+    // ── 失败：直接停掉本次运行 ─────────────────────────────────
+    // UID 是必须拿到的信息：读不到就硬报错停下，不带着"不知道当前是哪个账号"
+    // 继续跑后面的缓存任务，也不做任何自愈/重试。
+    "检查UID_失败": {
         "recognition": {
             "type": "DirectHit"
         },

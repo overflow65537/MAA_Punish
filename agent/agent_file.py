@@ -1,5 +1,4 @@
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
-from action.basics.CheckLevel import CheckLevel
 from action.basics.CheckUID import CheckUID
 from action.basics.ClearBoxCache import ClearBoxCache
 from action.basics.ClickAnchor import ClickAnchor
@@ -96,13 +95,8 @@ class Agent_PostStop(PostStop):
     pass
 
 
-@AgentServer.custom_recognition("CheckUID")
+@AgentServer.custom_action("CheckUID")
 class Agent_CheckUID(CheckUID):
-    pass
-
-
-@AgentServer.custom_action("CheckLevel")
-class Agent_CheckLevel(CheckLevel):
     pass
 
 
