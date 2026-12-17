@@ -13,15 +13,35 @@
                 "expected": "不可重复获得"
             }
         },
+        "post_delay": 1000,
+        "timeout": 3000,
         "next": [
-            "厄愿潮声主界面",
-            "[JumpBack]打开厄愿潮声",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]确定",
-            "[JumpBack]返回"
+            "开局宝箱_改选左邻",
+            "开局宝箱_改选右邻"
         ]
+    },
+    // 用当前卡片的「选择」按钮定位，中、右栏改点左邻，左栏改点右邻。
+    "开局宝箱_改选左邻": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [494, 507, 587, 56], "expected": "[选選][择擇択]" }
+        },
+        "action": {
+            "type": "Click",
+            "param": { "target_offset": [-290, -110, 0, 0] }
+        },
+        "post_delay": 500
+    },
+    "开局宝箱_改选右邻": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [231, 507, 263, 56], "expected": "[选選][择擇択]" }
+        },
+        "action": {
+            "type": "Click",
+            "param": { "target_offset": [290, -110, 0, 0] }
+        },
+        "post_delay": 500
     },
     "选择宝箱奖励_厄愿潮声": {
         "recognition": {
