@@ -6,6 +6,7 @@ MAA_Punish 载入识别区
 
 from __future__ import annotations
 
+from copy import deepcopy
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -85,22 +86,20 @@ class LoadRoiZone(CustomAction):
             offset_data = json.load(f)
 
         node_zone_map = _get_node_zone_map()
+        available = set(context.tasker.resource.node_list)
         overrides: dict[str, Any] = {}
         for node_name, offset_key in node_zone_map.items():
-            if node_name in self._OFFSET_EXCLUDED_NODES:
+            if node_name in self._OFFSET_EXCLUDED_NODES or node_name not in available:
                 continue
 
             zone_offset = self._get_zone_offset(offset_data, offset_key)
             if zone_offset is None:
                 continue
 
-            overrides[node_name] = {
-                "recognition": {
-                    "param": {
-                        "roi_offset": zone_offset,
-                    }
-                }
-            }
+            # 只在载入布局时处理，保留当前资源对识别区域和动作的覆盖。
+            node = context.get_node_data(node_name)
+            if node and (patch := _offset_patch(node, zone_offset)):
+                overrides[node_name] = patch
 
         if overrides:
             context.override_pipeline(overrides)
@@ -129,6 +128,45 @@ class LoadRoiZone(CustomAction):
         ):
             return None
         return [int(v) for v in offset]
+
+
+def _offset_patch(node: dict, offset: list[int]) -> dict:
+    """识别区域和固定触点各自偏移。引用的节点由映射表独立处理。"""
+    patch = {}
+    shift = [offset[0], offset[1], 0, 0]
+
+    # 采色窗口小到只有两行，不能把整个控件的宽高变化加到每个采样点上。
+    def roi_offset(reco: dict) -> list[int]:
+        return shift if reco.get("type") == "ColorMatch" else offset
+
+    reco = node.get("recognition", {})
+    recognition = reco.get("param", {})
+    roi = recognition.get("roi")
+    if isinstance(roi, list) and any(roi):
+        patch["recognition"] = {"param": {"roi_offset": roi_offset(reco)}}
+
+    for key in ("all_of", "any_of"):
+        if key not in recognition:
+            continue
+        parts = deepcopy(recognition[key])
+        changed = False
+        for part in parts:
+            if isinstance(part, dict):
+                child = part.get("recognition", {})
+                params = child.get("param", {})
+                if isinstance(params.get("roi"), list):
+                    params["roi_offset"] = roi_offset(child)
+                    changed = True
+        if changed:
+            patch["recognition"] = {"param": {key: parts}}
+
+    # 点击、按下和原地长按只平移，区域宽高变化不能把固定触点变成随机区域。
+    action = node.get("action", {}).get("param", {})
+    if isinstance(action.get("target"), list):
+        patch["action"] = {"param": {"target_offset": shift}}
+    elif isinstance(action.get("begin"), list) and isinstance(action.get("end"), list):
+        patch["action"] = {"param": {"begin_offset": shift, "end_offset": shift}}
+    return patch
 
 
 @lru_cache(maxsize=1)

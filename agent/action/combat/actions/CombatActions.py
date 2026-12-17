@@ -45,6 +45,7 @@ from action.combat.actions.signal_ball_strategy import (
     resolve_ball_colors,
 )
 from action.combat.actions.signal_ball_vision import (
+    VisionConfig,
     ball_color_sequence,
     detect_balls,
     detect_balls_slotwise,
@@ -90,6 +91,7 @@ class CombatActions:
         # 一 tick 内 build_snapshot / plan_signal_ball_elimination 会重复算。
         self._hsv_frame: Any | None = None
         self._hsv_cache: Any | None = None
+        self._ball_config: VisionConfig | None = None
 
     def _combat_task(self):
         role = getattr(self, "_role", None)
@@ -385,11 +387,14 @@ class CombatActions:
         if combat is not None:
             combat.telemetry.ball_eliminations += count
 
-    def ball_elimination_target(self, target: int | EliminationPlan = 2):
+    def ball_elimination_target(
+        self, target: int | EliminationPlan = 2, *, auto_dodge: bool = True
+    ):
         """
         指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
         传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
         :param target: 消球位置（1~8）或 EliminationPlan，默认2；负数按绝对值处理
+        :param auto_dodge: 消球前是否检查闪避，持续按键期间可关闭以免打断动作
         """
         if isinstance(target, EliminationPlan):
             target = target.target
@@ -401,7 +406,8 @@ class CombatActions:
         effective = abs(target)
         if effective < 1 or effective > 8:
             return False
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         node = f"消球{effective}"
         result = self.context.run_action(node)
         self._record_ball_elimination()
@@ -529,6 +535,18 @@ class CombatActions:
         energy_result = self._run_recognition("技能_能量条", "技能_能量条", image)
         return bool(energy_result and energy_result.hit)
 
+    def _ball_layout(self, image: Any) -> VisionConfig:
+        """每场复用布局给出的球栏位置，逐槽、列投影和模板共用同一偏移。"""
+        if self._ball_config is None:
+            region = self._run_recognition("信号球区位置", "信号球区位置", image)
+            if region and region.hit and region.box:
+                dx = region.box[0] - VisionConfig.x_min
+                dy = region.box[1] - VisionConfig.y_min
+                self._ball_config = VisionConfig(offset=(dx, dy))
+            else:
+                self._ball_config = VisionConfig()
+        return self._ball_config
+
     def _detect_signal_ball_status(self, image) -> list:
         """三色 TemplateMatch → 长度 8 的状态表；基础设施失败返回 []。"""
         ball_status: list = [None] * SIGNAL_BALL_SLOT_COUNT
@@ -552,7 +570,7 @@ class CombatActions:
             for item in result.filtered_results:
                 if not isinstance(item, TemplateMatchResult):
                     continue
-                pos = slot_index_from_box(item.box)
+                pos = slot_index_from_box(item.box, self._ball_layout(image).offset)
                 if isinstance(pos, int) and 0 <= pos < len(ball_status):
                     ball_status[pos] = color
                 else:
@@ -579,9 +597,10 @@ class CombatActions:
         `RoleProfile.vision` 保留为标记字段，不再改变识别顺序。
         """
         try:
-            observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
+            cfg = self._ball_layout(image)
+            observations = detect_balls_slotwise(image, cfg, hsv=self._cached_hsv(image))
             if not observations:
-                observations = detect_balls(image)
+                observations = detect_balls(image, cfg)
         except Exception:  # 识别异常必须降级，不能中断战斗
             self.logger.exception("HSV 球色识别异常")
             observations = []

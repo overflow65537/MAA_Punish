@@ -501,7 +501,7 @@ class CombatTask:
             resolve_role_name(target_cls),
             target_color,
         )
-        if self.switch_to_color(target_color, attacker=requester):
+        if self.switch_to_color(target_color, attacker=requester, selection_frame=self.frame):
             requester.reset_state()
             requester.on_switch_succeeded()
             return True
@@ -563,7 +563,9 @@ class CombatTask:
             self.field_stay_cooldown_remaining(),
         )
 
-    def switch_to_color(self, color: str, *, attacker: BaseRole | None = None) -> bool:
+    def switch_to_color(
+        self, color: str, *, attacker: BaseRole | None = None, selection_frame: Any = None
+    ) -> bool:
         """
         按色位切人：须先识别到目标 QTE，再盲发「攻击 + 换人」直到切换成功或超时。
 
@@ -634,6 +636,7 @@ class CombatTask:
             self.context,
             target,
             target_cls,
+            selection_frame=selection_frame,
             attacker_callback=attacker_cb,
             verify_timeout=verify_timeout,
             poll_interval=self.SWITCH_VERIFY_POLL,

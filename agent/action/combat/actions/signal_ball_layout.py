@@ -19,10 +19,12 @@ SIGNAL_BALL_SLOT_CENTERS: tuple[tuple[int, int], ...] = (
 )
 
 
-def slot_index_from_box(box: Any) -> int:
+def slot_index_from_box(box: Any, offset: tuple[int, int] = (0, 0)) -> int:
     """识别 box 落在哪一号槽（0~7）；无匹配或解析失败返回 -1。"""
     try:
         x, y, w, h = box
+        x -= offset[0]
+        y -= offset[1]
         for idx, (pos_x, pos_y) in enumerate(SIGNAL_BALL_SLOT_CENTERS):
             if x <= pos_x <= x + w and y <= pos_y <= y + h:
                 return idx

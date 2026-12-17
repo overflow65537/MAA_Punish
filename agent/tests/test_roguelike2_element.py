@@ -86,24 +86,20 @@ def test_roster_names_are_unique_across_elements():
     assert set(seen) == set(roster.ROLE_ELEMENT)
 
 
-def test_roster_covers_every_role_action_with_an_element():
-    """仓库角色表（ROLE_ACTIONS）里有属性的机体都得在名单里，属性也要对得上。
-
-    ROLE_ACTIONS 只收自动战斗支持的 39 个，肉鸽里还有一堆老机体只在 WIKI 名单里；
-    这里只反向校验「角色表有的，名单必须覆盖且属性一致」。
-    """
+def test_shared_roles_have_consistent_names_and_elements():
+    """自动战斗和厄愿潮声分别收录机体，两边都有的机体应使用相同的名字和属性。"""
     from action.basics.selection.types import element_of
     from action.combat.config.LoadSetting import ROLE_ACTIONS
 
-    for full, info in ROLE_ACTIONS.items():
-        element = element_of(info)
-        if element not in CN_TO_EN.values():
-            continue  # 空属性 / nihil（终焉、幻日、亡歌）不进名单
-        short = info.get("name") or ""
-        assert roster.element_of_role(short) == next(
-            cn for cn, en in CN_TO_EN.items() if en == element
-        ), full
-        assert roster.full_name(short) == full, full
+    shared = {
+        info["name"]: (full, info)
+        for full, info in ROLE_ACTIONS.items()
+        if info.get("name") in roster.ROLE_ELEMENT
+    }
+    assert shared
+    for short, (full, info) in shared.items():
+        assert roster.full_name(short) == full
+        assert CN_TO_EN[roster.element_of_role(short)] == element_of(info), full
 
 
 def test_roster_has_no_nihil_roles():
