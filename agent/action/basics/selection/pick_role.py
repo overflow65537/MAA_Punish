@@ -464,7 +464,7 @@ class RolePicker:
         return PickResult(False)
 
     def _matrix_fallback(self, request: PickRequest) -> PickResult:
-        """矩阵兜底：从"有矩阵模板的角色"（= 旧白名单 7 人）里随机挑一个，按名字找。"""
+        """矩阵兜底：从"有矩阵模板的角色"里随机挑一个，按名字找。"""
         candidates = [
             name
                 for name, role in self.roles.items()
