@@ -15,6 +15,7 @@
             "[JumpBack]确认跳过",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
@@ -524,6 +525,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "空任务"
         ]
     },
@@ -561,8 +563,7 @@
                     100
                 ],
                 "template": [
-                    "战斗/战斗中.png",
-                    "战斗/战斗中2.png"
+                    "战斗/战斗中.png"
                 ],
                 "green_mask": true,
                 "threshold": 0.6
@@ -577,6 +578,30 @@
         },
         "post_delay": 0,
         "rate_limit": 0
+    },
+    "战斗中_布局错误": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1165,
+                    0,
+                    115,
+                    100
+                ],
+                "template": [
+                    "战斗/战斗中2.png"
+                ],
+                "green_mask": true,
+                "threshold": 0.6
+            }
+        },
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.战斗中_布局错误"
+        },
+        "next": [
+            "返回主菜单_err"
+        ]
     },
     "检查角色": {
         "recognition": {
