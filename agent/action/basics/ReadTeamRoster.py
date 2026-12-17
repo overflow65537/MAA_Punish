@@ -329,6 +329,16 @@ def _parse_param(raw: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _publish_generic(context: Context) -> None:
+    """矩阵队伍认不出：红位写通用作战，蓝/黄清空，不沿用上一次读到的角色（#249）。"""
+    publish_team_roster(
+        context,
+        {"R": GENERIC_CLS_NAME, "B": "", "Y": ""},
+        names={color: "" for color in TEAM_COLORS},
+        source="read",
+    )
+
+
 class ReadTeamRoster(CustomAction):
     """编队名单读取：``window`` 模式读「队长技设置」窗口，``slots`` 模式读矩阵队伍调整页。
 
@@ -346,9 +356,12 @@ class ReadTeamRoster(CustomAction):
                 return self._run_slots(context, params)
             return self._run_window(context)
         except Exception:  # noqa: BLE001
-            _log().exception("读取编队: 未捕获异常，按未读到处理（不改节点）")
-            # 矩阵队伍调整页没有关窗分支，沿用原有的通用作战回退。
-            return CustomAction.RunResult(success=mode == "slots")
+            _log().exception("读取编队: 未捕获异常，按未读到处理")
+            if mode == "slots":
+                # 矩阵队伍调整页没有关窗分支：按通用作战继续，同样不沿用旧角色。
+                _publish_generic(context)
+                return CustomAction.RunResult(success=True)
+            return CustomAction.RunResult(success=False)
 
     # ── window 模式：窗口已由 Pipeline 点开（点击更换 → 确认更换界面开启）──
 
@@ -446,6 +459,7 @@ class ReadTeamRoster(CustomAction):
                 context,
                 "矩阵队伍识别失败：队伍调整页没匹配到任何角色，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
 
         best_slot, best_score, _order, best_role = hits[0]
@@ -455,12 +469,14 @@ class ReadTeamRoster(CustomAction):
                 context,
                 f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）低于阈值 {threshold:.2f}，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
         if best_score - second_score < margin:
             self._warn(
                 context,
                 f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）与次优 {second_score:.2f} 太接近，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
 
         # 同一行可能被多个模板命中（皮肤/误配），取分数最高的那个

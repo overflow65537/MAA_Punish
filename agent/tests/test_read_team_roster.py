@@ -604,7 +604,7 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context)
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "一个都没认出来要播报"
 
     def test_existing_value_is_overwritten_by_read(self, monkeypatch):
@@ -637,7 +637,7 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context, {"threshold": 0.5})
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "分数不够要播报"
 
     def test_close_scores_are_rejected(self, monkeypatch):
@@ -651,8 +651,41 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "最高分和次优太接近要播报"
+
+    def test_no_match_drops_stale_role_to_generic(self, monkeypatch):
+        """认不出就按通用作战，不能沿用上一局读到的角色（#249）。"""
+        context = _slot_context([make_miss(), make_miss()])
+        context.node_data[TEAM_ROSTER_NODE] = {
+            "attach": {
+                "R": "Pyroath",
+                "B": "Spectre",
+                "Y": "",
+                "names": {"R": "露西亚·誓焰", "B": "布偶熊·骇影", "Y": ""},
+            }
+        }
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
+        assert _attach(context)["names"] == {"R": "", "B": "", "Y": ""}
+
+    def test_exception_also_falls_back_to_generic(self, monkeypatch):
+        """矩阵页没有关窗分支，异常时也按通用作战继续，同样清掉旧角色。"""
+        class BoomController:
+            def post_screencap(self):
+                raise RuntimeError("截图失败")
+
+        context = FakeContext()
+        context.tasker.controller = BoomController()  # type: ignore[assignment]
+        context.node_data[TEAM_ROSTER_NODE] = {"attach": {"R": "Pyroath", "B": "", "Y": ""}}
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
 
     def test_score_picked_by_margin(self, monkeypatch):
         context = _slot_context(
