@@ -8,7 +8,7 @@
 - 仅在 ``read_cage`` 时读囚笼次数（3/2/1 三点）；
 - 没有模板的角色**不计数**，所以记下来的 id 永远 ≤ 真实行号 —— 选人时按 id 跳
   只会跳近、不会跳远，跳完往后扫即可；
-- 遇到"未解锁 / 未拥有"或翻到 ``max_pages`` 就停。
+- 翻到 ``max_pages``、所有待匹配模板都命中过，或连续两页没有新角色时停。
 """
 
 from __future__ import annotations
@@ -30,8 +30,6 @@ from action.basics.selection.power import read_power
 from action.basics.selection.types import Card, element_of
 
 ROLE_NODE = "识别角色"
-END_UNLOCKED_NODE = "检查到未解锁角色"
-END_NOT_OWNED_NODE = "检查人物是否拥有"
 
 ELEMENT_KEYS = ("physical", "fire", "ice", "lightning", "dark", "nihil")
 
@@ -143,9 +141,6 @@ class RoleScanner:
                 len(pending),
                 time.time() - started,
             )
-            if self._at_end(image):
-                self.logger.info("ScanRoles: 第 %d 页出现未解锁/未拥有，到底", pages)
-                break
             if not pending:
                 self.logger.info("ScanRoles: 所有角色模板都匹配到了，结束")
                 break
@@ -215,13 +210,6 @@ class RoleScanner:
             return DEFAULT_CAGE
         return int(reading.count or 0)
 
-    def _at_end(self, image: Any) -> bool:
-        for node in (END_UNLOCKED_NODE, END_NOT_OWNED_NODE):
-            reco = self.context.run_recognition(entry=node, image=image)
-            if reco and reco.hit:
-                return True
-        return False
-
     # -- 动作 ---------------------------------------------------------
 
     def _swipe(self) -> None:
@@ -251,5 +239,4 @@ class RoleScanner:
     def _stopping(self) -> bool:
         tasker = getattr(self.context, "tasker", None)
         return bool(getattr(tasker, "stopping", False))
-
 
