@@ -356,8 +356,10 @@ jobs:
     outputs:
       variant: ${{ steps.signing.outputs.variant }}
     env:
-      # Aliothmoon/MaaFwApp main @ 2026-11-24
-      MAAFWAPP_REF: 1736e50deef562dc7bc0addf7c232a64897b55ac
+      # overflow65537/MaaFwApp fix/virtual-display-no-cutout @ 2026-12-18
+      # 修复虚拟屏继承主屏 cutout 导致一加横屏游戏 UI 向中心避让
+      MAAFWAPP_REPOSITORY: overflow65537/MaaFwApp
+      MAAFWAPP_REF: 0bf198b97f165d9280a1964d83c5f65c80c9ca33
       MAAFRAMEWORK_TAG: v5.14.2
       PI_PROFILE: ${{ github.workspace }}/.github/android/pi-profile.yaml
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -375,7 +377,7 @@ jobs:
       - name: Checkout MaaFwApp
         uses: actions/checkout@v6
         with:
-          repository: Aliothmoon/MaaFwApp
+          repository: ${{ env.MAAFWAPP_REPOSITORY }}
           ref: ${{ env.MAAFWAPP_REF }}
           path: build-android/MaaFwApp
           fetch-depth: 1
