@@ -40,13 +40,14 @@ ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
 三条硬约束：
 
 1. **宁可认不出，绝不猜错**：名字只用来挑战斗手法，猜错等于用错手法，比退化成通用
-   作战更糟。只接受「角色库全名精确」「短名精确」「唯一包含」三种命中，多义算认不出。
+   作战更糟。只接受「角色库全名精确」「短名精确」「唯一包含」三种命中，多义算认不出；
+   读到的名字不在角色库里时写 ``GeneralFight`` 通用作战，绝不套用别的角色的专属手法。
 2. **读取编队就是权威**：这一位读到角色名就写入，哪怕与上次不同——肉鸽局内换人、
    编队被改都靠它跟上；只有没读到名字时才保留旧值，绝不清空。
    （旧规则是「已有专属 cls 的色位一律保留，选人链比 OCR 可信」，但选人链根本不
    写编队——它只写 ``选择角色程序.attach.picked``；那条规则实际保护的是本函数上一次
    写进去的旧值，后果是局内换人后 OCR 读到新角色也被丢掉。）
-3. 窗口中一个角色也没认出时返回失败，不改名单，由已有节点恢复。
+3. 窗口中三个位置都没读到任何文字时返回失败，不改名单，由已有节点恢复。
 """
 
 from __future__ import annotations
@@ -129,11 +130,17 @@ def _log():
 
 def normalize_name(text: Any) -> str:
     """去掉空白、试用标记与空心点变体；用于比较，不用于展示。"""
+    value = _display_name(text)
+    for char in _INTERPUNCT:
+        value = value.replace(char, "")
+    return value
+
+
+def _display_name(text: Any) -> str:
+    """OCR 文本 → 名单展示名：去试用标记与空白，保留间隔号。"""
     value = str(text or "")
     for mark in _TRIAL_MARKS:
         value = value.replace(mark, "")
-    for char in _INTERPUNCT:
-        value = value.replace(char, "")
     return "".join(value.split())
 
 
@@ -143,6 +150,9 @@ def match_role_name(text: Any) -> str:
     匹配顺序：全名精确 → 短名精确 → 唯一包含。短名在角色库里没有重名（39 个角色里
     只有 cls_name=GeneralFight 被 17 个人共用，那不影响名字），所以短名可以精确比。
     包含匹配只在**唯一命中**时接受，多义一律算认不出——猜错角色等于用错手法。
+
+    返回空串只表示「不是已知的专属角色」；调用方会把读到的原文按 ``GeneralFight``
+    通用作战落账，不会把它当成空位。
     """
     key = normalize_name(text)
     if not key:
@@ -176,10 +186,11 @@ def match_role_name(text: Any) -> str:
 
 def slots_from_positions(positions: dict[str, str]) -> dict[str, str]:
     """
-    三张卡读到的角色名 → R/B/Y 色位（认不出的位留空串，三键每次都写满）。
+    三张卡读到的角色名 → R/B/Y 色位（没读到的位留空串，三键每次都写满）。
 
     按横排位置映射：左 pos1=蓝(B)，中 pos2=红(R)，右 pos3=黄(Y)。
-    只认出一个名字时也保留原位，其他位置可能只是漏读。
+    读到的名字可以是角色库全名（走专属手法）或 OCR 原文（走通用作战）；
+    只有该位置没读到任何文字才是空串。
     """
     return {color: positions.get(pos, "") for pos, color in POS_TO_COLOR.items()}
 
@@ -194,7 +205,8 @@ def merge_with_existing(
         changed_colors = 读到的角色与旧值不同、被改写的色位（旧值为空的首次填充不算）。
 
     **读取编队就是权威**（2026-12-08 定）：这一位读到角色名就写入，哪怕与上次不同；
-    没读到名字才保留旧值，绝不清空。
+    没读到名字才保留旧值，绝不清空；读到但不在角色库里的名字按 ``GeneralFight``
+    通用作战落账，名字照写，绝不猜成别的专属角色。
 
     旧规则「已有专属 cls 的色位一律保留（选人链比 OCR 可信）」已废弃：选人链根本不写
     编队（只写 ``选择角色程序.attach.picked``），那条规则实际保护的是本函数上一次写
@@ -213,7 +225,9 @@ def merge_with_existing(
         read_name = str(read_slots.get(color, "") or "").strip()
         read_cls = role_display_name_to_cls(read_name) if read_name else ""
 
-        if read_cls:
+        if read_name:
+            if not read_cls:
+                read_cls = GENERIC_CLS_NAME
             if old_cls and old_cls != read_cls:
                 changed.append(color)
             roster[color] = read_cls
@@ -377,7 +391,7 @@ class ReadTeamRoster(CustomAction):
         slots = slots_from_positions(positions)
         found = {color: name for color, name in slots.items() if name}
         if not found:
-            _log().warning("读取编队失败：窗口里没认出任何角色，保留原名单")
+            _log().warning("读取编队失败：窗口里没读到任何角色名，保留原名单")
             return CustomAction.RunResult(success=False)
 
         roster, names, changed = merge_with_existing(context, slots)
@@ -523,7 +537,10 @@ class ReadTeamRoster(CustomAction):
                 {ROLE_NAME_NODE: {"recognition": {"param": {"roi": list(roi)}}}},
             )
             text = _best_text(reco)
-            positions[pos] = match_role_name(text)
-            if text and not positions[pos]:
-                _log().debug("读取编队: %s 读到 %r 但不是角色名", pos, text)
+            matched = match_role_name(text)
+            positions[pos] = matched or _display_name(text)
+            if text and not matched:
+                _log().debug(
+                    "读取编队: %s 读到 %r 不在角色库，按通用作战", pos, text
+                )
         return positions
