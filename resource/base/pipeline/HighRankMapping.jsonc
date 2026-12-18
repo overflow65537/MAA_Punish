@@ -344,23 +344,42 @@
         }
     },
     "成员整备": {
+        "max_hit": 1,
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "OCR",
             "param": {
                 "roi": [
-                    813,
-                    366,
-                    239,
-                    244
+                    899,
+                    3,
+                    381,
+                    246
                 ],
-                "template": [
-                    "历战映射/成员整备.png"
-                ]
+                "expected": "结算"
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Click",
+            "param": {
+                "target": [
+                    926,
+                    479
+                ]
+            }
         },
+        "next": [
+            "历战_编队"
+        ]
+    },
+    "历战_编队": {
+        "max_hit": 1,
+        "post_delay": 0,
+        "pre_delay": 0,
+        "rate_limit": 0,
+        // 清除队伍 → 清零队伍色位 → 选人_R/Y/B → 写色位_* → 作战开始 门。
+        // 作战开始 门的 next 自带 Team_Roster 链：
+        // 点击更换_战区 → 确认更换界面开启_战区 → 读取编队_战区(ReadTeamRoster)
+        // → 关闭编队窗口_战区 → 点击作战开始。
+        // 读编队在真正点击作战开始之前自动完成，不要在这里另挂读取节点。
         "next": [
             "清除队伍"
         ]
