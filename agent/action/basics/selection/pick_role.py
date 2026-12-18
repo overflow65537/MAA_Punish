@@ -99,6 +99,8 @@ class PickRequest:
     """囚笼模式：点卡前先读卡下方的次数条，次数为 0 / 不可用就不点。"""
     power: int | None = None
     """目标角色的战力（来自缓存）。给了就能在找不到时判断"目标在上还是在下"。"""
+    excluded: tuple[str, ...] = ()
+    """本轮已经因「挑战角色耐力不足」被打回的角色（base 名），@weight 选卡时跳过。"""
 
 
 @dataclass(frozen=True)
@@ -235,7 +237,11 @@ class RolePicker:
                     "PickRole: 第 %d 页，认出 %d 个卡框", page + 1, len(cards)
                 )
                 result = self._pick_by_mastery(
-                    image, cards, request.matrix, request.allow_trial
+                    image,
+                    cards,
+                    request.matrix,
+                    request.allow_trial,
+                    request.excluded,
                 )
             else:
                 result = self._pick_by_name(image, request)
@@ -385,8 +391,11 @@ class RolePicker:
         老角色压过新角色"（肉鸽里就是这么选错的：艾拉 5606 压过超刻 1794）。
         """
         cards_by_role: dict[str, list[tuple[int, Any]]] = {}
+        excluded = {base_name(name) for name in request.excluded if name}
         for role_key, box in self._page_cards(image, request.matrix, request.rogue4):
             if TRIAL_SUFFIX in role_key and not request.allow_trial:
+                continue
+            if base_name(role_key) in excluded:
                 continue
             power = self._read_power(image, box)
             cards_by_role.setdefault(role_key, []).append((power or 0, box))
@@ -442,6 +451,7 @@ class RolePicker:
         cards: list[tuple[str, tuple[int, int, int, int]]],
         matrix: bool = False,
         allow_trial: bool = True,
+        excluded: tuple[str, ...] = (),
     ) -> PickResult:
         """点第一张精通未满的卡，并把**卡面识别给出的名字**当结果返回。
 
@@ -449,8 +459,11 @@ class RolePicker:
         身份在点之前就已经有了（卡面模板逐个角色跑出来的 0.99），别再退化成"未知"。
         试用卡的名字带 ``[试用]``，``allow_trial=False`` 时直接跳过。
         """
+        excluded_names = {base_name(name) for name in excluded if name}
         for name, box in cards:
             if TRIAL_SUFFIX in name and not allow_trial:
+                continue
+            if base_name(name) in excluded_names:
                 continue
             if not self._mastery_unfinished(image, box):
                 continue
