@@ -56,6 +56,26 @@ def enabled_chapters(attach: object) -> list[str]:
     return [str(key) for key, value in attach.items() if value]
 
 
+def next_node_name(item: object) -> str | None:
+    """从 ``get_node_data()`` 的 ``next`` 里取节点名，非章节节点返回 None。
+
+    框架的 ``get_node_data()`` 返回的是 PipelineDumper 的结果，``next`` 是
+    ``[{"name": ..., "jump_back": ..., "anchor": ...}]`` 而不是原始字符串列表；
+    这里同时兼容两种形态，并跳过 JumpBack / Anchor 引用。
+    """
+    if isinstance(item, dict):
+        if item.get("jump_back") or item.get("anchor"):
+            return None
+        name = item.get("name")
+    else:
+        name = item
+        if isinstance(name, str) and name.startswith("["):
+            return None
+    if not name:
+        return None
+    return str(name)
+
+
 class MainStoryChapterSelect(CustomAction):
     """按 attach 里勾选的章节重写章节识别列表。"""
 
@@ -110,9 +130,9 @@ class MainStoryChapterSelect(CustomAction):
         """全量的章节 key（按 ``检查需要进入的关卡.next`` 的顺序）。"""
         node = context.get_node_data(LIST_NODE) or {}
         keys = [
-            str(item)
+            name
             for item in (node.get("next") or [])
-            if not str(item).startswith("[")
+            if (name := next_node_name(item)) is not None
         ]
         if keys:
             return keys

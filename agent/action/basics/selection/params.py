@@ -27,7 +27,7 @@ def slot_attach_flag(
 ) -> bool:
     """任一选人节点的 attach 里该开关是否为真。
 
-    囚笼把 ``cage: true`` 通过区域节点的 PPOverride 写在 ``选人_R/Y/B`` 上（而不是写
+    囚笼把 ``cage: true`` 通过区域节点的 Override 写在 ``选人_R/Y/B`` 上（而不是写
     在自己的动作参数里），扫描 / 计划 / 战斗侧都靠它判断"这局计次数"。
     """
     return any(bool(attach_of(context, node).get(key)) for node in node_names)

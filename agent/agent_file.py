@@ -9,11 +9,10 @@ from action.basics.NextCandidate import NextCandidate
 from action.basics.Notice import Notice
 from action.basics.PlanTeamAction import PlanTeam
 from action.basics.Post_Stop import PostStop
-from action.basics.PPOverride import PPOverride
+from action.basics.Override import Override
 from action.basics.ReadTeamRoster import ReadTeamRoster
 from action.basics.RedmeeCode import CheckRedeemCode, RedeemCode
 from action.basics.ResetCount import ResetCount
-from action.basics.ResPPOverride import ResPPOverride
 from action.basics.ScanRoles import ScanRoles
 from action.basics.ScreenShot import ScreenShot
 from action.basics.SelectRole import SelectRole
@@ -25,10 +24,14 @@ from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
+from recognition.exclusives.ClashPrompt import ClashPrompt
 from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryQualified import MainStoryQualified
+from recognition.exclusives.MainStoryUnfinishedChapter import (
+    MainStoryUnfinishedChapter,
+)
 from sink.resolution_check import AspectRatioChecker
 from sink.uid_module_reset import UidModuleReset
 
@@ -49,6 +52,11 @@ class Agent_LoadROIZone(LoadRoiZone):
 
 @AgentServer.custom_recognition("CheckROIZoneCache")
 class Agent_CheckROIZoneCache(CheckROIZoneCache):
+    pass
+
+
+@AgentServer.custom_recognition("ClashPrompt")
+class Agent_ClashPrompt(ClashPrompt):
     pass
 
 
@@ -92,11 +100,6 @@ class Agent_CheckUID(CheckUID):
     pass
 
 
-@AgentServer.custom_action("ResPPOverride")
-class Agent_ResPPOverride(ResPPOverride):
-    pass
-
-
 @AgentServer.custom_action("SiegePickRole")
 class Agent_SiegePickRole(SiegePickRole):
     pass
@@ -109,6 +112,11 @@ class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
 
 @AgentServer.custom_recognition("MainStoryQualified")
 class Agent_MainStoryQualified(MainStoryQualified):
+    pass
+
+
+@AgentServer.custom_recognition("MainStoryUnfinishedChapter")
+class Agent_MainStoryUnfinishedChapter(MainStoryUnfinishedChapter):
     pass
 
 
@@ -168,8 +176,8 @@ class Agent_ChainLoopCircuit(ChainLoopCircuit):
     pass
 
 
-@AgentServer.custom_action("PPOverride")
-class Agent_PPOverride(PPOverride):
+@AgentServer.custom_action("Override")
+class Agent_Override(Override):
     pass
 
 

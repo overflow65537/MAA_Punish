@@ -3,6 +3,8 @@
         "next": [
             // UID 是基础能力：入口 next 首位接一下，读完 JumpBack 回来继续跑本任务
             "[JumpBack]检查UID",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "[JumpBack]覆盖布局菜单",
             "全部已完成",
             "挑战次数不足",
@@ -43,7 +45,11 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        // 连续挑战：这里直接点「作战开始」，不经过选人链的「清零队伍色位」，开打后复位扣次数开关
+        "next": [
+            "开战复位_扣次数"
+        ]
     },
     "关闭难度说明": {
         "recognition": {
@@ -93,7 +99,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束_扣次数",
+            "[JumpBack]战斗结束",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -146,7 +152,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束_扣次数",
+            "[JumpBack]战斗结束",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -199,7 +205,7 @@
             "检查主界面2",
             "[JumpBack]关闭难度说明",
             "[JumpBack]没打满",
-            "[JumpBack]战斗结束_扣次数",
+            "[JumpBack]战斗结束",
             "[JumpBack]意外处理_进入作战界面"
         ]
     },
@@ -320,7 +326,7 @@
         },
         "next": [
             "囚笼作战程序",
-            "[JumpBack]战斗结束_扣次数",
+            "[JumpBack]战斗结束",
             "挑战次数不足_弹窗",
             "[JumpBack]打开幻痛囚笼",
             "[JumpBack]确定",
@@ -488,6 +494,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
             "战斗结束_扣次数",
@@ -619,26 +626,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": ""
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": ""
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -676,26 +685,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "ice"
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "ice"
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -735,26 +746,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "dark"
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "dark"
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -792,26 +805,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "fire"
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "fire"
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -845,26 +860,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "physical"
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "physical"
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -902,26 +919,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "lightning"
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "lightning"
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -955,26 +974,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": ""
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": ""
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -1008,26 +1029,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": ""
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": ""
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }
@@ -1061,26 +1084,28 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": ""
-                        }
-                    },
-                    "选人_R": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_Y": {
-                        "attach": {
-                            "cage": true
-                        }
-                    },
-                    "选人_B": {
-                        "attach": {
-                            "cage": true
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": ""
+                            }
+                        },
+                        "选人_R": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_Y": {
+                            "attach": {
+                                "cage": true
+                            }
+                        },
+                        "选人_B": {
+                            "attach": {
+                                "cage": true
+                            }
                         }
                     }
                 }

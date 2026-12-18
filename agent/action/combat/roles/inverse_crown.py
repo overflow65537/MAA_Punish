@@ -87,7 +87,7 @@ class InverseCrown(BaseRole):
         return bool(self.action.check_status(_SPECIAL_BALL_NODE))
 
     def _is_cage_mode(self) -> bool:
-        # 囚笼的 cage 开关写在选人节点上（区域节点 PPOverride → 选人_R/Y/B.attach）
+        # 囚笼的 cage 开关写在选人节点上（区域节点 Override → 选人_R/Y/B.attach）
         node = self.combat.context.get_node_data("选人_R")
         if node is None:
             return False

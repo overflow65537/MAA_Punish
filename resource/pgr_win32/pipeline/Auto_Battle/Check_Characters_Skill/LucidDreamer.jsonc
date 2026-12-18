@@ -1,0 +1,83 @@
+{
+    "明晰梦_校准图标": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1202, 534, 11, 11],
+                                "method": 4, "lower": [185, 185, 185], "upper": [255, 255, 255], "count": 60
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1202, 534, 11, 11],
+                                "method": 4, "lower": [[0, 0, 0], [0, 0, 0], [0, 0, 0]], "upper": [[144, 255, 255], [255, 144, 255], [255, 255, 144]], "count": 4
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1187, 498, 8, 5],
+                                "method": 4, "lower": [170, 170, 170], "upper": [255, 255, 255], "count": 25
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1203, 485, 3, 7],
+                                "method": 4, "lower": [170, 170, 170], "upper": [255, 255, 255], "count": 13
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1218, 517, 6, 6],
+                                "method": 4, "lower": [108, 108, 108], "upper": [255, 255, 255], "count": 15
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "明晰梦_图标过亮": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1199, 493, 4, 6],
+                                "method": 4, "lower": [170, 170, 170], "upper": [255, 255, 255], "count": 16
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1209, 510, 6, 6],
+                                "method": 4, "lower": [170, 170, 170], "upper": [255, 255, 255], "count": 25
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

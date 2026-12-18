@@ -14,7 +14,8 @@
 成功后把实际点中的名字写回本节点的 ``attach.picked``，供计划队伍等环节读取，
 这样"点中的是谁"只有一处事实来源。
 
-``cage: true``（囚笼）时只做一件事：把预检**顺带读到的**次数回写缓存（实测值）。
+``cage: true``（囚笼）时只做一件事：把预检**顺带读到的**次数回写缓存（实测值），
+成功和失败都回写——选人失败时读到的 0 同样要纠正缓存。
 真正扣次数在「战斗结束/保存分数」那一刻（``ConsumeCage``），因为真机确认游戏只在战斗
 完成后才 -1——选中、编入、开战都不扣。
 """
@@ -138,7 +139,6 @@ class SelectRole(CustomAction):
                 {argv.node_name: {"attach": {"picked": result.name}}}
             )
             _log().info("SelectRole: 选中 %s", result.name)
-            self._writeback_cage(context, params, result)
         else:
             # 区分"没这张卡"和"有卡但次数不够"：手动模式（排他单选）两者都直接失败，
             # 但日志要能一眼看出是哪一种，否则会当成"角色不在这页"去查模板。
@@ -148,6 +148,8 @@ class SelectRole(CustomAction):
                 if left == 0:
                     reason = "（次数已用尽）"
             _log().error("SelectRole: 未找到 %s%s", request.target, reason)
+        # 失败时也要回写：预检读到的 0 正是把"缓存说还有、实际已用完"纠回来的实测值。
+        self._writeback_cage(context, params, result)
         return CustomAction.RunResult(success=result.ok)
 
     @staticmethod

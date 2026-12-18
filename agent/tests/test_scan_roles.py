@@ -33,10 +33,9 @@ def _result(boxes) -> FakeRecognitionResult:
 class _ScanContext(FakeContext):
     """按"已经滑了几次"选页；每页是一组卡片字典。"""
 
-    def __init__(self, pages: list[list[dict]], *, end_hit: bool = False) -> None:
+    def __init__(self, pages: list[list[dict]]) -> None:
         super().__init__()
         self.pages = pages or [[]]
-        self.end_hit = end_hit
         self.forward_swipes = 0
 
     @property
@@ -75,8 +74,6 @@ class _ScanContext(FakeContext):
             roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
             hit = any(c.get("trial") and tuple(c["box"]) == roi for c in page)
             return _result([FakeBestResult(box=(0, 0, 1, 1))] if hit else [])
-        if entry == "检查到未解锁角色":
-            return _result([FakeBestResult(box=(0, 0, 1, 1))] if self.end_hit else [])
         if entry.startswith("识别囚笼次数"):
             roi = tuple(pipeline_override[entry]["recognition"]["param"]["roi"])
             for card in page:
@@ -131,7 +128,6 @@ class TestScanOrder:
                     _card("露西亚·逆冕", ICE_TRIAL, trial=True),
                 ]
             ],
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=3))
@@ -145,7 +141,7 @@ class TestScanOrder:
         assert result.pages == 1
 
     def test_unknown_role_not_counted(self):
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
         roles = dict(ROLES)
         roles.pop("里·超刻")
 
@@ -169,7 +165,6 @@ class TestDedupe:
     def test_owned_and_trial_are_different_cards(self):
         context = _ScanContext(
             [[_card("露西亚·逆冕", ICE), _card("露西亚·逆冕", ICE_TRIAL, trial=True)]],
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
@@ -198,7 +193,7 @@ class TestCage:
 
     def test_reads_cage_only_when_asked(self, monkeypatch):
         self._patch_measure(monkeypatch, {FIRE: 2})
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         plain = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
         assert plain.cache.cards("fire")[0].cage == 3  # 默认满次数
@@ -210,7 +205,7 @@ class TestCage:
 
     def test_zero_cage_when_bar_empty(self, monkeypatch):
         self._patch_measure(monkeypatch, {FIRE: 0})
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         result = RoleScanner(context, ROLES).scan(
             ScanRequest(max_pages=1, read_cage=True)
@@ -221,7 +216,7 @@ class TestCage:
     def test_unreadable_bar_falls_back_to_full(self, monkeypatch):
         """读不到条（界面不对/被挡）不能写成 0，否则整页都会被过滤掉。"""
         self._patch_measure(monkeypatch, {FIRE: None})
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         result = RoleScanner(context, ROLES).scan(
             ScanRequest(max_pages=1, read_cage=True)
@@ -241,7 +236,7 @@ class TestPowerScan:
 
     def test_reads_power_when_asked(self, monkeypatch):
         self._patch_power(monkeypatch, 7000)
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         result = RoleScanner(context, ROLES).scan(
             ScanRequest(max_pages=1, read_power=True)
@@ -256,7 +251,7 @@ class TestPowerScan:
         monkeypatch.setattr(
             module, "read_power", lambda *a, **k: called.append(1) or 7000
         )
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
 
@@ -265,13 +260,14 @@ class TestPowerScan:
 
 
 class TestStopConditions:
-    def test_stops_at_unlocked_signal(self):
-        context = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+    def test_stops_after_two_unchanged_pages(self):
+        context = _ScanContext([[_card("里·超刻", FIRE)]])
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=9))
 
-        assert result.pages == 1
-        assert [a for a in context.actions if '滑动' in a] == []
+        # 第 1 页有新卡，第 2、3 页都是同一页（没有新角色）→ 第 3 页判定到底。
+        assert result.pages == 3
+        assert len(_forward_swipes(context)) == 2
 
     def test_stops_when_all_templates_matched(self):
         """全角色玩家没有「未解锁」标志：所有模板都匹配到就结束。"""
@@ -287,7 +283,7 @@ class TestStopConditions:
 
     def test_stops_after_two_empty_pages(self):
         """列表到底后继续滑，页面不再变化；连续两页认不出就停。"""
-        context = _ScanContext([[]], end_hit=False)
+        context = _ScanContext([[]])
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=9))
 
@@ -341,10 +337,10 @@ class TestStopConditions:
 
 class TestResult:
     def test_ok_only_when_something_found(self):
-        empty = _ScanContext([[]], end_hit=True)
+        empty = _ScanContext([[]])
         assert RoleScanner(empty, ROLES).scan(ScanRequest(max_pages=1)).ok is False
 
-        found = _ScanContext([[_card("里·超刻", FIRE)]], end_hit=True)
+        found = _ScanContext([[_card("里·超刻", FIRE)]])
         assert RoleScanner(found, ROLES).scan(ScanRequest(max_pages=1)).ok is True
 
 
@@ -360,7 +356,7 @@ class _PhantomScanContext(_ScanContext):
 
 class TestNoPhantomCards:
     def test_unmatched_roles_do_not_add_cards(self):
-        context = _PhantomScanContext([[]], end_hit=True)
+        context = _PhantomScanContext([[]])
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
 
@@ -415,7 +411,6 @@ class TestBelowThresholdCandidates:
         context = _BelowThresholdScanContext(
             [[_card("露西亚·逆冕", ICE)]],
             phantom_boxes={"t/逆冕.png": [phantom]},
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(
@@ -436,7 +431,6 @@ class TestTrialCardRecovery:
                     _card("露西亚·逆冕", ICE_TRIAL, trial=True, score=0.62, loose=True),
                 ]
             ],
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
@@ -456,7 +450,6 @@ class TestTrialCardRecovery:
                     _card("布偶熊·骇影", DARK, score=0.61, loose=True),
                 ]
             ],
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))
@@ -467,7 +460,6 @@ class TestTrialCardRecovery:
         """同一角色同页两处过阈值命中（模板抖动）只记一条，缓存条数与统计口径对齐。"""
         context = _ScanContext(
             [[_card("露西亚·逆冕", ICE), _card("露西亚·逆冕", (100, 500, 60, 80))]],
-            end_hit=True,
         )
 
         result = RoleScanner(context, ROLES).scan(ScanRequest(max_pages=1))

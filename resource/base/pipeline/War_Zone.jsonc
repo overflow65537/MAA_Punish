@@ -3,9 +3,12 @@
         "next": [
             // UID 是基础能力：入口 next 首位接一下，读完 JumpBack 回来继续跑本任务
             "[JumpBack]检查UID",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "[JumpBack]覆盖布局菜单",
             // 「纷争战区未参与」要排最前：next 列表按顺序匹配、命中即停
             // （真机实测：放后面时因前面的节点先命中而永远轮不到）。
+            "[JumpBack]意外点击_玩家详情",
             "纷争战区未参与",
             "结算期",
             "纷争战区内部",
@@ -338,6 +341,7 @@
         "timeout": 60000,
         "next": [
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "战斗结束",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
@@ -445,11 +449,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "nihil"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "nihil"
+                            }
                         }
                     }
                 }
@@ -476,11 +482,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "fire"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "fire"
+                            }
                         }
                     }
                 }
@@ -507,11 +515,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "dark"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "dark"
+                            }
                         }
                     }
                 }
@@ -538,11 +548,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "lightning"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "lightning"
+                            }
                         }
                     }
                 }
@@ -569,11 +581,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "physical"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "physical"
+                            }
                         }
                     }
                 }
@@ -600,11 +614,13 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "计划队伍": {
-                        "attach": {
-                            "element": "ice"
+                    "patch": {
+                        "计划队伍": {
+                            "attach": {
+                                "element": "ice"
+                            }
                         }
                     }
                 }
@@ -638,12 +654,14 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    // 特性区没有属性要求：显式清空，避免沿用上一区域写下的 element
-                    "计划队伍": {
-                        "attach": {
-                            "element": ""
+                    "patch": {
+                        // 特性区没有属性要求：显式清空，避免沿用上一区域写下的 element
+                        "计划队伍": {
+                            "attach": {
+                                "element": ""
+                            }
                         }
                     }
                 }
@@ -667,6 +685,7 @@
         // 作战开始前先读一遍编队（左下切换窗口里的三个角色名），让战斗框架进战零识别。
         // 读不到就什么都不写，框架退回「战斗队伍色位」的现值/缺省值（通用作战）。
         "next": [
+            "设置红位首发_战区",
             "点击更换_战区",
             "[JumpBack]未选择队长",
             "点击作战开始"
@@ -722,7 +741,11 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 5000
+        "post_delay": 5000,
+        // 每次真正开战都复位扣次数开关（囚笼连续挑战不重选人，不能只靠「清零队伍色位」）
+        "next": [
+            "开战复位_扣次数"
+        ]
     },
     "未选择队长": {
         "recognition": {

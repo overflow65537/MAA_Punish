@@ -11,7 +11,11 @@
                     500,
                     120
                 ],
-                "expected": "ER16\\s*孑念空行"
+                "expected": "ER16\\s*孑念空行",
+                "replace": [
+                    "子",
+                    "孑"
+                ]
             }
         },
         "action": {
@@ -55,6 +59,26 @@
         },
         "next": []
     },
+    "ER16_关卡名字_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    200
+                ],
+                "upper": [
+                    150,
+                    5,
+                    255
+                ],
+                "connected": false,
+                "count": 1
+            }
+        }
+    },
     "ER16_关卡_ER16-1": {
         "post_wait_freezes": {
             "time": 500,
@@ -70,7 +94,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-1(?!\\d)"
+                "expected": "^ER16-1(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -116,6 +141,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -146,7 +172,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-2(?!\\d)"
+                "expected": "^ER16-2(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -192,6 +219,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -222,7 +250,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-3(?!\\d)"
+                "expected": "^ER16-3(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -268,6 +297,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -298,7 +328,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-4(?!\\d)"
+                "expected": "^ER16-4(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -344,6 +375,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -374,7 +406,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-5(?!\\d)"
+                "expected": "^ER16-5(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -420,6 +453,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -450,7 +484,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-6(?!\\d)"
+                "expected": "^ER16-6(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -496,6 +531,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -526,7 +562,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-7(?!\\d)"
+                "expected": "^ER16-7(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -572,6 +609,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -602,7 +640,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-8(?!\\d)"
+                "expected": "^ER16-8(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -648,6 +687,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -678,7 +718,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-9(?!\\d)"
+                "expected": "^ER16-9(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -724,6 +765,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -754,7 +796,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-10(?!\\d)"
+                "expected": "^ER16-10(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -800,6 +843,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -830,7 +874,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-11(?!\\d)"
+                "expected": "^ER16-11(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -876,6 +921,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -906,7 +952,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-12(?!\\d)"
+                "expected": "^ER16-12(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -952,6 +999,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -982,7 +1030,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-13(?!\\d)"
+                "expected": "^ER16-13(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1028,6 +1077,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1058,7 +1108,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-14(?!\\d)"
+                "expected": "^ER16-14(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1104,6 +1155,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1134,7 +1186,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-15(?!\\d)"
+                "expected": "^ER16-15(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1180,6 +1233,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1210,7 +1264,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-16(?!\\d)"
+                "expected": "^ER16-16(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1256,6 +1311,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1286,7 +1342,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-17(?!\\d)"
+                "expected": "^ER16-17(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1332,6 +1389,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1362,7 +1420,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-18(?!\\d)"
+                "expected": "^ER16-18(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1408,6 +1467,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1438,7 +1498,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-19(?!\\d)"
+                "expected": "^ER16-19(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1484,6 +1545,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",
@@ -1514,7 +1576,8 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "expected": "^ER16-20(?!\\d)"
+                "expected": "^ER16-20(?!\\d)",
+                "color_filter": "ER16_关卡名字_颜色"
             }
         },
         "action": {
@@ -1560,6 +1623,7 @@
             "[JumpBack]跳过战斗对话_主线",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]点击对话",
             "[JumpBack]点击空白处关闭_速通",
             "[JumpBack]载入中",

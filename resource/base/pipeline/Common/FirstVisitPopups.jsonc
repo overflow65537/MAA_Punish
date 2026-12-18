@@ -1,0 +1,299 @@
+{
+    // 播放页和二次确认各自定位按钮。独立处理允许从确认框恢复。
+    "跳过首次剧情": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["首次剧情_确认跳过", "首次剧情_播放页", "首次剧情_矩阵加载结束"]
+            }
+        },
+        "action": "Click",
+        "max_hit": 8,
+        "pre_delay": 0,
+        "post_delay": 1100
+    },
+    "首次剧情_播放页": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["首次剧情_跳过按钮", "首次剧情_播放控件"],
+                "box_index": 0
+            }
+        }
+    },
+    "首次剧情_跳过按钮": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [-202, 6, 202, 78], "expected": "^(跳过(剧情)?|SKIP[I1l|>▶]*)$"}
+        }
+    },
+    "首次剧情_播放控件": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [-590, 6, 405, 78], "expected": "^(回顾|自动|隐藏|暂停[Il1|Ⅱ]*)$"}
+        }
+    },
+    "首次剧情_确认跳过": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["首次剧情_跳过剧情按钮", "首次剧情_提示标题"],
+                "box_index": 0
+            }
+        }
+    },
+    "首次剧情_跳过剧情按钮": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [-343, 539, 260, 126], "expected": "^跳过剧情$"}
+        }
+    },
+    "首次剧情_提示标题": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [305, 132, 772, 132], "expected": "^剧情跳过提示$"}
+        }
+    },
+    "首次剧情_矩阵加载结束": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["首次剧情_点击继续", "首次剧情_上传完成"],
+                "box_index": 0
+            }
+        }
+    },
+    "首次剧情_点击继续": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [445, 630, 418, 90], "expected": "^点击继续$"}
+        }
+    },
+    "首次剧情_上传完成": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [404, 345, 520, 79], "expected": "^正在上传100[%％]$"}
+        }
+    },
+    // 首次进入玩法时，先核对右上角图标，再核对同一帧中的专属文案。
+    // 每个分支返回关闭按钮的匹配框。由调用方 JumpBack 到被遮挡的流程。
+    "关闭首次说明弹窗": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "图文教学_带关闭按钮",
+                    "章节推荐_带关闭按钮",
+                    "分页说明_带黑色关闭按钮",
+                    "玩法说明_带黑色大叉",
+                    "雾夜新角色_带金色关闭按钮",
+                    "公告页_带小白叉"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                // 关闭按钮模板均为 48×48，点击匹配框中心的 6×6 区域。
+                "target_offset": [21, 21, -42, -42]
+            }
+        },
+        "max_hit": 3,
+        "pre_delay": 0,
+        "post_delay": 800
+    },
+    "公告页_带小白叉": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["公告页_小白叉", "公告页_游戏公告", "公告页_活动公告"],
+                "box_index": 0
+            }
+        }
+    },
+    "公告页_小白叉": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-185, 14, 185, 142],
+                "template": "首次弹窗/公告页_小白叉.png",
+                "threshold": 0.88,
+                "order_by": "Score"
+            }
+        }
+    },
+    "公告页_游戏公告": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [335, 44, 275, 83], "expected": "游戏公告"}
+        }
+    },
+    "公告页_活动公告": {
+        "recognition": {
+            "type": "OCR",
+            "param": {"roi": [560, 44, 291, 83], "expected": "活动公告"}
+        }
+    },
+    "雾夜新角色_带金色关闭按钮": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["雾夜新角色_金色多线叉", "雾夜新角色_新增标记"],
+                "box_index": 0
+            }
+        }
+    },
+    "雾夜新角色_金色多线叉": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-215, 78, 202, 180],
+                "template": "首次弹窗/雾夜新角色_金色多线叉.png",
+                "threshold": 0.88,
+                "order_by": "Score"
+            }
+        }
+    },
+    "雾夜新角色_新增标记": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [231, 186, 526, 167],
+                "template": "首次弹窗/雾夜新角色_NEW.png",
+                "threshold": 0.82
+            }
+        }
+    },
+    "玩法说明_带黑色大叉": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["玩法说明_黑色大叉", "玩法说明_标题"],
+                "box_index": 0
+            }
+        }
+    },
+    "玩法说明_黑色大叉": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-185, 15, 185, 112],
+                "template": "首次弹窗/玩法说明_黑色大叉.png",
+                "threshold": 0.86,
+                "order_by": "Score"
+            }
+        }
+    },
+    "玩法说明_标题": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [198, 96, 652, 142],
+                "expected": "^行动说明$"
+            }
+        }
+    },
+    "分页说明_带黑色关闭按钮": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["分页说明_黑叉", "分页说明_标题", "分页说明_翻页箭头"],
+                "box_index": 0
+            }
+        }
+    },
+    "分页说明_黑叉": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-155, 80, 155, 190],
+                "template": "首次弹窗/分页说明_黑叉.png",
+                "threshold": 0.88,
+                "order_by": "Score"
+            }
+        }
+    },
+    "分页说明_标题": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [22, 135, 402, 67],
+                "expected": "^(幻痛囚笼|战略评定手册|雾夜镇魂曲|神寂启示录)$"
+            }
+        }
+    },
+    "分页说明_翻页箭头": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-530, 484, 510, 210],
+                "template": "首次弹窗/分页说明_翻页箭头.png",
+                "threshold": 0.82
+            }
+        }
+    },
+    "图文教学_带关闭按钮": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "图文教学_白色关闭按钮",
+                    "图文教学_副标题"
+                ],
+                "box_index": 0
+            }
+        }
+    },
+    "图文教学_白色关闭按钮": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-240, 12, 240, 150],
+                "template": "首次弹窗/图文教学_白叉.png",
+                "threshold": 0.82,
+                "order_by": "Score"
+            }
+        }
+    },
+    "图文教学_副标题": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [50, 108, 430, 72],
+                "expected": "^图\\s*文\\s*教\\s*[学程]$"
+            }
+        }
+    },
+    "章节推荐_带关闭按钮": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "章节推荐_圆环关闭按钮",
+                    "章节推荐_前往章节"
+                ],
+                "box_index": 0
+            }
+        }
+    },
+    "章节推荐_圆环关闭按钮": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [-300, 40, 300, 160],
+                "template": "首次弹窗/章节推荐_圆环叉.png",
+                "threshold": 0.82,
+                "order_by": "Score"
+            }
+        }
+    },
+    "章节推荐_前往章节": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [-650, 450, 560, 155],
+                "expected": "^前往章节$"
+            }
+        }
+    }
+}

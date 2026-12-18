@@ -1,0 +1,56 @@
+{
+    "轮切_操作栏可见": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1049, 678, 11, 11],
+                                "method": 4, "lower": [185, 185, 185], "upper": [255, 255, 255], "count": 60
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [1049, 678, 11, 11],
+                                "method": 4, "lower": [[0, 0, 0], [0, 0, 0], [0, 0, 0]], "upper": [[144, 255, 255], [255, 144, 255], [255, 255, 144]], "count": 4
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "轮切_必杀就绪": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [910, 678, 11, 11],
+                                "method": 4, "lower": [185, 185, 185], "upper": [255, 255, 255], "count": 60
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [910, 678, 11, 11],
+                                "method": 4, "lower": [[0, 0, 0], [0, 0, 0], [0, 0, 0]], "upper": [[144, 255, 255], [255, 144, 255], [255, 255, 144]], "count": 4
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

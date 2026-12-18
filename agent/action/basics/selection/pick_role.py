@@ -36,7 +36,6 @@ POWER_PATTERN = "^[1-9]\\d{2,5}$"
 MASTERY_LABEL_NODE = "识别精通标签"
 MASTERY_NODE = "识别精通数字"
 DETAIL_NODE = "识别详情面板"
-END_NODE = "检查到未解锁角色"
 
 ELEMENT_TABS = {
     "physical": "打开物理属性",
@@ -226,36 +225,41 @@ class RolePicker:
             elif request.target == WEIGHT_PICK:
                 result = self._pick_by_weight(image, request)
             elif request.target == MASTERY_UNFINISHED:
-                cards = self._page_cards(image, request.matrix)
-                signature = tuple(sorted(box for _name, box in cards))
+                cards = self._page_cards(image, request.matrix, request.rogue4)
+                last_signature, empty_pages, at_end = self._track_page(
+                    cards, last_signature, empty_pages
+                )
+                if at_end:
+                    break
                 self.logger.info(
                     "PickRole: 第 %d 页，认出 %d 个卡框", page + 1, len(cards)
                 )
-                # 滑到底后画面不再变化：一整页的卡框和上一页完全一样就是到底了。
-                # 空页面不算——中间几页恰好没有"认识"的卡时，后面可能还有。
-                if signature and signature == last_signature:
-                    self.logger.info("PickRole: 页面没有变化，判定到底")
-                    break
-                if signature:
-                    empty_pages = 0
-                else:
-                    empty_pages += 1
-                    if empty_pages >= 2:
-                        self.logger.info("PickRole: 连续 %d 页没有卡框，判定到底", empty_pages)
-                        break
-                last_signature = signature
                 result = self._pick_by_mastery(
                     image, cards, request.matrix, request.allow_trial
                 )
             else:
                 result = self._pick_by_name(image, request)
+                if not result.ok:
+                    # 目标卡看到了但次数为 0：继续翻页/回顶再搜没有意义。
+                    if (
+                        request.cage
+                        and self._observed.get(base_name(request.target)) == 0
+                    ):
+                        self.logger.info(
+                            "PickRole: %s 次数已用尽，停止搜索", request.target
+                        )
+                        return result, swipes
+                    # 页面没有变化 / 连续空页 = 列表到底，不再按 max_pages 硬翻。
+                    cards = self._page_cards(image, request.matrix, request.rogue4)
+                    last_signature, empty_pages, at_end = self._track_page(
+                        cards, last_signature, empty_pages
+                    )
+                    if at_end:
+                        break
             if result.ok:
                 return result, swipes
             if request.target in (MAX_POWER, WEIGHT_PICK):
                 break  # 只看一页
-            if self._at_list_end(image):
-                self.logger.info("PickRole: 已到列表底部，第 %d 页", page + 1)
-                break
 
             direction = self._direction_hint(image, request)
             if direction == "up" and backs < MAX_BACK_STEPS and swipes > 0:
@@ -326,6 +330,8 @@ class RolePicker:
             if request.cage and not self._cage_available(
                 image, card.box, request.target
             ):
+                if self._observed.get(base_name(request.target)) == 0:
+                    return PickResult(False)
                 continue
             if self._try_click(card.box, request.target, require_name=require_name):
                 return PickResult(True, request.target)
@@ -458,7 +464,7 @@ class RolePicker:
         return PickResult(False)
 
     def _matrix_fallback(self, request: PickRequest) -> PickResult:
-        """矩阵兜底：从"有矩阵模板的角色"（= 旧白名单 7 人）里随机挑一个，按名字找。"""
+        """矩阵兜底：从"有矩阵模板的角色"里随机挑一个，按名字找。"""
         candidates = [
             name
                 for name, role in self.roles.items()
@@ -632,9 +638,29 @@ class RolePicker:
         )
         return bool(value and value.hit)
 
-    def _at_list_end(self, image: Any) -> bool:
-        reco = self.context.run_recognition(entry=END_NODE, image=image)
-        return bool(reco and reco.hit)
+    def _track_page(
+        self,
+        cards: list[tuple[str, tuple[int, int, int, int]]],
+        last_signature: tuple | None,
+        empty_pages: int,
+    ) -> tuple[tuple | None, int, bool]:
+        """用「卡名 + 卡框」页签名判断是否滑到底，返回 (签名, 连续空页数, 是否到底).
+
+        不能只看卡框：网格每页的卡位通常相同，只看框会把第 2 页误判成上一页。
+        连续两页认不出任何卡框也判定到底，兼容空白页/暂时识别不到卡的情况。
+        """
+        signature = tuple(sorted((name, box) for name, box in cards))
+        if signature and signature == last_signature:
+            self.logger.info("PickRole: 页面没有变化，判定到底")
+            return signature, empty_pages, True
+        if signature:
+            empty_pages = 0
+        else:
+            empty_pages += 1
+            if empty_pages >= 2:
+                self.logger.info("PickRole: 连续 %d 页没有卡框，判定到底", empty_pages)
+                return signature, empty_pages, True
+        return signature, empty_pages, False
 
     def _confirm_selected(self, name: str) -> bool:
         """点卡后用右侧详情面板确认选中生效（`编入` 按钮常驻，不能当信号）。"""

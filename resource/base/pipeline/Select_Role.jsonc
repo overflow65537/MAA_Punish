@@ -74,34 +74,36 @@
         "action": {
             "type": "Custom",
             "param": {
-                "custom_action": "PPOverride",
+                "custom_action": "Override",
                 "custom_action_param": {
-                    "战斗队伍色位": {
-                        "attach": {
-                            "R": "",
-                            "Y": "",
-                            "B": "",
-                            // 角色名跟着一起清（cls 不唯一，扣次数靠这个名字）
-                            "names": {
+                    "patch": {
+                        "战斗队伍色位": {
+                            "attach": {
                                 "R": "",
                                 "Y": "",
-                                "B": ""
-                            },
-                            // 清空 = 没人写过：战斗侧据此退回通用作战
-                            "source": ""
-                        }
-                    },
-                    // 新一轮：计划标记复位（手动「选择人物」模式不会跑 计划队伍，
-                    // 开关保持 false，换人就拒绝执行）
-                    "计划队伍": {
-                        "attach": {
-                            "planned": false
-                        }
-                    },
-                    // 新一轮的「战斗结束扣次数」开关复位（防止上一轮的 charged 残留）
-                    "战斗结束_扣次数": {
-                        "attach": {
-                            "charged": false
+                                "B": "",
+                                // 角色名跟着一起清（cls 不唯一，扣次数靠这个名字）
+                                "names": {
+                                    "R": "",
+                                    "Y": "",
+                                    "B": ""
+                                },
+                                // 清空 = 没人写过：战斗侧据此退回通用作战
+                                "source": ""
+                            }
+                        },
+                        // 新一轮：计划标记复位（手动「选择人物」模式不会跑 计划队伍，
+                        // 开关保持 false，换人就拒绝执行）
+                        "计划队伍": {
+                            "attach": {
+                                "planned": false
+                            }
+                        },
+                        // 新一轮的「战斗结束扣次数」开关复位（防止上一轮的 charged 残留）
+                        "战斗结束_扣次数": {
+                            "attach": {
+                                "charged": false
+                            }
                         }
                     }
                 }
@@ -111,6 +113,30 @@
             "队伍净空_红",
             "[JumpBack]清空红色位"
         ]
+    },
+
+    // 每场真正点「作战开始」后把扣次数开关复位：囚笼同一 Boss 连打时，第 2 场起不重选人、
+    // 不再经过「清零队伍色位」，不复位的话 charged 会一直是 true，第 2 场起就跳过扣次数。
+    // 只挂在开战动作的 next 上；不能放进会被反复扫描的 next 候选，否则等于每轮都复位。
+    "开战复位_扣次数": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "Override",
+                "custom_action_param": {
+                    "patch": {
+                        "战斗结束_扣次数": {
+                            "attach": {
+                                "charged": false
+                            }
+                        }
+                    }
+                }
+            }
+        }
     },
 
     // 囚笼：次数只在**战斗结束/保存分数**那一刻才由游戏扣除，所以扣次挂在同一屏上。

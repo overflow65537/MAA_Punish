@@ -34,8 +34,8 @@
 匹配落账；返回时窗口还开着，关窗交给 ``关闭编队窗口`` 节点。
 
 **横排位置 = 色位：左=蓝(B)，中=红(R)，右=黄(Y)**；缺谁就空哪一格，卡片不挪位。
-中间那张带「当前选择」，也就是编队页右侧「首个进场」的红色位——进战站在场上的就是它，
-所以 current 固定按 R 处理。ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
+首发由编队页右侧的「首个进场」设置，和队长技的「当前选择」无关。
+ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
 
 三条硬约束：
 
@@ -46,8 +46,7 @@
    （旧规则是「已有专属 cls 的色位一律保留，选人链比 OCR 可信」，但选人链根本不
    写编队——它只写 ``选择角色程序.attach.picked``；那条规则实际保护的是本函数上一次
    写进去的旧值，后果是局内换人后 OCR 读到新角色也被丢掉。）
-3. **只能失败，不能断链**：异常一律吞掉，任务照常往下点作战开始，最坏结果只是没读到
-   （战斗框架按缺省值退回通用作战并播报）。
+3. 窗口中一个角色也没认出时返回失败，不改名单，由已有节点恢复。
 """
 
 from __future__ import annotations
@@ -70,7 +69,7 @@ from action.combat.core.team import (
     role_display_name_to_cls,
 )
 
-# 窗口里三张卡的横排位置 → 色位。真机实测（2026-12）：左=蓝、中=红（带「当前选择」）、
+# 窗口里三张卡的横排位置 → 色位。真机实测（2026-12）：左=蓝、中=红、
 # 右=黄；空位留空，卡片不挪位。顺序若因界面改版变了，只改这一行。
 POS_TO_COLOR: dict[str, str] = {"pos1": "B", "pos2": "R", "pos3": "Y"}
 
@@ -180,21 +179,9 @@ def slots_from_positions(positions: dict[str, str]) -> dict[str, str]:
     三张卡读到的角色名 → R/B/Y 色位（认不出的位留空串，三键每次都写满）。
 
     按横排位置映射：左 pos1=蓝(B)，中 pos2=红(R)，右 pos3=黄(Y)。
-    只有一个名字而它不在红位时兜底落到红位——单人队的唯一成员必然是首发红色。
+    只认出一个名字时也保留原位，其他位置可能只是漏读。
     """
-    slots = {color: "" for color in TEAM_COLORS}
-    for pos, name in positions.items():
-        if not name:
-            continue
-        color = POS_TO_COLOR.get(pos)
-        if color:
-            slots[color] = name
-
-    filled = [color for color in TEAM_COLORS if slots[color]]
-    if not slots["R"] and len(filled) == 1:
-        only = filled[0]
-        slots["R"], slots[only] = slots[only], ""
-    return slots
+    return {color: positions.get(pos, "") for pos, color in POS_TO_COLOR.items()}
 
 
 def merge_with_existing(
@@ -342,6 +329,16 @@ def _parse_param(raw: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _publish_generic(context: Context) -> None:
+    """矩阵队伍认不出：红位写通用作战，蓝/黄清空，不沿用上一次读到的角色（#249）。"""
+    publish_team_roster(
+        context,
+        {"R": GENERIC_CLS_NAME, "B": "", "Y": ""},
+        names={color: "" for color in TEAM_COLORS},
+        source="read",
+    )
+
+
 class ReadTeamRoster(CustomAction):
     """编队名单读取：``window`` 模式读「队长技设置」窗口，``slots`` 模式读矩阵队伍调整页。
 
@@ -351,7 +348,7 @@ class ReadTeamRoster(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
-        # 读不到编队是本流程的正常结局之一，不能把任务链打断。
+        mode = "window"
         try:
             params = _parse_param(getattr(argv, "custom_action_param", None))
             mode = str(params.get("mode") or "window").strip().lower()
@@ -359,8 +356,12 @@ class ReadTeamRoster(CustomAction):
                 return self._run_slots(context, params)
             return self._run_window(context)
         except Exception:  # noqa: BLE001
-            _log().exception("读取编队: 未捕获异常，按未读到处理（不改节点）")
-            return CustomAction.RunResult(success=True)
+            _log().exception("读取编队: 未捕获异常，按未读到处理")
+            if mode == "slots":
+                # 矩阵队伍调整页没有关窗分支：按通用作战继续，同样不沿用旧角色。
+                _publish_generic(context)
+                return CustomAction.RunResult(success=True)
+            return CustomAction.RunResult(success=False)
 
     # ── window 模式：窗口已由 Pipeline 点开（点击更换 → 确认更换界面开启）──
 
@@ -369,16 +370,15 @@ class ReadTeamRoster(CustomAction):
         窗口已经开着，本方法只读不点。
 
         截图一次 → 按 ``SLOT_NAME_ROIS`` 三条 ROI 各读一次名字 → 匹配落账。
-        不点按钮、不开窗、不关窗：关窗是 ``关闭编队窗口_<入口>`` 节点的事，所以这里任何
-        提前返回都不会留下一个开着的窗口。
+        不点按钮、不开窗、不关窗：界面导航由 Pipeline 负责。
         """
         positions = self._read_slot_names(context)
 
         slots = slots_from_positions(positions)
         found = {color: name for color, name in slots.items() if name}
         if not found:
-            self._warn(context, "读取编队失败：窗口里没认出任何角色，本场按节点现值（通用作战）")
-            return CustomAction.RunResult(success=True)
+            _log().warning("读取编队失败：窗口里没认出任何角色，保留原名单")
+            return CustomAction.RunResult(success=False)
 
         roster, names, changed = merge_with_existing(context, slots)
         if changed:
@@ -459,6 +459,7 @@ class ReadTeamRoster(CustomAction):
                 context,
                 "矩阵队伍识别失败：队伍调整页没匹配到任何角色，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
 
         best_slot, best_score, _order, best_role = hits[0]
@@ -468,12 +469,14 @@ class ReadTeamRoster(CustomAction):
                 context,
                 f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）低于阈值 {threshold:.2f}，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
         if best_score - second_score < margin:
             self._warn(
                 context,
                 f"矩阵队伍识别失败：最高分 {best_score:.2f}（{best_role}）与次优 {second_score:.2f} 太接近，本场按通用作战",
             )
+            _publish_generic(context)
             return CustomAction.RunResult(success=True)
 
         # 同一行可能被多个模板命中（皮肤/误配），取分数最高的那个

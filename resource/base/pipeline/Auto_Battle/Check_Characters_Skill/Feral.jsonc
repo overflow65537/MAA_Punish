@@ -1,0 +1,56 @@
+{
+    "森息_超束光效": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [617, 634, 46, 8],
+                "method": 40, "lower": [124, 59, 156], "upper": [156, 255, 255], "count": 221
+            }
+        }
+    },
+    "森息_超束过半": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [617, 622, 12, 11],
+                                "method": 40, "lower": [124, 59, 156], "upper": [156, 255, 255], "count": 22
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [632, 622, 13, 11],
+                                "method": 40, "lower": [124, 59, 156], "upper": [156, 255, 255], "count": 20
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "森息_超束满": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [654, 622, 9, 11],
+                "method": 40, "lower": [124, 59, 156], "upper": [156, 255, 255], "count": 24
+            }
+        }
+    },
+    "森息_超束剩余": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [617, 622, 14, 11],
+                "method": 40, "lower": [124, 59, 156], "upper": [156, 255, 255], "count": 10
+            }
+        }
+    }
+}

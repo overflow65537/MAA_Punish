@@ -76,27 +76,42 @@ class _PickContext(FakeContext):
         self,
         cards: list[dict],
         *,
+        pages: list[list[dict]] | None = None,
         detail_texts: list[str] | None = None,
         tab_box: tuple[int, int, int, int] | None = None,
         tab_boxes: dict[str, tuple[int, int, int, int]] | None = None,
-        end_hit: bool = False,
     ) -> None:
         super().__init__()
         self.cards = cards
+        self.pages = pages
+        self._page_index = 0
         self.detail_texts = detail_texts or []
         self.tab_box = tab_box
         self.tab_boxes = tab_boxes or {}
-        self.end_hit = end_hit
         self.recognition_calls: list[str] = []
         self._power_card: dict | None = None
         self._mastery_card: dict | None = None
 
+    def _current_cards(self) -> list[dict]:
+        if self.pages is None:
+            return self.cards
+        return self.pages[min(self._page_index, len(self.pages) - 1)]
+
+    def run_action(self, entry, pipeline_override=None):
+        if self.pages is not None:
+            if entry == "滑动_选人":
+                self._page_index += 1
+            elif entry == "反向滑动_选人":
+                self._page_index = max(0, self._page_index - 1)
+        return super().run_action(entry, pipeline_override)
+
     def run_recognition(self, entry, image=None, pipeline_override=None):
         self.recognition_calls.append(entry)
+        cards = self._current_cards()
         if entry == "识别角色":
             template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
             wanted = set(template) if isinstance(template, (list, tuple)) else {template}
-            hits = [c for c in self.cards if wanted & set(c["template"])]
+            hits = [c for c in cards if wanted & set(c["template"])]
             # loose=True 的卡只出现在 all_results（框架 0.5 收集线以上、节点阈值以下）
             solid = [
                 FakeBestResult(box=c["box"], score=c.get("score", 0.9))
@@ -113,12 +128,12 @@ class _PickContext(FakeContext):
             return result
         if entry == "识别试用角色":
             roi = tuple(pipeline_override["识别试用角色"]["recognition"]["param"]["roi"])
-            hit = any(c["trial"] and tuple(c["box"]) == roi for c in self.cards)
+            hit = any(c["trial"] and tuple(c["box"]) == roi for c in cards)
             return _result([FakeBestResult(box=(0, 0, 1, 1))] if hit else [])
         if entry == "识别战斗参数":
             # ROI 是卡片框放宽后的区域，左上角仍对齐卡片
             roi = tuple(pipeline_override["识别战斗参数"]["recognition"]["param"]["roi"])
-            for card in self.cards:
+            for card in cards:
                 if tuple(card["box"])[:2] == roi[:2] and card.get("power") is not None:
                     self._power_card = card
                     return _result(
@@ -134,7 +149,7 @@ class _PickContext(FakeContext):
             return _result([])
         if entry == "识别精通标签":
             roi = tuple(pipeline_override["识别精通标签"]["recognition"]["param"]["roi"])
-            for card in self.cards:
+            for card in cards:
                 if tuple(card["box"])[:2] == roi[:2]:
                     self._mastery_card = card
                     return _result([FakeBestResult(box=card["box"], text="精通等级")])
@@ -148,8 +163,6 @@ class _PickContext(FakeContext):
             return _result(
                 [FakeBestResult(box=(0, 0, 1, 1), text=text) for text in self.detail_texts]
             )
-        if entry == "检查到未解锁角色":
-            return _result([FakeBestResult(box=(0, 0, 1, 1))] if self.end_hit else [])
         if entry.startswith("打开"):
             box = self.tab_boxes.get(entry, self.tab_box)
             if box:
@@ -255,7 +268,14 @@ class TestPickByName:
 
 class TestPaging:
     def test_swipes_until_max_pages(self):
-        context = _PickContext([])
+        # 每页内容都在变（有变化），没到底也不能超过 max_pages。
+        context = _PickContext(
+            [],
+            pages=[
+                [_card("里·超刻", OTHER)],
+                [_card("赛琳娜·希声", OTHER)],
+            ],
+        )
 
         RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=2))
 
@@ -263,13 +283,76 @@ class TestPaging:
         assert context.actions.count("滑动_选人") == 4
         assert context.actions.count("反向滑动_选人") == 2
 
-    def test_stops_at_list_end(self):
-        context = _PickContext([], end_hit=True)
+    def test_stops_when_page_does_not_change(self):
+        context = _PickContext([_card("里·超刻", OTHER)])
 
         RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=5))
 
-        # 一上来就是底部（没翻过页）：不往下滑，只回顶再确认一轮
-        assert context.actions == ["反向滑动_选人"]
+        # 第 2 页和第 1 页一样就到底了，不翻满 max_pages；每轮回顶一次。
+        assert context.actions.count("滑动_选人") == 2
+        assert context.actions.count("反向滑动_选人") == 1
+
+    def test_stops_after_two_empty_pages(self):
+        context = _PickContext([])
+
+        RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=5))
+
+        assert context.actions.count("滑动_选人") == 2
+        assert context.actions.count("反向滑动_选人") == 1
+
+    def test_different_names_at_same_box_are_not_bottom(self):
+        """卡框位置相同但角色不同 = 换页了，不能只看框就误判到底。"""
+        context = _PickContext(
+            [],
+            pages=[
+                [_card("里·超刻", OWNED)],
+                [_card("赛琳娜·希声", OWNED)],
+            ],
+        )
+
+        RolePicker(context, ROLES).pick(PickRequest("露西亚·逆冕", max_pages=5))
+
+        assert context.actions.count("滑动_选人") == 4
+        assert context.actions.count("反向滑动_选人") == 2
+
+    def test_finds_target_on_later_page(self):
+        context = _PickContext(
+            [],
+            pages=[
+                [_card("里·超刻", OTHER)],
+                [_card("露西亚·逆冕", OWNED)],
+            ],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", max_pages=5)
+        )
+
+        assert result.ok is True
+        assert context.actions.count("滑动_选人") == 1
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_stops_immediately_when_target_cage_is_zero(self, monkeypatch):
+        """目标卡看到了但次数为 0：直接失败，不再翻页/回顶。"""
+        from action.basics.selection.cage_bar import CageReading
+        import action.basics.selection.pick_role as module
+
+        monkeypatch.setattr(
+            module,
+            "measure_cage",
+            lambda image, box: CageReading(count=0, blue=0, track=243),
+        )
+        context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest("露西亚·逆冕", max_pages=16, cage=True)
+        )
+
+        assert result.ok is False
+        assert result.observed == {"露西亚·逆冕": 0}
+        assert context.actions == []
+        assert context.tasker.controller.clicks == []
 
     def test_stopping_signal_aborts(self):
         context = _PickContext([])
@@ -605,7 +688,13 @@ class TestPowerDirection:
 
 class TestOvershoot:
     def test_goes_back_one_page_when_hint_says_up(self, monkeypatch):
-        context = _PickContext([])
+        context = _PickContext(
+            [],
+            pages=[
+                [_card("里·超刻", OWNED)],
+                [_card("赛琳娜·希声", OWNED)],
+            ],
+        )
         picker = RolePicker(context, ROLES)
         hints = iter(["down", "up"])
         monkeypatch.setattr(

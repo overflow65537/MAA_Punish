@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .roi_zone_controller import REFERENCE_ZONE_RECTS
+from .roi_zone_controller import REFERENCE_ZONE_RECTS, zones_for
 
 _PIPELINE_ROOT = (
     Path(__file__).resolve().parents[4] / "resource" / "base" / "pipeline"
@@ -57,6 +57,12 @@ def extract_classify_rect(node: dict[str, Any]) -> list[int] | None:
             ):
                 return [int(v) for v in roi]
 
+            # 复合识别中，引用的节点有自己的偏移。内联区域属于同一区时一起移动。
+            parts = param.get("all_of") or param.get("any_of") or []
+            rects = [extract_classify_rect(part) for part in parts if isinstance(part, dict)]
+            if rects and all(rects) and len({classify_zone_key(r) for r in rects}) == 1:
+                return rects[0]
+
     action = node.get("action")
     if isinstance(action, dict):
         param = action.get("param")
@@ -91,6 +97,10 @@ def classify_zone_key(rect: list[int]) -> str | None:
         px, py = int(rect[0]), int(rect[1])
         for zone_key, zone_rect in REFERENCE_ZONE_RECTS.items():
             if point_in_rect(px, py, expand_rect(zone_rect, POINT_ZONE_MARGIN)):
+                return zone_key
+        # 触控布局的第八格在 PC 参考区以外。
+        for zone_key, _, zone_rect in zones_for("adb"):
+            if point_in_rect(px, py, zone_rect):
                 return zone_key
         return None
 
@@ -161,12 +171,12 @@ def classify_zone_key(rect: list[int]) -> str | None:
     return best_key
 
 
-def load_combat_pipeline_nodes() -> dict[str, dict[str, Any]]:
+def _load_nodes(directory: Path) -> dict[str, dict[str, Any]]:
     nodes: dict[str, dict[str, Any]] = {}
-    if not COMBAT_PIPELINE_DIR.is_dir():
+    if not directory.is_dir():
         return nodes
 
-    for path in COMBAT_PIPELINE_DIR.rglob("*"):
+    for path in directory.rglob("*"):
         if path.suffix not in {".json", ".jsonc"}:
             continue
         text = re.sub(r"//.*", "", path.read_text(encoding="utf-8"))
@@ -179,6 +189,15 @@ def load_combat_pipeline_nodes() -> dict[str, dict[str, Any]]:
         for name, node in data.items():
             if isinstance(node, dict):
                 nodes[name] = node
+    return nodes
+
+
+def load_combat_pipeline_nodes() -> dict[str, dict[str, Any]]:
+    nodes = _load_nodes(COMBAT_PIPELINE_DIR)
+    # 有些状态在基础资源中只引用已有节点，覆盖资源才指定实际识别区域。
+    for name, node in _load_nodes(_PIPELINE_ROOT.parents[1] / "pgr_win32/pipeline/Auto_Battle").items():
+        if name in nodes and extract_classify_rect(nodes[name]) is None and extract_classify_rect(node):
+            nodes[name] = node
     return nodes
 
 

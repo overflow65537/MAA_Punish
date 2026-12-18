@@ -471,10 +471,21 @@ ROLE_ACTIONS = {
         ],
         "attack_template": ["自定义战斗/通用/太刀.png"],
     },
+    "阿德莱德·破渊": {
+        "name": "破渊",
+        "type": "Support",
+        "cls_name": "Anabasis",
+        "metadata": {
+            "dark": 100,
+            "generation": 3,
+        },
+        "template": ["人物索引/阿德莱德/破渊/破渊.png"],
+        "attack_template": ["自定义战斗/阿德莱德/破渊/破渊.png"],
+    },
     "21号·森息": {
         "name": "森息",
         "type": "Support",
-        "cls_name": "GeneralFight",
+        "cls_name": "Feral",
         "metadata": {
             "lightning": 100,
             "generation": 0,
@@ -482,6 +493,12 @@ ROLE_ACTIONS = {
         "template": [
             "人物索引/21号/森息/森息.png",
             "人物索引/21号/森息/森息_终解.png",
+            "人物索引/21号/森息/矩阵_森息.png",
+            "人物索引/21号/森息/矩阵_森息_终解.png",
+            "人物索引/21号/森息/矩阵队伍_森息.png",
+            "人物索引/21号/森息/矩阵队伍_森息_终解.png",
+            "人物索引/21号/森息/肉鸽4_森息.png",
+            "人物索引/21号/森息/肉鸽4_森息_终解.png",
         ],
         "attack_template": ["自定义战斗/21号/森息/森息.png"],
     },
@@ -558,7 +575,7 @@ ROLE_ACTIONS = {
     "万事·明晰梦": {
         "name": "明晰梦",
         "type": "Tank",
-        "cls_name": "GeneralFight",
+        "cls_name": "LucidDreamer",
         "metadata": {
             "ice": 100,
             "generation": 0,
@@ -567,6 +584,12 @@ ROLE_ACTIONS = {
             "人物索引/万事/明晰梦/明晰梦.png",
             "人物索引/万事/明晰梦/明晰梦_冥土渡魂.png",
             "人物索引/万事/明晰梦/明晰梦_终解.png",
+            "人物索引/万事/明晰梦/矩阵_明晰梦.png",
+            "人物索引/万事/明晰梦/矩阵_明晰梦_冥土渡魂.png",
+            "人物索引/万事/明晰梦/矩阵_明晰梦_终解.png",
+            "人物索引/万事/明晰梦/矩阵队伍_明晰梦.png",
+            "人物索引/万事/明晰梦/矩阵队伍_明晰梦_冥土渡魂.png",
+            "人物索引/万事/明晰梦/矩阵队伍_明晰梦_终解.png",
         ],
         "attack_template": ["自定义战斗/万事/明晰梦/明晰梦.png"],
     },

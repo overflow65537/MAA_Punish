@@ -7,6 +7,8 @@
         "next": [
             // UID 是基础能力：入口 next 首位接一下，读完 JumpBack 回来继续跑本任务
             "[JumpBack]检查UID",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "活动未开启",
             "[JumpBack]覆盖布局菜单",
             "[JumpBack]成员整备",
@@ -150,7 +152,9 @@
         },
         "rate_limit": 0,
         "next": [
+            "[JumpBack]历战_对刀",
             "[JumpBack]战斗中",
+            "战斗中_布局错误",
             "[JumpBack]确定",
             "[JumpBack]开始挑战_点击丢失",
             "结算",
@@ -209,6 +213,24 @@
             "time": 500,
             "timeout": 2000
         }
+    },
+    "历战_对刀": {
+        "enabled": false,
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "ClashPrompt"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 80,
+        "rate_limit": 0
     },
     "战斗失败_历战": {
         "recognition": {

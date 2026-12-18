@@ -42,6 +42,7 @@ from action.combat.core.role import (
 )
 from action.combat.core.role_detect import is_dodge_button_visible
 from action.combat.core.role_factory import create_role
+from action.combat.core.opening_switch import keep_main_only, opening_switch_to_red
 from action.combat.core.switch import attempt_switch_to_color
 from action.combat.core.team import TEAM_COLORS, TeamSnapshot
 from action.combat.search import EnemySearcher
@@ -246,6 +247,9 @@ class CombatTask:
         else:
             self.logger.debug("敌方血条参与退战判定（ENEMY_AXIS_ENABLED=True）")
 
+        # 队友首发时先切到红位（主角色），之后照旧单人作战；开关见 core/opening_switch.py
+        self._opening_switched = opening_switch_to_red(self.context, self.logger)
+
         if not self.load_team():
             self.out_of_combat_reason = "team_detect_failed"
             self.combat_end()
@@ -264,6 +268,9 @@ class CombatTask:
                 if exit_reason:
                     self.out_of_combat_reason = exit_reason
                     break
+
+                if self._handle_clash():
+                    continue
 
                 # 进战先照常打；本场一直没见血条且攒满窗口 → 停手搜敌，搜到接着打。
                 if self._should_search_enemy():
@@ -348,6 +355,10 @@ class CombatTask:
     def load_team(self) -> bool:
         """进战组队：只认战前名单，零截屏零模板匹配。"""
         snapshot = self.combat_check.detect_team(self.context, self)
+        # 队友首发：名单只留红位，队友不进战斗名单（见 opening_switch.keep_main_only）
+        snapshot = keep_main_only(
+            self.context, snapshot, getattr(self, "_opening_switched", None), self.logger
+        )
         if snapshot is None:
             self.logger.warning("队伍信息缺失")
             return False
@@ -490,7 +501,7 @@ class CombatTask:
             resolve_role_name(target_cls),
             target_color,
         )
-        if self.switch_to_color(target_color, attacker=requester):
+        if self.switch_to_color(target_color, attacker=requester, selection_frame=self.frame):
             requester.reset_state()
             requester.on_switch_succeeded()
             return True
@@ -552,7 +563,9 @@ class CombatTask:
             self.field_stay_cooldown_remaining(),
         )
 
-    def switch_to_color(self, color: str, *, attacker: BaseRole | None = None) -> bool:
+    def switch_to_color(
+        self, color: str, *, attacker: BaseRole | None = None, selection_frame: Any = None
+    ) -> bool:
         """
         按色位切人：须先识别到目标 QTE，再盲发「攻击 + 换人」直到切换成功或超时。
 
@@ -623,6 +636,7 @@ class CombatTask:
             self.context,
             target,
             target_cls,
+            selection_frame=selection_frame,
             attacker_callback=attacker_cb,
             verify_timeout=verify_timeout,
             poll_interval=self.SWITCH_VERIFY_POLL,
@@ -832,6 +846,26 @@ class CombatTask:
                 )
             return ""
         return ui_reason
+
+    def _handle_clash(self) -> bool:
+        """对刀期间只按当前帧的提示点击，下一帧重新判断。"""
+        # 对刀时暂停图标仍可能可见，不能用战斗界面是否消失来判断。
+        if self.frame is None:
+            return False
+        node = "历战_对刀"
+        if not (self.context.get_node_data(node) or {}).get("enabled"):
+            return False
+        result = self.context.run_recognition(node, self.frame)
+        if not result or not result.hit or not result.best_result or self._should_stop():
+            return False
+        action = self.context.run_action(node, box=result.best_result.box)
+        if not action or not action.success:
+            return False
+        now = time.monotonic()
+        self._last_in_combat_time = now
+        if self._enemy_last_seen is not None:
+            self._enemy_last_seen = now
+        return True
 
     def _should_search_enemy(self) -> bool:
         """本场一直没见到敌方血条、且攒满确认窗口 → 该停手搜敌了。

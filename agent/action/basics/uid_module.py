@@ -7,7 +7,7 @@ UID 是**基础能力**，不是某个任务的私有流程：
   （见 ``uid_cache.py``）。加一个消费方不需要改这个模块。
 - **入口**：``检查UID`` 由消费任务自己在入口节点的 ``next`` 首位用
   ``[JumpBack]检查UID`` 接入，跑完自动退回原任务继续。开关由 pipeline 里的
-  ``ResPPOverride`` 打在 resource 上，不在 Python 里判断。
+  ``Override``（``"resource": true``）打在 Resource 上，不在 Python 里判断。
 - **一次运行只读一次**：命中后入口节点 ``enabled: false``，本次运行后续任务的
   next 扫描会跳过它；队列结束（``MaaTaskerPostStop``）由
   ``sink/uid_module_reset.py`` 复位（清数据 + 重开入口）。

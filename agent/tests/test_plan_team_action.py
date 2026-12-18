@@ -172,7 +172,7 @@ class TestRun:
     def test_need_cage_follows_selection_node_cage(self, tmp_path, monkeypatch):
         """节点 attach 默认是 need_cage:false，不能把默认值当成"用户不想过滤"。
 
-        囚笼把 ``cage`` 写在选人节点上（区域节点 PPOverride），计划阶段要跟随它。
+        囚笼把 ``cage`` 写在选人节点上（区域节点 Override），计划阶段要跟随它。
         """
         path = _patch_cache(monkeypatch, tmp_path / "box_cache.json")
         save(path, _cache_with([Card(R_NAME, cage=0), Card(Y_NAME, cage=3)]))

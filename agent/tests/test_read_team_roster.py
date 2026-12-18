@@ -7,7 +7,7 @@
 - 读名字沿用旧 IdentifyRoles 的老办法：一张卡一条 ROI，各读一次，三条共用一次截图；
 - 三张卡横排 = 左蓝(B) / 中红(R) / 右黄(Y)，缺位留空；
 - 读取编队是权威：读到角色名就写入，哪怕与旧值不同（肉鸽局内换人靠这条跟上）；
-- 一个都没认出 → 不改名单，只告警（框架退回缺省值/通用作战）；
+- 窗口里一个都没认出 → 不改名单，返回失败，交给已有节点恢复；
 - 任何异常都不许往上抛：读不到编队是正常结局，不能把任务链打断。
 """
 
@@ -159,13 +159,11 @@ class TestSlotsFromPositions:
             "Y": "",
         }
 
-    def test_single_name_outside_red_slot_falls_back_to_red(self):
-        # 唯一成员必然是首发红色，位置映射成其它色位时兜底回 R
-        assert slots_from_positions({"pos1": R_NAME}) == {
-            "R": R_NAME,
-            "B": "",
-            "Y": "",
-        }
+    @pytest.mark.parametrize(("pos", "color"), [("pos1", "B"), ("pos3", "Y")])
+    def test_single_side_name_stays_in_its_slot(self, pos, color):
+        slots = slots_from_positions({pos: B_NAME})
+        assert slots[color] == B_NAME
+        assert slots["R"] == ""
 
     def test_unknown_position_is_ignored(self):
         assert slots_from_positions({"pos9": R_NAME, "pos2": Y_NAME}) == {
@@ -205,6 +203,18 @@ class TestRunSuccess:
         _run(context)
 
         assert _slots(context) == {"R": R_CLS, "B": "", "Y": ""}
+
+    @pytest.mark.parametrize("color", ["B", "Y"])
+    def test_only_one_teammate_read_does_not_replace_red(self, color):
+        context = _context((B_NAME, None, None) if color == "B" else (None, None, Y_NAME))
+        context.node_data[TEAM_ROSTER_NODE] = {
+            "attach": {"R": R_CLS, "names": {"R": R_NAME}}
+        }
+
+        assert _run(context).success is True
+        assert _slots(context)["R"] == R_CLS
+        assert _attach(context)["names"]["R"] == R_NAME
+        assert _slots(context)[color] == (B_CLS if color == "B" else Y_CLS)
 
     def test_reads_three_rois_from_one_screencap(self):
         """三条 ROI 各读一次，但只截一次图（三张卡必须来自同一帧）。"""
@@ -262,15 +272,14 @@ class TestRunSuccess:
 
 class TestRunKeepsNodeOnFailure:
     def test_empty_window_reads_but_writes_nothing(self):
-        """窗口开着但一个名字都没读到（空位/全是干扰字）：只告警，不碰节点。"""
         context = _context((None, None, None))
+        previous = {"attach": {"R": R_CLS, "names": {"R": R_NAME}}}
+        context.node_data[TEAM_ROSTER_NODE] = previous
 
-        result = _run(context)
-
-        assert result.success is True
-        assert context.get_node_data(TEAM_ROSTER_NODE) is None
-        assert context.tasker.controller.clicks == [], "读数不该再自己点按钮"
-        assert context.tasks, "失败要弹一条告警（走 focus 通道）"
+        assert _run(context).success is False
+        assert context.get_node_data(TEAM_ROSTER_NODE) == previous
+        assert context.tasker.controller.clicks == []
+        assert context.tasks == []
 
     def test_red_missing_keeps_teammates_with_generic_placeholder(self):
         """中卡认不出＝不知道在场上的是谁，红位占位通用作战，但队友不丢。"""
@@ -296,7 +305,7 @@ class TestRunNeverRaises:
 
         result = _run(context)
 
-        assert result.success is True
+        assert result.success is False
         assert TEAM_ROSTER_NODE not in context.node_data
 
     def test_pipeline_node_names_match_constants(self):
@@ -317,7 +326,7 @@ class TestRunNeverRaises:
 
         result = _run(context)
 
-        assert result.success is True
+        assert result.success is False
 
 
 class TestPipelineChainWiring:
@@ -380,9 +389,15 @@ class TestPipelineChainWiring:
     def test_gate_enters_its_own_chain(self, relative, gate, entry):
         nodes = _pipeline_nodes(relative)
 
-        assert nodes[gate]["next"][0] == entry, (
-            f"{relative} 的 {gate} 还没挂上自己那条读编队链"
-        )
+        if entry in ("点击更换_战区", "点击更换_速通"):
+            setup = entry.replace("点击更换", "设置红位首发")
+            assert nodes[gate]["next"][:2] == [setup, entry]
+            node = _pipeline_nodes("Auto_Battle/Team_Roster.jsonc")[setup]
+            assert node["recognition"]["param"]["all_of"] == ["清除队伍", entry]
+            assert node["action"] == {"type": "Click"}
+            assert node["next"] == [entry]
+        else:
+            assert nodes[gate]["next"][0] == entry
         assert "anchor" not in nodes[gate], "门节点不写 anchor，入口靠 next 区分"
 
 
@@ -589,7 +604,7 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context)
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "一个都没认出来要播报"
 
     def test_existing_value_is_overwritten_by_read(self, monkeypatch):
@@ -622,7 +637,7 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context, {"threshold": 0.5})
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "分数不够要播报"
 
     def test_close_scores_are_rejected(self, monkeypatch):
@@ -636,8 +651,41 @@ class TestSlotsMode:
         result = _run_slots(monkeypatch, context, {"threshold": 0.5, "margin": 0.05})
 
         assert result.success is True
-        assert TEAM_ROSTER_NODE not in context.node_data
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
         assert context.tasks, "最高分和次优太接近要播报"
+
+    def test_no_match_drops_stale_role_to_generic(self, monkeypatch):
+        """认不出就按通用作战，不能沿用上一局读到的角色（#249）。"""
+        context = _slot_context([make_miss(), make_miss()])
+        context.node_data[TEAM_ROSTER_NODE] = {
+            "attach": {
+                "R": "Pyroath",
+                "B": "Spectre",
+                "Y": "",
+                "names": {"R": "露西亚·誓焰", "B": "布偶熊·骇影", "Y": ""},
+            }
+        }
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
+        assert _attach(context)["names"] == {"R": "", "B": "", "Y": ""}
+
+    def test_exception_also_falls_back_to_generic(self, monkeypatch):
+        """矩阵页没有关窗分支，异常时也按通用作战继续，同样清掉旧角色。"""
+        class BoomController:
+            def post_screencap(self):
+                raise RuntimeError("截图失败")
+
+        context = FakeContext()
+        context.tasker.controller = BoomController()  # type: ignore[assignment]
+        context.node_data[TEAM_ROSTER_NODE] = {"attach": {"R": "Pyroath", "B": "", "Y": ""}}
+
+        result = _run_slots(monkeypatch, context)
+
+        assert result.success is True
+        assert _slots(context) == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
 
     def test_score_picked_by_margin(self, monkeypatch):
         context = _slot_context(
