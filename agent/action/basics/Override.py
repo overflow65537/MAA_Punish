@@ -10,7 +10,7 @@ OCR 名单、把某张卡的识别阈值改掉），而这些差异写不进静�
 - **任务级**（默认）：``context.override_pipeline``，patch 随任务一起消失。任务里
   「这次跑要特别处理」的差异都走它。
 - **Resource 级**（``"resource": true``）：``tasker.resource.override_pipeline``，
-  改的是 Resource 本身，**后续任务都看得见**，只有队列结束时的 sink 复位才能收回来
+  改的是 Resource 本身，**后续任务都看得见**，只有任务流开始/停止时的 sink 复位才能收回来
   （见 ``agent/sink/uid_module_reset.py``）。只给「一次运行只做一次」这类跨任务状态用。
 
 顺带说清一个容易踩的坑：interface 里的 ``task.pipeline_override`` 是 Resource 级的，
