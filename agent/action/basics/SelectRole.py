@@ -27,7 +27,7 @@ from typing import Any
 from action.basics.selection import cache as box_cache
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
-from action.basics.selection.params import normalize_pick, resolve_params
+from action.basics.selection.params import attach_of, normalize_pick, resolve_params
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
     MAX_POWER,
@@ -96,6 +96,8 @@ class SelectRole(CustomAction):
     @guarded
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = resolve_params(context, argv)
+        if params.get("skip"):
+            return CustomAction.RunResult(success=self._skip_picked(context, params))
         target = normalize_pick(params.get("pick"))
         if not target:
             _log().error("SelectRole: pick 为空（节点 %s）", getattr(argv, "node_name", "?"))
@@ -114,6 +116,18 @@ class SelectRole(CustomAction):
             _log().error("SelectRole: %s", exc)
             return CustomAction.RunResult(success=False)
 
+        # 本轮已经因「挑战角色耐力不足」被打回的角色：@weight 重选时跳过它们
+        tried = params.get("tried")
+        if isinstance(tried, str):
+            tried = [tried]
+        excluded = tuple(
+            name
+            for name in (
+                base_name(str(item)) if isinstance(item, str) else ""
+                for item in (tried or [])
+            )
+            if name
+        )
         request = PickRequest(
             target=target,
             element=element,
@@ -124,14 +138,16 @@ class SelectRole(CustomAction):
             matrix_fallback=bool(params.get("matrix_fallback", False)),
             rogue4=bool(params.get("rogue4", False)),
             cage=bool(params.get("cage", False)),
+            excluded=excluded,
         )
         _log().info(
-            "SelectRole: 开始选人 node=%s target=%r element=%r allow_trial=%s max_pages=%d",
+            "SelectRole: 开始选人 node=%s target=%r element=%r allow_trial=%s max_pages=%d excluded=%s",
             getattr(argv, "node_name", "?"),
             request.target,
             request.element,
             request.allow_trial,
             request.max_pages,
+            "、".join(excluded) or "-",
         )
         result = RolePicker(context, ROLE_ACTIONS, _log()).pick(request)
         if result.ok:
@@ -151,6 +167,56 @@ class SelectRole(CustomAction):
         # 失败时也要回写：预检读到的 0 正是把"缓存说还有、实际已用完"纠回来的实测值。
         self._writeback_cage(context, params, result)
         return CustomAction.RunResult(success=result.ok)
+
+    @staticmethod
+    def _skip_picked(context: Any, params: dict[str, Any]) -> bool:
+        """放弃刚选中的角色：记为已试过，让下一次 @weight 选别人。
+
+        ``max_tries`` 兜底，换到头仍不行就返回 False，由 pipeline 的 on_error 收场。
+        """
+        source = str(params.get("source") or "选择角色程序").strip()
+        source_attach = attach_of(context, source)
+        picked = base_name(str(source_attach.get("picked") or ""))
+        if not picked:
+            _log().warning("SelectRole: %s 没有记录刚选中的角色，无法放弃", source)
+            return False
+
+        raw = source_attach.get("tried")
+        tried = [
+            base_name(item)
+            for item in (raw if isinstance(raw, (list, tuple)) else [])
+            if isinstance(item, str) and base_name(item)
+        ]
+        tries = int(source_attach.get("tries") or 0)
+        max_tries = int(params.get("max_tries", 2) or 2)
+        if tries >= max_tries:
+            _log().warning(
+                "SelectRole: 已放弃过 %d 个角色，不再重选（tried=%s）",
+                tries,
+                "、".join(tried) or "-",
+            )
+            return False
+
+        if picked not in tried:
+            tried.append(picked)
+        context.override_pipeline(
+            {
+                source: {
+                    "attach": {
+                        "picked": "",
+                        "tried": tried,
+                        "tries": tries + 1,
+                    }
+                }
+            }
+        )
+        _log().info(
+            "SelectRole: 放弃当前角色 %s（耐力不足），第 %d 次重选（tried=%s）",
+            picked,
+            tries + 1,
+            "、".join(tried),
+        )
+        return True
 
     @staticmethod
     def _writeback_cage(context: Any, params: dict[str, Any], result: PickResult) -> None:
