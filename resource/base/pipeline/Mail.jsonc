@@ -4,6 +4,7 @@
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "领取全部",
+            "[JumpBack]打开主页面菜单",
             "[JumpBack]打开邮件",
             "[JumpBack]意外点击_主界面"
         ]
@@ -34,10 +35,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    81,
-                    397,
-                    235,
-                    119
+                    922,
+                    195,
+                    346,
+                    285
                 ],
                 "expected": "邮件"
             }
@@ -46,5 +47,24 @@
             "type": "Click"
         },
         "post_delay": 1000
+    },
+    "打开主页面菜单": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "主界面_战斗节点"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    1204,
+                    459
+                ]
+            }
+        }
     }
 }
