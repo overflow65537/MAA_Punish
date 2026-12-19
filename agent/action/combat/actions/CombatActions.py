@@ -535,6 +535,18 @@ class CombatActions:
         energy_result = self._run_recognition("技能_能量条", "技能_能量条", image)
         return bool(energy_result and energy_result.hit)
 
+    def _layout_left_dx(self) -> int:
+        """当前战斗布局的左侧 HUD 偏移（无战斗上下文/标准布局时为 0）。"""
+        combat = self._combat_task()
+        layout = getattr(combat, "layout_offsets", None)
+        return int(getattr(layout, "left_dx", 0) or 0)
+
+    def hud_right_dx(self) -> int:
+        """当前战斗布局的右侧 HUD 横向偏移（避让布局为负，标准布局为 0）。"""
+        combat = self._combat_task()
+        layout = getattr(combat, "layout_offsets", None)
+        return int(getattr(layout, "right_dx", 0) or 0)
+
     def _ball_layout(self, image: Any) -> VisionConfig:
         """每场复用布局给出的球栏位置，逐槽、列投影和模板共用同一偏移。"""
         if self._ball_config is None:
@@ -691,7 +703,7 @@ class CombatActions:
             ball_sequence=tuple(sequence),
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
-            energy_value=energy_bar_value(image),
+            energy_value=energy_bar_value(image, offset=self._layout_left_dx()),
             current_color=getattr(role, "color", "R"),
             current_cls=getattr(role, "cls_name", ""),
         )

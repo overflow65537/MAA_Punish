@@ -32,6 +32,11 @@ from typing import TYPE_CHECKING, Any
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
+from action.combat.core.layout import (
+    BattleLayout,
+    apply_battle_layout,
+    detect_battle_layout,
+)
 from action.combat.core.notify import notify
 from action.combat.core.provider import BaseCombatCheck
 from action.combat.core.role import (
@@ -199,6 +204,8 @@ class CombatTask:
         self._searching = False
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
+        # 进战首帧量到的战斗 HUD 横向布局偏移（标准布局为 0）
+        self.layout_offsets = BattleLayout()
 
         self.team: TeamSnapshot | None = None
         self.roles: dict[str, BaseRole] = {}
@@ -238,6 +245,7 @@ class CombatTask:
         self._last_in_combat_time = time.monotonic()
         self.combat_ui_visible = True
         self.logger.info("进入战斗")
+        self._apply_combat_layout()
         self._combat_started_at = time.monotonic()
         self.telemetry.reset(now=self._combat_started_at)
         if not self.enemy_axis_enabled:
@@ -300,6 +308,30 @@ class CombatTask:
                 self._sleep_check()
         finally:
             self.combat_end()
+
+    def _apply_combat_layout(self) -> None:
+        """异形屏避让 / 新界面：按首帧量到的偏移平移战斗识别区与触点。
+
+        标准布局偏移为 0，不会写任何覆盖；已有用户缓存布局（非零偏移）时
+        除暂停键与左上 HUD 外不再覆盖，避免打架。
+        """
+        try:
+            layout = detect_battle_layout(self.context, self.frame)
+        except Exception:  # noqa: BLE001 - 检测失败按标准布局继续，不中断战斗
+            self.logger.exception("战斗布局检测失败，按标准布局处理")
+            return
+        self.layout_offsets = layout
+        if not layout.shifted:
+            return
+        self.logger.info(
+            "战斗布局偏移: 右侧 %+dpx / 左侧 %+dpx（异形屏避让或新界面）",
+            layout.right_dx,
+            layout.left_dx,
+        )
+        try:
+            apply_battle_layout(self.context, layout)
+        except Exception:  # noqa: BLE001 - 覆盖失败不影响标准布局流程
+            self.logger.exception("战斗布局偏移覆盖失败")
 
     def perform(self) -> None:
         """dispatch 当前角色 do_perform。"""

@@ -23,18 +23,22 @@ _BAR_X0, _BAR_LEN = 15, 243
 ENERGY_MAX = 120
 
 
-def energy_bar_value(image) -> int:
+def energy_bar_value(image, *, offset: int = 0) -> int:
     """读取必杀能量条数值（0~120）。
 
     收紧阈值（H 85~130、S≥150、V≥180）以避开背景蓝色污染；
     形态切换后（潜梦）该条会被权杖条替代，读数不可信——调用方需按形态判别。
+
+    :param offset: 左上 HUD 横向偏移（异形屏避让/新界面下整条右移，如 +45）
     """
     if image is None:
         return 0
     hsv = bgr_to_hsv(image)
     if hsv.ndim != 3 or hsv.shape[2] != 3 or hsv.size == 0:
         return 0
-    roi = hsv[_ROI_Y0:_ROI_Y1, _ROI_X0:_ROI_X1]
+    x0, x1 = _ROI_X0 + offset, _ROI_X1 + offset
+    left, right_bound = max(0, x0), min(hsv.shape[1], x1)
+    roi = hsv[_ROI_Y0:_ROI_Y1, left:right_bound]
     if roi.size == 0:
         return 0
     mask = (
@@ -46,6 +50,6 @@ def energy_bar_value(image) -> int:
     cols = np.nonzero(mask.sum(axis=0))[0]
     if not len(cols):
         return 0
-    right = int(cols.max()) + _ROI_X0
-    value = int(round((right - _BAR_X0) / _BAR_LEN * ENERGY_MAX))
+    right = int(cols.max()) + left
+    value = int(round((right - (_BAR_X0 + offset)) / _BAR_LEN * ENERGY_MAX))
     return max(0, min(ENERGY_MAX, value))
