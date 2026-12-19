@@ -14,9 +14,9 @@
 （< 100%）的章节，返回章节标题框供 Pipeline 点击（不点 0% 文本）。已勾选章节取
 ``自动主线.attach``，和 ``MainStoryChapterSelect`` 的收窄逻辑保持一致。
 
-卡面 4 种布局（进度在卡片右上角 / 左上角）：
+卡面布局（进度在卡片右上角 / 左上角）：
 
-- 主章节：序章 ~ 40 → 右上角；41 及以后（41~47）→ 左上角；
+- 主章节：序章 ~ 41 → 右上角；42 及以后（42~47）→ 左上角；
 - ER 章节：ER15 及之前 → 右上角；ER16 及以后 → 左上角。
 """
 
@@ -41,23 +41,25 @@ CHAPTER_OCR_NODE = "检查需要进入的关卡_章节名"
 PERCENT_OCR_NODE = "MainStoryUnfinishedChapter_Percent"
 PERCENT_EXPECTED = r"^(?:100|[0-9]|[1-9]\d)%$"
 
-# 主章节 41 起、ER16 起进度在左上角；其之前（序章~40 / ER15 及之前）在右上角。
-# 若游戏后续改版，只改这两个阈值；41 若实际在右上，把 MAIN_LEFT_FROM 改成 42。
-MAIN_LEFT_FROM = 41
+# 主章节 42 起、ER16 起进度在左上角；其之前（序章~41 / ER15 及之前）在右上角。
+# 41（长路归航）实测进度仍在右上角，42（歧海循光）起才移到左上角。
+MAIN_LEFT_FROM = 42
 ER_LEFT_FROM = 16
 
-# 进度框的本地 ROI，相对章节标题框（1280x720 坐标，来自实机截图）：
-#   右上角布局：标题右缘外 70..220，标题顶上方 300..20；
-#   左上角布局：标题左缘外 150..10，标题顶上方 300..160。
-# 标题框左/右端、卡片高度不同的卡（大卡 36 / 小卡 ER13）都要覆盖到。
+# 进度框的本地 ROI，相对章节标题框**中心**（1280x720 坐标，来自实机截图）。
+# 百分比徽标固定在卡片上，不随标题文字宽窄移动：标题越长，标题右缘离徽标越近
+# （37「眠于厄寐之境」标题右缘外只有 ~14px，旧的右缘外 70 起会把徽标裁掉）。
+#   右上角布局：标题中心右 70..230，标题顶上方 270..20；
+#   左上角布局：标题中心左 230..70，标题顶上方 270..150。
+# 顶部 270 的起点同时避开左上分组标题（如「命途 0%」）的百分比。
 _RIGHT_DX = 70
-_RIGHT_W = 150
-_RIGHT_DY = -300
-_RIGHT_H = 280
-_LEFT_DX = -150
-_LEFT_W = 140
-_LEFT_DY = -300
-_LEFT_H = 140
+_RIGHT_W = 160
+_RIGHT_DY = -270
+_RIGHT_H = 250
+_LEFT_DX = -230
+_LEFT_W = 160
+_LEFT_DY = -270
+_LEFT_H = 120
 
 _MAIN_KEY = re.compile(r"^(\d+)_")
 _ER_KEY = re.compile(r"^ER(\d+)_")
@@ -100,10 +102,21 @@ def progress_roi(
 ) -> tuple[int, int, int, int] | None:
     """按标题框和卡面布局算进度框的本地 ROI，并裁到画面内。"""
     x, y, w, _ = title_box
+    center_x = x + w // 2
     if side == "left":
-        rx, ry, rw, rh = x + _LEFT_DX, y + _LEFT_DY, _LEFT_W, _LEFT_H
+        rx, ry, rw, rh = (
+            center_x + _LEFT_DX,
+            y + _LEFT_DY,
+            _LEFT_W,
+            _LEFT_H,
+        )
     else:
-        rx, ry, rw, rh = x + w + _RIGHT_DX, y + _RIGHT_DY, _RIGHT_W, _RIGHT_H
+        rx, ry, rw, rh = (
+            center_x + _RIGHT_DX,
+            y + _RIGHT_DY,
+            _RIGHT_W,
+            _RIGHT_H,
+        )
 
     width, height = image_size
     x1, y1 = max(0, rx), max(0, ry)
