@@ -59,6 +59,9 @@ WEIGHT_PER_ATTRIBUTE = 60
 WEIGHT_PER_POWER = 0.1
 
 FALLBACK_PAGES = 3
+# 切属性页的点击偶尔会被吞，列表停在别的页：同一角色最多切 2 次，再不行换一个角色，一共 2 个。
+FALLBACK_TAB_TRIES = 2
+FALLBACK_ROLE_TRIES = 2
 SWIPE_ACTION = "滑动_选人"
 SWIPE_BACK_ACTION = "反向滑动_选人"
 SWIPE_BEGIN = (150, 580)
@@ -74,6 +77,12 @@ MAX_ROUNDS = 2
 PAGE_SETTLE_TRIES = 3
 PAGE_SETTLE_INTERVAL = 0.35
 IMAGE_DIFF_EPS = 2.0  # 平均像素差小于这个值就当成同一帧
+# 矩阵点卡核对：点完看「矩阵选中框」在不在这张卡上，没点上就重新找卡再点
+SELECTED_NODE = "矩阵选中框"
+MATRIX_CLICK_TRIES = 3  # 第一次 + 重点 2 次
+MATRIX_SELECT_SETTLE = 0.5
+# 选中框左侧两段竖线相对卡面头像框（识别角色的框）的位置：x 往左 12、上沿往上 10、全高约 101
+SELECTED_ROI_OFFSET = (-14, -12, 6, 106)
 # 位置判据（#186）：列表按战力降序，页底卡战力跟目标比大小可知目标在上还是在下
 POWER_TOL = 50  # 战力差小于这个值就认为"同一档"，不判方向（同战力并列很常见）
 MAX_BACK_STEPS = 2  # 一次搜索里最多往回退几页（发现滑过头时）
@@ -475,34 +484,93 @@ class RolePicker:
         if not candidates:
             self.logger.error("PickRole: 没有任何角色带矩阵模板，无法兜底")
             return PickResult(False)
-        chosen = random.choice(candidates)
+        tried: list[str] = []
+        for attempt in range(FALLBACK_ROLE_TRIES):
+            pool = [name for name in candidates if name not in tried] or candidates
+            chosen = random.choice(pool)
+            tried.append(chosen)
+            if self._fallback_find_and_click(request, chosen):
+                return PickResult(True, chosen)
+            if self._stopping():
+                break
+            if attempt + 1 < FALLBACK_ROLE_TRIES:
+                self.logger.warning("PickRole: 兜底没找到 %s，换一个角色再试", chosen)
+        self.logger.warning("PickRole: 兜底也没找到 %s", "、".join(tried))
+        return PickResult(False)
+
+    def _fallback_find_and_click(self, request: PickRequest, chosen: str) -> bool:
+        """切到 ``chosen`` 的属性页翻 FALLBACK_PAGES 页找卡并点；没找到再切一次属性页重找。"""
         role = self.roles.get(chosen) or {}
         element = element_of(role)
         self.logger.info(
             "PickRole: 兜底随机选 %s（属性 %s），切 tab 后按名字找", chosen, element or "-"
         )
-        if element:
-            self._open_element_tab(element)
-        for page in range(FALLBACK_PAGES):
-            image = self._screencap()
-            result = self._pick_by_name(
+        for tab_try in range(FALLBACK_TAB_TRIES if element else 1):
+            if element:
+                if tab_try:
+                    self.logger.info(
+                        "PickRole: 没找到 %s，重新切一次 %s 属性页", chosen, element
+                    )
+                self._open_element_tab(element)
+            for _ in range(FALLBACK_PAGES):
+                image = self._screencap()
+                card = self._fallback_card(image, request, chosen)
+                if card is not None:
+                    box, label = card
+                    self._matrix_click(box, chosen, label == "试用", chosen)
+                    return True
+                if self._stopping():
+                    return False
+                self._swipe_next_page()
+        return False
+
+    def _fallback_card(
+        self, image: Any, request: PickRequest, chosen: str
+    ) -> tuple[Any, str] | None:
+        """本页 ``chosen`` 的卡里挑战斗参数最高的一张；本页没有返回 ``None``。
+
+        本体和试用都算：没练过的本体可能比试用卡弱一截（实测精通 12 的本体 4385，
+        同列表的试用卡 5800 上下），练起来以后又会反过来，所以按战斗参数比。
+        读不到战斗参数的当 0；一样高时按屏幕顺序取前面那张（和原来的行为一致）。
+        """
+        role = self.roles.get(chosen) or {}
+        if not templates_for(role, request.matrix, request.rogue4):
+            return None
+        cards = resolve_cards(
+            self.context,
+            probe_roles(
+                self.context,
+                {chosen: role},
                 image,
-                PickRequest(
-                    target=chosen,
-                    matrix=request.matrix,
-                    allow_trial=request.allow_trial,
-                    max_pages=1,
-                ),
-                require_name=False,
-                match_trial=False,
+                matrix=request.matrix,
+                rogue4=request.rogue4,
+            ),
+            image,
+            logger=self.logger,
+            # 矩阵点完没有详情面板，核对不了身份：只认过了阈值的卡
+            recover_trial=False,
+            require_pair=False,
+        )
+        scored: list[tuple[int, Any, str]] = []
+        for card in cards:
+            if card.trial and not request.allow_trial:
+                continue
+            power = self._read_power(image, card.box)
+            label = "试用" if card.trial else "本体"
+            scored.append((power or 0, card.box, label))
+        if not scored:
+            return None
+        power, box, label = max(scored, key=lambda item: item[0])
+        if len(scored) > 1:
+            self.logger.info(
+                "PickRole: 兜底 %s 本页有 %d 张卡（%s），选战斗参数最高的%s卡 %d",
+                chosen,
+                len(scored),
+                "、".join(f"{lab} {pw}" for pw, _, lab in scored),
+                label,
+                power,
             )
-            if result.ok:
-                return result
-            if self._stopping():
-                break
-            self._swipe_next_page()
-        self.logger.warning("PickRole: 兜底也没找到 %s", chosen)
-        return PickResult(False)
+        return box, label
 
     # -- 读屏 ---------------------------------------------------------
 
@@ -576,8 +644,9 @@ class RolePicker:
         click_x = x + w // 2
         click_y = y + h // 2
         if known_name:
-            self.context.tasker.controller.post_click(click_x, click_y).wait()
-            time.sleep(CLICK_SETTLE)
+            self._matrix_click(
+                box, base_name(known_name), TRIAL_SUFFIX in known_name, known_name
+            )
             self.logger.info(
                 "PickRole: 选中 %s（%s），box=(%d,%d)（卡面识别给出的身份，未读详情面板）",
                 known_name,
@@ -680,6 +749,73 @@ class RolePicker:
         return any(any(token in text for token in wanted) for text in texts)
 
     # -- 动作 ---------------------------------------------------------
+
+    def _matrix_click(self, box: Any, role_key: str, trial: bool, label: str) -> bool:
+        """矩阵点卡：每次点之前等列表停稳、在稳定帧上重新找这张卡，点完核对选中框。
+
+        矩阵右侧没有详情面板可核对；点击被游戏吞掉时，选中框停在切 tab 后默认的第 1 张卡上，
+        上场的就是别人。
+        点不上最多再点 ``MATRIX_CLICK_TRIES - 1`` 次；还不行只记警告、照旧往下走
+        （读编队会按实际上场的人或通用作战打）。返回是否核对到选中。
+        """
+        for attempt in range(MATRIX_CLICK_TRIES):
+            image = self._wait_settled()
+            found = self._find_same_card(image, role_key, trial, box)
+            if found is not None:
+                box = found
+            elif attempt:
+                self.logger.warning("PickRole: 重点 %s 时本页找不到这张卡了", label)
+                return False
+            x, y, w, h = xywh(box)
+            self.context.tasker.controller.post_click(x + w // 2, y + h // 2).wait()
+            time.sleep(MATRIX_SELECT_SETTLE)
+            if self._is_selected(self._screencap(), box):
+                if attempt:
+                    self.logger.info("PickRole: %s 第 %d 次点才点上", label, attempt + 1)
+                return True
+            self.logger.warning(
+                "PickRole: 点了 %s 但选中框不在这张卡上（第 %d 次），box=(%d,%d)",
+                label,
+                attempt + 1,
+                x,
+                y,
+            )
+        return False
+
+    def _find_same_card(
+        self, image: Any, role_key: str, trial: bool, old_box: Any
+    ) -> Any | None:
+        """在这一帧里重新找同一张卡（同角色、同本体/试用），取离原位置最近的。"""
+        role = self.roles.get(role_key) or {}
+        if not templates_for(role, True, False):
+            return None
+        cards = resolve_cards(
+            self.context,
+            probe_roles(self.context, {role_key: role}, image, matrix=True),
+            image,
+            logger=self.logger,
+            recover_trial=False,
+            require_pair=False,
+        )
+        old_y = xywh(old_box)[1]
+        boxes = [card.box for card in cards if bool(card.trial) == bool(trial)]
+        if not boxes:
+            return None
+        return min(boxes, key=lambda b: abs(xywh(b)[1] - old_y))
+
+    def _is_selected(self, image: Any, box: Any) -> bool:
+        """矩阵选人列表：这张卡两侧有没有黑色选中角框。"""
+        if image is None:
+            return False
+        x, y, _w, _h = xywh(box)
+        dx, dy, w, h = SELECTED_ROI_OFFSET
+        roi = [max(x + dx, 0), max(y + dy, 0), w, h]
+        reco = self.context.run_recognition(
+            entry=SELECTED_NODE,
+            image=image,
+            pipeline_override={SELECTED_NODE: {"recognition": {"param": {"roi": roi}}}},
+        )
+        return bool(reco and reco.hit)
 
     def _try_click(self, box: Any, name: str, require_name: bool = True) -> bool:
         x, y, w, h = xywh(box)
