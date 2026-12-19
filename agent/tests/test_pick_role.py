@@ -91,6 +91,9 @@ class _PickContext(FakeContext):
         self.recognition_calls: list[str] = []
         self._power_card: dict | None = None
         self._mastery_card: dict | None = None
+        # 矩阵选中框：按顺序返回；用完（或没给）一律算选中
+        self.selected_seq: list[bool] = []
+        self.selected_rois: list[list[int]] = []
 
     def _current_cards(self) -> list[dict]:
         if self.pages is None:
@@ -108,6 +111,12 @@ class _PickContext(FakeContext):
     def run_recognition(self, entry, image=None, pipeline_override=None):
         self.recognition_calls.append(entry)
         cards = self._current_cards()
+        if entry == "矩阵选中框":
+            self.selected_rois.append(
+                list(pipeline_override["矩阵选中框"]["recognition"]["param"]["roi"])
+            )
+            hit = self.selected_seq.pop(0) if self.selected_seq else True
+            return _result([FakeBestResult(box=(0, 0, 1, 1))] if hit else [])
         if entry == "识别角色":
             template = pipeline_override["识别角色"]["recognition"]["param"]["template"]
             wanted = set(template) if isinstance(template, (list, tuple)) else {template}
@@ -927,6 +936,25 @@ class TestMatrixMode:
         assert result.name == "里·超刻"
         assert context.tasker.controller.clicks == [(130, 240)]
 
+    def test_mastery_click_is_retried_when_not_selected(self):
+        card = {
+            "name": "里·超刻",
+            "box": OWNED,
+            "template": ["人物索引/里/超刻/矩阵_超刻.png"],
+            "mastery_unfinished": True,
+            "trial": False,
+        }
+        context = _PickContext([card], detail_texts=[])
+        context.selected_seq = [False, True]
+
+        result = RolePicker(context, self.MATRIX_ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1, matrix=True)
+        )
+
+        assert result.ok is True
+        assert result.name == "里·超刻"
+        assert context.tasker.controller.clicks == [(130, 240), (130, 240)]
+
     def test_trial_card_keeps_trial_suffix(self):
         card = {
             "name": "里·超刻",
@@ -944,6 +972,20 @@ class TestMatrixMode:
         # 本体 / 试用是两张独立的卡：试用标记单独认一次，名字带后缀
         assert result.ok is True
         assert result.name == "里·超刻[试用]"
+
+
+class _LateTabContext(_PickContext):
+    """卡要等识别过 ``visible_after_tab_reads`` 次属性 tab 才出现（模拟第一次切页被吞）。"""
+
+    def __init__(self, cards, *, visible_after_tab_reads: int, **kwargs):
+        super().__init__([], detail_texts=[], **kwargs)
+        self._late_cards = cards
+        self._need = visible_after_tab_reads
+
+    def run_recognition(self, entry, image=None, pipeline_override=None):
+        tab_reads = sum(e.startswith("打开") for e in self.recognition_calls)
+        self.cards = self._late_cards if tab_reads >= self._need else []
+        return super().run_recognition(entry, image, pipeline_override)
 
 
 class TestMatrixFallback:
@@ -1019,6 +1061,151 @@ class TestMatrixFallback:
         )
 
         assert result.ok is True
+
+    def _two_cards(self, trial_power, own_power):
+        template = ["人物索引/露娜/终焉/矩阵_终焉.png"]
+        return [
+            {"name": "露娜·终焉", "box": TRIAL, "template": template, "trial": True,
+             "power": trial_power},
+            {"name": "露娜·终焉", "box": OWNED, "template": template, "trial": False,
+             "power": own_power},
+        ]
+
+    def _fallback(self, context):
+        return RolePicker(context, self.ROLES).pick(
+            PickRequest(
+                MASTERY_UNFINISHED,
+                max_pages=1,
+                matrix=True,
+                matrix_fallback=True,
+            )
+        )
+
+    def test_weak_own_card_loses_to_trial(self, monkeypatch):
+        """没练过的本体比试用卡弱：选试用卡。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 4385), detail_texts=[])
+
+        assert self._fallback(context).ok is True
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_trained_own_card_beats_trial(self, monkeypatch):
+        """本体练起来以后战斗参数更高：选本体。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 6500), detail_texts=[])
+
+        assert self._fallback(context).ok is True
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_unselected_click_is_retried_on_same_card(self, monkeypatch):
+        """点完选中框不在这张卡上（点击被吞）：重新找到同一张卡再点。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 4385), detail_texts=[])
+        context.selected_seq = [False, True]
+
+        assert self._fallback(context).ok is True
+        # 两次都点试用卡（同角色同本体/试用），没有跑去点本体
+        assert context.tasker.controller.clicks == [(130, 140), (130, 140)]
+
+    def test_selected_frame_roi_follows_card(self, monkeypatch):
+        """选中框只看这张卡左侧两段竖线：头像框 x-14、y-12，宽 6 高 106。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 6500), detail_texts=[])
+
+        self._fallback(context)
+
+        x, y = OWNED[:2]
+        assert context.selected_rois == [[x - 14, y - 12, 6, 106]]
+
+    def test_never_selected_gives_up_after_three_clicks(self, monkeypatch):
+        """一直点不上：最多点 3 次，记警告后照旧往下走（读编队会兜住）。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 6500), detail_texts=[])
+        context.selected_seq = [False, False, False]
+
+        assert self._fallback(context).ok is True
+        assert context.tasker.controller.clicks == [(130, 240)] * 3
+
+    def test_retabs_once_when_first_switch_shows_nothing(self, monkeypatch):
+        """第一次切页像被吞（列表停在别的属性页）：重新切一次属性页就找到了。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        card = {
+            "name": "露娜·终焉",
+            "box": OWNED,
+            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
+            "trial": True,
+        }
+        context = _LateTabContext([card], visible_after_tab_reads=3, tab_box=(20, 130, 40, 40))
+
+        assert self._fallback(context).ok is True
+        # 两轮「先切别的页再切回」= 4 次 tab 识别；卡只点了一次
+        assert sum(e.startswith("打开") for e in context.recognition_calls) == 4
+        assert context.tasker.controller.clicks[-1] == (130, 240)
+
+    def test_switches_role_when_first_never_found(self, monkeypatch):
+        """第一个角色切两次页都没有：换一个角色再找。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        card = {
+            "name": "拉弥亚·深谣",
+            "box": OWNED,
+            "template": ["人物索引/拉弥亚/深谣/矩阵_深谣.png"],
+            "trial": True,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = self._fallback(context)
+
+        assert result.ok is True
+        assert result.name == "拉弥亚·深谣"
+        assert context.tasker.controller.clicks == [(130, 240)]
+
+    def test_gives_up_after_two_roles(self, monkeypatch):
+        """两个角色都找不到才放弃，不会无限换下去。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        roles = dict(self.ROLES)
+        roles["比安卡·深痕"] = {
+            "name": "深痕",
+            "template": ["人物索引/比安卡/深痕/矩阵_深痕.png"],
+            "metadata": {"physical": 100},
+        }
+        card = {
+            "name": "比安卡·深痕",
+            "box": OWNED,
+            "template": ["人物索引/比安卡/深痕/矩阵_深痕.png"],
+            "trial": True,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, roles).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1, matrix=True, matrix_fallback=True)
+        )
+
+        assert result.ok is False
+        assert context.tasker.controller.clicks == []
+
+    def test_trial_only_refused_when_trial_not_allowed(self, monkeypatch):
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        card = {
+            "name": "露娜·终焉",
+            "box": TRIAL,
+            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
+            "trial": True,
+        }
+        context = _PickContext([card], detail_texts=[])
+
+        result = RolePicker(context, self.ROLES).pick(
+            PickRequest(
+                MASTERY_UNFINISHED,
+                max_pages=1,
+                matrix=True,
+                matrix_fallback=True,
+                allow_trial=False,
+            )
+        )
+
+        assert result.ok is False
+        assert context.tasker.controller.clicks == []
+
 
 class _CrossRoleContext(_PickContext):
     """超刻的本体过阈值；超刻模板在逆冕的试用卡上还挂着一条 0.62 的串味候选。"""
