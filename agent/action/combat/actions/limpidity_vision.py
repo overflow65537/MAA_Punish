@@ -60,7 +60,7 @@ _ULT2_CENTER = (900, 615)
 _ULT2_FILL_MIN = 0.25  # 内圈蓝像素占比阈值（满 48% / 不足 4%）
 
 
-def white_ball_count(image, hsv=None, *, offset: int = 0) -> int:
+def white_ball_count(image, hsv=None) -> int:
     """白球指示灯计数（0~4，numpy 版 HSV）。
 
     镜刃球上方一排白色圆图标，每颗白球点亮一个；
@@ -68,18 +68,13 @@ def white_ball_count(image, hsv=None, *, offset: int = 0) -> int:
     「点镜刃球后是否清零」双重确认。
 
     :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
-    :param offset: 右侧 HUD 横向偏移（避让布局下整排左移，如 -45）
     """
     if image is None and hsv is None:
         return 0
     hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return 0
-    x0, x1 = _WHITE_ROI_X0 + offset, _WHITE_ROI_X1 + offset
-    roi = hsv[
-        _WHITE_ROI_Y0:_WHITE_ROI_Y1,
-        max(0, x0):min(hsv.shape[1], x1),
-    ]
+    roi = hsv[_WHITE_ROI_Y0:_WHITE_ROI_Y1, _WHITE_ROI_X0:_WHITE_ROI_X1]
     if roi.size == 0:
         return 0
     mask = (roi[:, :, 1] <= 90) & (roi[:, :, 2] >= 190)
@@ -103,21 +98,20 @@ def white_ball_count(image, hsv=None, *, offset: int = 0) -> int:
     return min(4, len(merged))
 
 
-def ult2_energy_ready(image, hsv=None, *, offset: int = 0) -> bool:
+def ult2_energy_ready(image, hsv=None) -> bool:
     """二段大「镜映新生」所需的必杀能量是否满（霁梦专属判据，numpy 版 HSV）。
 
     左上能量条读数在 P2 下会**卡住不刷新**（实测二段大后仍显示 57），
     因此改用大招键的视觉状态：能量满时键**内圈亮蓝底 + 外圈青蓝弧整圈亮**。
 
     :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
-    :param offset: 右侧 HUD 横向偏移（避让布局下大招键左移）
     """
     if image is None or (not hasattr(image, "shape") and hsv is None):
         return False
     hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return False
-    cx, cy = _ULT2_CENTER[0] + offset, _ULT2_CENTER[1]
+    cx, cy = _ULT2_CENTER
     x0, x1 = max(0, cx - 40), min(hsv.shape[1], cx + 40)
     y0, y1 = max(0, cy - 40), min(hsv.shape[0], cy + 40)
     if x1 - x0 < 80 or y1 - y0 < 80:

@@ -169,45 +169,6 @@ def _offset_patch(node: dict, offset: list[int]) -> dict:
     return patch
 
 
-def apply_zone_offsets(
-    context: Context,
-    zone_offsets: dict[str, list[int]],
-    *,
-    extra_node_offsets: dict[str, list[int]] | None = None,
-    exclude_nodes: set[str] | None = None,
-) -> dict[str, Any]:
-    """按 zone 偏移表覆盖战斗节点；extra_node_offsets 直接按节点名指定偏移。
-
-    与 ``apply_offsets``（用户缓存的界面布局）共用同一套 ``_offset_patch``：
-    识别区加 roi_offset、固定触点加 target_offset/begin_offset，键盘键位不动。
-    """
-    overrides: dict[str, Any] = {}
-    available = set(context.tasker.resource.node_list)
-    excluded = exclude_nodes or set()
-    for node_name, offset_key in _get_node_zone_map().items():
-        if node_name in LoadRoiZone._OFFSET_EXCLUDED_NODES or node_name not in available:
-            continue
-        if node_name in excluded:
-            continue
-        zone_offset = zone_offsets.get(offset_key)
-        if zone_offset is None:
-            continue
-        node = context.get_node_data(node_name)
-        if node and (patch := _offset_patch(node, zone_offset)):
-            overrides[node_name] = patch
-
-    for node_name, node_offset in (extra_node_offsets or {}).items():
-        if node_name not in available:
-            continue
-        node = context.get_node_data(node_name)
-        if node and (patch := _offset_patch(node, node_offset)):
-            overrides[node_name] = patch
-
-    if overrides:
-        context.override_pipeline(overrides)
-    return overrides
-
-
 @lru_cache(maxsize=1)
 def _load_zone_map_file() -> dict[str, Any]:
     if not _ZONE_MAP_PATH.is_file():

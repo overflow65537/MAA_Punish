@@ -1,11 +1,14 @@
 {
+    // 右侧 HUD 在异形屏避让/新界面下整体左移约 45px（左侧血条右移）。
+    // 点击坐标取标准布局与避让布局按钮/球槽的重叠区，两套布局都能命中；
+    // 不依赖 LoadRoiZone 的可选布局缓存。
     "攻击": {
         "pre_delay": 0,
         "action": {
             "type": "Click",
             "param": {
                 "target": [
-                    1200,
+                    1172,
                     620
                 ]
             }
@@ -19,7 +22,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1048,
+                    1031,
                     620
                 ]
             }
@@ -33,7 +36,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    915,
+                    892,
                     690
                 ]
             }
@@ -47,11 +50,11 @@
             "type": "Swipe",
             "param": {
                 "begin": [
-                    1200,
+                    1172,
                     620
                 ],
                 "end": [
-                    1200,
+                    1172,
                     620
                 ],
                 "duration": 1000
@@ -66,11 +69,11 @@
             "type": "Swipe",
             "param": {
                 "begin": [
-                    1048,
+                    1031,
                     620
                 ],
                 "end": [
-                    1048,
+                    1031,
                     620
                 ],
                 "duration": 1000
@@ -85,11 +88,11 @@
             "type": "Swipe",
             "param": {
                 "begin": [
-                    915,
+                    892,
                     690
                 ],
                 "end": [
-                    915,
+                    892,
                     690
                 ],
                 "duration": 1000
@@ -104,7 +107,7 @@
             "type": "TouchDown",
             "param": {
                 "target": [
-                    1200,
+                    1172,
                     620
                 ],
                 "contact": 0
@@ -130,7 +133,7 @@
             "type": "TouchDown",
             "param": {
                 "target": [
-                    1200,
+                    1172,
                     620
                 ],
                 "contact": 1
@@ -156,7 +159,7 @@
             "type": "TouchDown",
             "param": {
                 "target": [
-                    1048,
+                    1031,
                     620
                 ],
                 "contact": 0
@@ -177,7 +180,8 @@
         "rate_limit": 0
     },
     "索敌": {
-        // 索敌键＝准星按钮（ADB 点 [1110,385] 这个位置；Win32 那份改成按 Tab）。
+        // 索敌键＝准星按钮。ADB 点标准布局 [1110,385] 与避让布局 [1065,385]
+        // 的重叠区 [1088,385]（两套布局都能点中；Win32 那份改成按 Tab）。
         // 点一下镜头会转向最近的敌人（真机确认），底下"走位_前进"再朝镜头方向走，
         // 就构成了搜索循环（见 action/combat/search.py）。
         // 用 DirectHit：EnemySearcher 走的是 run_action，直接跑动作，不需要先识别。
@@ -188,7 +192,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1110,
+                    1088,
                     385
                 ]
             }
@@ -257,7 +261,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1208,
+                    1192,
                     154
                 ]
             }
@@ -271,7 +275,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1208,
+                    1192,
                     265
                 ]
             }
@@ -285,7 +289,7 @@
             "type": "LongPress",
             "param": {
                 "target": [
-                    1220,
+                    1196,
                     500
                 ],
                 "duration": 3000
@@ -301,7 +305,7 @@
             "param": {
                 "contact": 0,
                 "target": [
-                    1003,
+                    980,
                     500
                 ]
             }
@@ -334,7 +338,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1220,
+                    1196,
                     500
                 ]
             }
@@ -348,7 +352,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1111,
+                    1088,
                     500
                 ]
             }
@@ -362,7 +366,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1003,
+                    980,
                     500
                 ]
             }
@@ -376,7 +380,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    894,
+                    872,
                     500
                 ]
             }
@@ -390,7 +394,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    786,
+                    764,
                     500
                 ]
             }
@@ -404,7 +408,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    677,
+                    656,
                     500
                 ]
             }
@@ -418,7 +422,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    569,
+                    548,
                     500
                 ]
             }
@@ -432,7 +436,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    460,
+                    440,
                     500
                 ]
             }
@@ -446,8 +450,8 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1108,
-                    383
+                    1088,
+                    385
                 ]
             }
         },
@@ -460,7 +464,7 @@
             "type": "Click",
             "param": {
                 "target": [
-                    1214,
+                    1192,
                     387
                 ]
             }

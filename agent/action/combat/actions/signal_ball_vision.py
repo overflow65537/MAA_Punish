@@ -21,6 +21,7 @@ from typing import Any
 import numpy as np
 
 from action.combat.actions.signal_ball_layout import (
+    SIGNAL_BALL_SLOT_AVOID_CENTERS,
     SIGNAL_BALL_SLOT_CENTERS,
     SIGNAL_BALL_SLOT_COUNT,
 )
@@ -243,41 +244,54 @@ def detect_balls_slotwise(
         return []
     height, width = hsv.shape[:2]
 
-    observations: list[BallObservation] = []
-    for slot, (cx, cy) in enumerate(SIGNAL_BALL_SLOT_CENTERS):
-        cx += cfg.offset[0]
-        cy += cfg.offset[1]
-        if not (0 <= cx < width and 0 <= cy < height):
-            continue
+    def scan(centers: tuple[tuple[int, int], ...]) -> tuple[list[BallObservation], int]:
+        observations: list[BallObservation] = []
+        total_area = 0
         r = cfg.slot_radius
-        # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
-        x0, x1 = max(0, cx - r), min(width, cx + r + 1)
-        y0, y1 = max(0, cy - r), min(height, cy + r + 1)
-        win = hsv[y0:y1, x0:x1]
-        if win.size == 0:
-            continue
-        ys = np.arange(y0, y1).reshape(-1, 1)
-        xs = np.arange(x0, x1).reshape(1, -1)
-        disk = ((xs - cx) ** 2 + (ys - cy) ** 2) <= r * r
-        patch = win[disk]
-        if patch.size == 0:
-            continue
-        colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
-        colored_count = int(colored.sum())
-        if colored_count < cfg.slot_min_colored:
-            continue
-        hues = patch[colored][:, 0]
-        color, votes = _classify_hue(hues, cfg)
-        if color is None:
-            continue
-        observations.append(
-            BallObservation(
-                slot=slot,
-                color=color,
-                center=(cx, cy),
-                width=r * 2,
-                area=colored_count,
-                votes=votes,
+        for slot, (base_x, base_y) in enumerate(centers):
+            cand_x, cand_y = base_x + cfg.offset[0], base_y + cfg.offset[1]
+            if not (0 <= cand_x < width and 0 <= cand_y < height):
+                continue
+            # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
+            x0, x1 = max(0, cand_x - r), min(width, cand_x + r + 1)
+            y0, y1 = max(0, cand_y - r), min(height, cand_y + r + 1)
+            win = hsv[y0:y1, x0:x1]
+            if win.size == 0:
+                continue
+            ys = np.arange(y0, y1).reshape(-1, 1)
+            xs = np.arange(x0, x1).reshape(1, -1)
+            disk = ((xs - cand_x) ** 2 + (ys - cand_y) ** 2) <= r * r
+            patch = win[disk]
+            if patch.size == 0:
+                continue
+            colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
+            colored_count = int(colored.sum())
+            if colored_count < cfg.slot_min_colored:
+                continue
+            hues = patch[colored][:, 0]
+            color, votes = _classify_hue(hues, cfg)
+            if color is None:
+                continue
+            total_area += colored_count
+            observations.append(
+                BallObservation(
+                    slot=slot,
+                    color=color,
+                    center=(cand_x, cand_y),
+                    width=r * 2,
+                    area=colored_count,
+                    votes=votes,
+                )
             )
-        )
-    return observations
+        return observations, total_area
+
+    if cfg.offset != (0, 0):
+        return scan(SIGNAL_BALL_SLOT_CENTERS)[0]
+
+    # 标准布局 vs 异形屏避让/新界面布局：两套槽位各扫一遍，整体选命中更多、
+    # 有效像素更多的一套（逐槽挑候选会被背景/角色配色带偏）。
+    std_obs, std_area = scan(SIGNAL_BALL_SLOT_CENTERS)
+    avoid_obs, avoid_area = scan(SIGNAL_BALL_SLOT_AVOID_CENTERS)
+    if (len(avoid_obs), avoid_area) > (len(std_obs), std_area):
+        return avoid_obs
+    return std_obs

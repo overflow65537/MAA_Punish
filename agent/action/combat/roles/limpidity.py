@@ -202,11 +202,7 @@ class Limpidity(BaseRole):
             image = self.action.vision_frame(fresh=True)
         except Exception:  # noqa: BLE001 - 截屏失败按 0 处理
             return 0
-        return white_ball_count(
-            image,
-            self.action.hsv_frame(image),
-            offset=self.action.hud_right_dx(),
-        )
+        return white_ball_count(image, self.action.hsv_frame(image))
 
     # ---------- P1 ----------
 
@@ -431,15 +427,9 @@ class Limpidity(BaseRole):
         # 不检查 _longatk_done：玲珑心满 12 层已证明「长按过且威力到位」。
         # 判据用 ult2_energy_ready 与 _phase_p2_ult 一致（评审 M1 残留：
         # 同帧连拍两张意义有限，改为先判一次、命中后隔一拍再复核）
-        if ult2_energy_ready(
-            self.action.vision_frame(fresh=True),
-            offset=self.action.hud_right_dx(),
-        ):
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
             time.sleep(0.15)
-            energy_ok = ult2_energy_ready(
-                self.action.vision_frame(fresh=True),
-                offset=self.action.hud_right_dx(),
-            )
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
         else:
             energy_ok = False
         if (
@@ -489,15 +479,9 @@ class Limpidity(BaseRole):
         # 图标判据抗抖动（评审 M1 残留）：先判一次，命中后隔一拍复核，
         # 不在同一时刻连拍两张（意义有限且每 tick 多一次截屏）
         energy_ok = False
-        if ult2_energy_ready(
-            self.action.vision_frame(fresh=True),
-            offset=self.action.hud_right_dx(),
-        ):
+        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
             time.sleep(0.15)
-            energy_ok = ult2_energy_ready(
-                self.action.vision_frame(fresh=True),
-                offset=self.action.hud_right_dx(),
-            )
+            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
         # _mirror_taps 在 _phase_p2_mirror 里恒定写满 4（白球读数滞后不可靠），
         # 不是独立守卫；真正的前置是「长按过（_longatk_done）+ 玲珑心满」。
         flow_ready = self._longatk_done and self._linglong >= _LINGLONG_MAX
