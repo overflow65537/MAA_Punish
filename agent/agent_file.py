@@ -31,6 +31,10 @@ from recognition.exclusives.MainStoryUnfinishedChapter import (
     MainStoryUnfinishedChapter,
 )
 from sink.resolution_check import AspectRatioChecker
+from sink.ui_offset_warning import (
+    UiOffsetWarningContextSink,
+    UiOffsetWarningTaskerSink,
+)
 from sink.uid_module_reset import UidModuleReset
 
 
@@ -41,6 +45,16 @@ class Tasker_AspectRatioChecker(AspectRatioChecker):
 
 @AgentServer.tasker_sink()
 class Tasker_UidModuleReset(UidModuleReset):
+    pass
+
+
+@AgentServer.tasker_sink()
+class Tasker_UiOffsetWarning(UiOffsetWarningTaskerSink):
+    pass
+
+
+@AgentServer.context_sink()
+class Context_UiOffsetWarning(UiOffsetWarningContextSink):
     pass
 
 @AgentServer.custom_action("LoadROIZone")
