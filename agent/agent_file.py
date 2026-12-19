@@ -27,7 +27,6 @@ from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
 from recognition.exclusives.ClashPrompt import ClashPrompt
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
-from recognition.exclusives.MainStoryQualified import MainStoryQualified
 from recognition.exclusives.MainStoryUnfinishedChapter import (
     MainStoryUnfinishedChapter,
 )
@@ -101,11 +100,6 @@ class Agent_SiegePickRole(SiegePickRole):
 
 @AgentServer.custom_recognition("MainStoryLatestLevel")
 class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
-    pass
-
-
-@AgentServer.custom_recognition("MainStoryQualified")
-class Agent_MainStoryQualified(MainStoryQualified):
     pass
 
 
