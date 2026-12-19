@@ -9,7 +9,7 @@ UID 是**基础能力**，不是某个任务的私有流程：
   ``[JumpBack]检查UID`` 接入，跑完自动退回原任务继续。开关由 pipeline 里的
   ``Override``（``"resource": true``）打在 Resource 上，不在 Python 里判断。
 - **一次运行只读一次**：命中后入口节点 ``enabled: false``，本次运行后续任务的
-  next 扫描会跳过它；队列结束（``MaaTaskerPostStop``）由
+  next 扫描会跳过它；新一轮任务流开始 / 显式停止时由
   ``sink/uid_module_reset.py`` 复位（清数据 + 重开入口）。
 """
 

@@ -188,14 +188,49 @@ class TestRunSuccess:
         assert attach["names"] == {"R": R_NAME, "Y": Y_NAME, "B": B_NAME}
         assert attach["source"] == "read"
 
-    def test_unreadable_yb_leave_empty_strings(self):
-        context = _context((None, R_NAME, "不是角色"))
+    def test_unknown_name_falls_back_to_generic(self):
+        """不在角色库里的名字（主线剧情试用）按通用作战，不拦截流程。"""
+        context = _context((None, R_NAME, "库洛姆·荣光"))
 
         result = _run(context)
 
         assert result.success is True
-        assert _slots(context) == {"R": R_CLS, "B": "", "Y": ""}
-        assert _attach(context)["names"] == {"R": R_NAME, "B": "", "Y": ""}
+        assert _slots(context) == {
+            "R": R_CLS,
+            "B": "",
+            "Y": GENERIC_CLS_NAME,
+        }
+        assert _attach(context)["names"] == {
+            "R": R_NAME,
+            "B": "",
+            "Y": "库洛姆·荣光",
+        }
+
+    def test_all_unknown_names_fall_back_to_generic(self):
+        """三个位置都读到名字但都不在库里时，全部按通用作战继续。"""
+        context = _context(("里·乱数", "露西亚·鸦羽", None))
+
+        result = _run(context)
+
+        assert result.success is True
+        assert _slots(context) == {
+            "R": GENERIC_CLS_NAME,
+            "B": GENERIC_CLS_NAME,
+            "Y": "",
+        }
+        assert _attach(context)["names"] == {
+            "R": "露西亚·鸦羽",
+            "B": "里·乱数",
+            "Y": "",
+        }
+
+    def test_unknown_name_strips_trial_mark(self):
+        context = _context((None, R_NAME, "库洛姆·荣光[试用]"))
+
+        _run(context)
+
+        assert _slots(context)["Y"] == GENERIC_CLS_NAME
+        assert _attach(context)["names"]["Y"] == "库洛姆·荣光"
 
     def test_single_name_fills_only_red(self):
         context = _context((None, R_NAME, None))
@@ -510,6 +545,27 @@ class TestMergeWithExisting:
         )
         assert roster == {"R": R_CLS, "B": "", "Y": ""}
         assert names == {"R": R_NAME, "B": "", "Y": ""}
+
+    def test_unknown_name_maps_to_generic(self):
+        """读到名字但不在角色库：写通用作战，覆盖旧专属角色，不改空位。"""
+        context = FakeContext(
+            node_data={
+                TEAM_ROSTER_NODE: {
+                    "attach": {
+                        "R": "Oblivion",
+                        "B": "",
+                        "Y": "",
+                        "names": {"R": "露娜·终焉", "B": "", "Y": ""},
+                    }
+                }
+            }
+        )
+        roster, names, changed = merge_with_existing(
+            context, {"R": "库洛姆·荣光", "B": "", "Y": ""}
+        )
+        assert roster == {"R": GENERIC_CLS_NAME, "B": "", "Y": ""}
+        assert names == {"R": "库洛姆·荣光", "B": "", "Y": ""}
+        assert changed == ["R"]
 
 # -- slots 模式（矩阵队伍调整页） --------------------------------------
 
