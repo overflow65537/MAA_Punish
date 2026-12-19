@@ -25,7 +25,6 @@ from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
 from recognition.exclusives.ClashPrompt import ClashPrompt
-from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryQualified import MainStoryQualified
@@ -57,11 +56,6 @@ class Agent_CheckROIZoneCache(CheckROIZoneCache):
 
 @AgentServer.custom_recognition("ClashPrompt")
 class Agent_ClashPrompt(ClashPrompt):
-    pass
-
-
-@AgentServer.custom_recognition("TeamRosterNeeded")
-class Agent_TeamRosterNeeded(TeamRosterNeeded):
     pass
 
 
