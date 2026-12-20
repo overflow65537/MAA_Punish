@@ -8,7 +8,12 @@ import random as module_random
 
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
+    MATRIX_CLICKS,
+    MATRIX_SELECT_POLLS,
     MAX_POWER,
+    TAB_CLICKS,
+    TAB_POLLS,
+    TAB_UNSELECTED_SCORE,
     WEIGHT_PER_ATTRIBUTE,
     WEIGHT_PER_GENERATION,
     WEIGHT_PICK,
@@ -94,6 +99,9 @@ class _PickContext(FakeContext):
         # 矩阵选中框：按顺序返回；用完（或没给）一律算选中
         self.selected_seq: list[bool] = []
         self.selected_rois: list[list[int]] = []
+        # tab 确认：按顺序返回「还没切过去」；用完（或没给）一律算切过去了
+        self.tab_unselected_seq: list[bool] = []
+        self.tab_thresholds: list[float] = []
 
     def _current_cards(self) -> list[dict]:
         if self.pages is None:
@@ -173,6 +181,12 @@ class _PickContext(FakeContext):
                 [FakeBestResult(box=(0, 0, 1, 1), text=text) for text in self.detail_texts]
             )
         if entry.startswith("打开"):
+            if pipeline_override:  # 点完 tab 的确认：True = 标签还是未选中的样子
+                self.tab_thresholds.append(
+                    pipeline_override[entry]["recognition"]["param"]["threshold"]
+                )
+                still = self.tab_unselected_seq.pop(0) if self.tab_unselected_seq else False
+                return _result([FakeBestResult(box=(0, 0, 1, 1))] if still else [])
             box = self.tab_boxes.get(entry, self.tab_box)
             if box:
                 return _result([FakeBestResult(box=box)])
@@ -600,6 +614,29 @@ class TestElementTab:
         assert result.ok is True
         assert context.tasker.controller.clicks[0] == (30, 380)
 
+    def test_waits_until_tab_template_stops_matching(self):
+        """点完 tab 持续匹配标签模板，不再匹配才算切过去；期间不多点。"""
+        context = _PickContext([], tab_boxes={"打开冰属性": (10, 360, 40, 40)})
+        context.tab_unselected_seq = [True, True, False]
+
+        assert RolePicker(context, ROLES)._click_tab("ice") is True
+        assert context.tasker.controller.clicks == [(30, 380)]
+        assert context.tab_thresholds == [TAB_UNSELECTED_SCORE] * 3
+
+    def test_tab_click_without_effect_is_clicked_again(self):
+        context = _PickContext([], tab_boxes={"打开冰属性": (10, 360, 40, 40)})
+        context.tab_unselected_seq = [True] * TAB_POLLS + [False]
+
+        assert RolePicker(context, ROLES)._click_tab("ice") is True
+        assert context.tasker.controller.clicks == [(30, 380)] * 2
+
+    def test_tab_never_switches_reports_failure(self):
+        context = _PickContext([], tab_boxes={"打开冰属性": (10, 360, 40, 40)})
+        context.tab_unselected_seq = [True] * (TAB_CLICKS * TAB_POLLS)
+
+        assert RolePicker(context, ROLES)._click_tab("ice") is False
+        assert context.tasker.controller.clicks == [(30, 380)] * TAB_CLICKS
+
     def test_missing_tab_does_not_block(self):
         context = _PickContext([_card("露西亚·逆冕", OWNED)], detail_texts=["逆冕"])
 
@@ -936,7 +973,7 @@ class TestMatrixMode:
         assert result.name == "里·超刻"
         assert context.tasker.controller.clicks == [(130, 240)]
 
-    def test_mastery_click_is_retried_when_not_selected(self):
+    def test_mastery_click_waits_for_selected_frame(self):
         card = {
             "name": "里·超刻",
             "box": OWNED,
@@ -953,7 +990,7 @@ class TestMatrixMode:
 
         assert result.ok is True
         assert result.name == "里·超刻"
-        assert context.tasker.controller.clicks == [(130, 240), (130, 240)]
+        assert context.tasker.controller.clicks == [(130, 240)]
 
     def test_trial_card_keeps_trial_suffix(self):
         card = {
@@ -972,20 +1009,6 @@ class TestMatrixMode:
         # 本体 / 试用是两张独立的卡：试用标记单独认一次，名字带后缀
         assert result.ok is True
         assert result.name == "里·超刻[试用]"
-
-
-class _LateTabContext(_PickContext):
-    """卡要等识别过 ``visible_after_tab_reads`` 次属性 tab 才出现（模拟第一次切页被吞）。"""
-
-    def __init__(self, cards, *, visible_after_tab_reads: int, **kwargs):
-        super().__init__([], detail_texts=[], **kwargs)
-        self._late_cards = cards
-        self._need = visible_after_tab_reads
-
-    def run_recognition(self, entry, image=None, pipeline_override=None):
-        tab_reads = sum(e.startswith("打开") for e in self.recognition_calls)
-        self.cards = self._late_cards if tab_reads >= self._need else []
-        return super().run_recognition(entry, image, pipeline_override)
 
 
 class TestMatrixFallback:
@@ -1097,53 +1120,45 @@ class TestMatrixFallback:
         assert self._fallback(context).ok is True
         assert context.tasker.controller.clicks == [(130, 240)]
 
-    def test_unselected_click_is_retried_on_same_card(self, monkeypatch):
-        """点完选中框不在这张卡上（点击被吞）：重新找到同一张卡再点。"""
+    def test_late_selected_frame_needs_no_second_click(self, monkeypatch):
+        """选中框出来得慢：持续识别到它出现为止，不多点。"""
         monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
         context = _PickContext(self._two_cards(5859, 4385), detail_texts=[])
-        context.selected_seq = [False, True]
+        context.selected_seq = [False] * (MATRIX_SELECT_POLLS - 1) + [True]
 
         assert self._fallback(context).ok is True
-        # 两次都点试用卡（同角色同本体/试用），没有跑去点本体
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_click_without_effect_clicks_same_card_again(self, monkeypatch):
+        """等满了选中框都没出现（点击没生效）：重新找到同一张卡再点，不会点到本体。"""
+        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
+        context = _PickContext(self._two_cards(5859, 4385), detail_texts=[])
+        context.selected_seq = [False] * MATRIX_SELECT_POLLS + [True]
+
+        assert self._fallback(context).ok is True
         assert context.tasker.controller.clicks == [(130, 140), (130, 140)]
 
     def test_selected_frame_roi_follows_card(self, monkeypatch):
-        """选中框只看这张卡左侧两段竖线：头像框 x-14、y-12，宽 6 高 106。"""
+        """选中框只看这张卡左侧上下两个角框：头像框 x-14、y-12，宽 10 高 106。"""
         monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
         context = _PickContext(self._two_cards(5859, 6500), detail_texts=[])
 
         self._fallback(context)
 
         x, y = OWNED[:2]
-        assert context.selected_rois == [[x - 14, y - 12, 6, 106]]
+        assert context.selected_rois == [[x - 14, y - 12, 10, 106]]
 
-    def test_never_selected_gives_up_after_three_clicks(self, monkeypatch):
-        """一直点不上：最多点 3 次，记警告后照旧往下走（读编队会兜住）。"""
+    def test_never_selected_stops_after_click_limit(self, monkeypatch):
+        """选中框始终没出现：到点击上限就停，记警告后照旧往下走（读编队会兜住）。"""
         monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
         context = _PickContext(self._two_cards(5859, 6500), detail_texts=[])
-        context.selected_seq = [False, False, False]
+        context.selected_seq = [False] * (MATRIX_CLICKS * MATRIX_SELECT_POLLS)
 
         assert self._fallback(context).ok is True
-        assert context.tasker.controller.clicks == [(130, 240)] * 3
+        assert context.tasker.controller.clicks == [(130, 240)] * MATRIX_CLICKS
 
-    def test_retabs_once_when_first_switch_shows_nothing(self, monkeypatch):
-        """第一次切页像被吞（列表停在别的属性页）：重新切一次属性页就找到了。"""
-        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
-        card = {
-            "name": "露娜·终焉",
-            "box": OWNED,
-            "template": ["人物索引/露娜/终焉/矩阵_终焉.png"],
-            "trial": True,
-        }
-        context = _LateTabContext([card], visible_after_tab_reads=3, tab_box=(20, 130, 40, 40))
-
-        assert self._fallback(context).ok is True
-        # 两轮「先切别的页再切回」= 4 次 tab 识别；卡只点了一次
-        assert sum(e.startswith("打开") for e in context.recognition_calls) == 4
-        assert context.tasker.controller.clicks[-1] == (130, 240)
-
-    def test_switches_role_when_first_never_found(self, monkeypatch):
-        """第一个角色切两次页都没有：换一个角色再找。"""
+    def test_missing_role_is_not_retried(self, monkeypatch):
+        """翻完几页都找不到：直接失败，不重切属性页，也不换角色。"""
         monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
         card = {
             "name": "拉弥亚·深谣",
@@ -1153,34 +1168,7 @@ class TestMatrixFallback:
         }
         context = _PickContext([card], detail_texts=[])
 
-        result = self._fallback(context)
-
-        assert result.ok is True
-        assert result.name == "拉弥亚·深谣"
-        assert context.tasker.controller.clicks == [(130, 240)]
-
-    def test_gives_up_after_two_roles(self, monkeypatch):
-        """两个角色都找不到才放弃，不会无限换下去。"""
-        monkeypatch.setattr(module_random, "choice", lambda seq: seq[0])
-        roles = dict(self.ROLES)
-        roles["比安卡·深痕"] = {
-            "name": "深痕",
-            "template": ["人物索引/比安卡/深痕/矩阵_深痕.png"],
-            "metadata": {"physical": 100},
-        }
-        card = {
-            "name": "比安卡·深痕",
-            "box": OWNED,
-            "template": ["人物索引/比安卡/深痕/矩阵_深痕.png"],
-            "trial": True,
-        }
-        context = _PickContext([card], detail_texts=[])
-
-        result = RolePicker(context, roles).pick(
-            PickRequest(MASTERY_UNFINISHED, max_pages=1, matrix=True, matrix_fallback=True)
-        )
-
-        assert result.ok is False
+        assert self._fallback(context).ok is False
         assert context.tasker.controller.clicks == []
 
     def test_trial_only_refused_when_trial_not_allowed(self, monkeypatch):
