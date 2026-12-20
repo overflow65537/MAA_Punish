@@ -124,19 +124,32 @@
         ]
     },
     "碎片已售罄": {
+        "enabled": false,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    283,
-                    288,
-                    997,
-                    137
-                ],
-                "expected": [
-                    "可购：0",
-                    "可购:0",
-                    "SOLD"
+                "all_of": [
+                    "检查碎片",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": "检查碎片",
+                                "roi_offset": [
+                                    0,
+                                    45,
+                                    0,
+                                    25
+                                ],
+                                "only_rec": true,
+                                "expected": [
+                                    "可购：0",
+                                    "可购:0",
+                                    "SOLD"
+                                ]
+                            }
+                        }
+                    }
                 ]
             }
         },

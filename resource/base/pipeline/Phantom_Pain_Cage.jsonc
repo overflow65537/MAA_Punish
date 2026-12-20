@@ -1361,5 +1361,146 @@
             "滑动_幻痛囚笼",
             "打开幻痛囚笼"
         ]
+    },
+    // ── 选择编队专用链 ───────────────────────────────────────────
+    // 走的是通用的「选择首发 → 选择角色程序（@weight）→ 肉鸽_编入」，
+    // 但耐力不足弹窗只有囚笼会出现：给囚笼单独复制一份，避免改动肉鸽链。
+    "囚笼_选择角色程序": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    923,
+                    464,
+                    336,
+                    244
+                ],
+                "expected": "队伍"
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole"
+            }
+        },
+        "next": [
+            "囚笼_编入"
+        ],
+        "attach": {
+            "pick": "@weight",
+            "max_pages": 1,
+            "allow_trial": true
+        }
+    },
+    "囚笼_编入": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    840,
+                    440,
+                    440,
+                    300
+                ],
+                "expected": "编入"
+            }
+        },
+        "pre_delay": 1500,
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        },
+        "next": [
+            "囚笼_耐力不足",
+            "肉鸽_写色位",
+            "[JumpBack]关闭未拥有人物提示",
+            "[JumpBack]关闭战斗力提示",
+            "囚笼_编入"
+        ]
+    },
+    "囚笼_耐力不足": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    457,
+                    299,
+                    364,
+                    145
+                ],
+                "expected": [
+                    "挑战角色耐力不足",
+                    "挑戰角色耐力不足",
+                    "Stamina of Construct",
+                    "スタミナが不足しています"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    618,
+                    16
+                ]
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "囚笼_换人"
+        ]
+    },
+    "囚笼_换人": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "SelectRole",
+                "custom_action_param": {
+                    "skip": true,
+                    "source": "囚笼_选择角色程序",
+                    "max_tries": 2
+                }
+            }
+        },
+        "next": [
+            "选择首发",
+            "囚笼_选择角色程序"
+        ],
+        "on_error": [
+            "返回_收尾"
+        ]
+    },
+    "囚笼_清零": {
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "Override",
+                "custom_action_param": {
+                    "patch": {
+                        "囚笼_选择角色程序": {
+                            "attach": {
+                                "picked": "",
+                                "tried": [],
+                                "tries": 0
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "队伍净空_红",
+            "[JumpBack]清空红色位"
+        ]
     }
 }

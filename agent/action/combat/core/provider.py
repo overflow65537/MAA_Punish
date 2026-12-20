@@ -256,15 +256,10 @@ class CombatCheck(BaseCombatCheck):
         是否处于战斗外界面。命中后立即退战。
 
         仅在 in_combat 未命中时由框架调用；可复用 combat.frame。
-        结算界面（「保存分数」/「退出战斗」）与返回主菜单同属战斗外，复用
-        低代码节点「战斗结束」；否则结算界面会被血条误判压制到硬上限。
         """
         image = self._get_frame(context, combat)
-        for node in ("返回主菜单", "战斗结束"):
-            result = context.run_recognition(node, image)
-            if result and result.hit:
-                return True
-        return False
+        result = context.run_recognition("返回主菜单", image)
+        return bool(result and result.hit)
 
     def on_combat_check(self, context: Context, combat: CombatTask) -> bool:
         """
