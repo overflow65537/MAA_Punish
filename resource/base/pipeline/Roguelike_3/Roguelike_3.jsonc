@@ -1576,11 +1576,21 @@
                     233,
                     140
                 ],
-                "expected": "获得奖励"
+                // 蓝色标题会被 OCR 拆成「获得」和「奖励」，这时匹配下方的完整英文副标题。
+                "expected": [
+                    "获得奖励",
+                    "^OBTAIN REWARDS$"
+                ]
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Click",
+            "param": {
+                "target": [
+                    593,
+                    12
+                ]
+            }
         }
     },
     "决定_矩阵循生": {
