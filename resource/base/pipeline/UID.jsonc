@@ -79,13 +79,7 @@
             }
         },
         "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    10,
-                    10
-                ]
-            }
+            "type": "Click"
         },
         "rate_limit": 1000,
         "timeout": 3000,
@@ -164,10 +158,10 @@
             "param": {
                 // 中间圆圈里的大数字（等级）
                 "roi": [
-                    340,
-                    205,
-                    255,
-                    175
+                    213,
+                    142,
+                    476,
+                    198
                 ]
             }
         }
@@ -178,10 +172,10 @@
             "param": {
                 // 等级下方那行美术字（"GRAY RAVEN" / "零级"）——OCR 读不准，读不到写 null
                 "roi": [
-                    355,
-                    338,
-                    185,
-                    52
+                    219,
+                    321,
+                    363,
+                    161
                 ]
             }
         }
@@ -273,6 +267,8 @@
                 "custom_action": "PostStop"
             }
         },
-        "next": []
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.检查UID失败"
+        }
     }
 }

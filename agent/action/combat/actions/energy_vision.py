@@ -16,10 +16,13 @@ from action.combat.actions.signal_ball_vision import bgr_to_hsv
 
 __all__ = ["energy_bar_value", "ENERGY_MAX"]
 
-# 能量条 ROI（管线坐标）：x 10~260、y 50~80
-_ROI_X0, _ROI_X1 = 10, 260
+# 能量条 ROI（管线坐标）：右缘扩到 360，同时覆盖标准布局与异形屏避让布局
+_ROI_X0, _ROI_X1 = 10, 360
 _ROI_Y0, _ROI_Y1 = 50, 80
 _BAR_X0, _BAR_LEN = 15, 243
+_AVOID_X_OFFSET = 45
+# 标准布局填充起点约 15~29；避让布局整条右移 45 后起点 >=60
+_AVOID_LEFT_THRESHOLD = 50
 ENERGY_MAX = 120
 
 
@@ -46,6 +49,8 @@ def energy_bar_value(image) -> int:
     cols = np.nonzero(mask.sum(axis=0))[0]
     if not len(cols):
         return 0
+    left = int(cols.min()) + _ROI_X0
     right = int(cols.max()) + _ROI_X0
-    value = int(round((right - _BAR_X0) / _BAR_LEN * ENERGY_MAX))
+    offset = _AVOID_X_OFFSET if left >= _AVOID_LEFT_THRESHOLD else 0
+    value = int(round((right - (_BAR_X0 + offset)) / _BAR_LEN * ENERGY_MAX))
     return max(0, min(ENERGY_MAX, value))

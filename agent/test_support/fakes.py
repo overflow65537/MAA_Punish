@@ -137,7 +137,7 @@ class FakeContext:
         pipeline_override: dict[str, Any] | None = None,
     ) -> FakeRecognitionResult | None:
         self.recognition_calls.append(
-            {"entry": entry, "pipeline_override": pipeline_override}
+            {"entry": entry, "image": image, "pipeline_override": pipeline_override}
         )
         if entry == "检查角色":
             self.check_role_calls.append(

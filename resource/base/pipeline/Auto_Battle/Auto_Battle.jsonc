@@ -8,7 +8,6 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]覆盖布局菜单",
-            "[JumpBack]自动闪避后攻击",
             "[JumpBack]战斗重启1",
             "[JumpBack]播放剧情",
             "[JumpBack]跳过剧情",
@@ -16,26 +15,12 @@
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
             "战斗中_布局错误",
-            "[JumpBack]点击对话",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
             "[JumpBack]未选人",
             "[JumpBack]使用体力",
             "[JumpBack]不使用体力",
             "[JumpBack]退出战斗"
-        ]
-    },
-    "自动闪避后攻击": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "自动闪避"
-                ]
-            }
-        },
-        "next": [
-            "攻击"
         ]
     },
     "点击空白处关闭_速通": {
@@ -51,29 +36,6 @@
             "type": "Click"
         },
         "post_delay": 1500
-    },
-    "点击对话": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    635,
-                    97,
-                    464,
-                    484
-                ],
-                "template": [
-                    "战斗/点击事件.png"
-                ],
-                "green_mask": true,
-                "threshold": [
-                    0.8
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
     },
     "使用体力": {
         "recognition": {
@@ -297,13 +259,16 @@
         }
     },
     "检查血量": {
+        // 异形屏避让/新界面会把左上血条整体右移 ~45px（如 vivo 1080x2376 上
+        // 「10113/10113」文本到 x≈176）。只扩右缘（内缘），左缘保持贴边不动，
+        // 标准布局下文本仍在原位置；识别时再按自动布局偏移把 ROI 平移回来。
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
                     19,
                     15,
-                    141,
+                    190,
                     29
                 ],
                 "only_rec": true,
@@ -321,13 +286,14 @@
         // 命中像素数（count）与填充宽度成正比 → 直接当血量代理值。
         // 真机标定 2026-12-09：轨道 x389..879；另有一条黄色 (255,233,42) 护盾/霸体线在 y62..65，
         // 不在本节点任何区间里（它不代表血量）。
+        // 避让/新界面下血条仍居中（实测白条到 x877），右缘对齐轨道 879 才能量到满血段。
         "recognition": {
             "type": "ColorMatch",
             "param": {
                 "roi": [
                     389,
                     44,
-                    400,
+                    491,
                     22
                 ],
                 "lower": [
@@ -556,10 +522,12 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                // 暂停键识别的左缘向内扩：避让布局下暂停键向左移 ~45px
+                // （模板命中框从标准 x=1191 移到 x=1146），右缘保持到屏幕边。
                 "roi": [
-                    1165,
+                    1100,
                     0,
-                    115,
+                    180,
                     100
                 ],
                 "template": [
@@ -583,10 +551,11 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
+                // 与「战斗中」同一暂停键槽位，ROI 与左缘扩展保持一致。
                 "roi": [
-                    1165,
+                    1100,
                     0,
-                    115,
+                    180,
                     100
                 ],
                 "template": [

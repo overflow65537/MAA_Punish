@@ -7,8 +7,17 @@ import numpy as np
 
 from action.basics.InterfaceZone import LoadRoiZone as layout
 from action.combat.actions.CombatActions import CombatActions
-from action.combat.actions.signal_ball_layout import slot_index_from_box
-from action.combat.actions.signal_ball_vision import detect_balls
+from action.combat.actions.energy_vision import energy_bar_value
+from action.combat.actions.signal_ball_layout import (
+    SIGNAL_BALL_SLOT_AVOID_CENTERS,
+    SIGNAL_BALL_SLOT_CENTERS,
+    slot_index_from_box,
+)
+from action.combat.actions.signal_ball_vision import (
+    VisionConfig,
+    detect_balls,
+    detect_balls_slotwise,
+)
 from test_support.fakes import FakeContext
 
 
@@ -61,3 +70,47 @@ def test_shifted_signal_bar_uses_same_slots_for_hsv_projection_and_templates():
     assert slot_index_from_box((372, 382, 36, 36), cfg.offset) == 7
     assert len(ctx.recognition_calls) == 1
     assert ctx.tasker.controller.screencap_count == 0
+
+
+def _paint_disk(image, center, color, radius=15):
+    cx, cy = center
+    yy, xx = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
+    mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= radius * radius
+    image[mask] = color
+
+
+def test_slotwise_accepts_standard_and_avoidance_slot_layouts():
+    image = np.zeros((720, 1280, 3), dtype=np.uint8)
+    _paint_disk(image, SIGNAL_BALL_SLOT_AVOID_CENTERS[0], (0, 255, 255))  # yellow
+    _paint_disk(image, SIGNAL_BALL_SLOT_AVOID_CENTERS[3], (0, 0, 255))  # red
+    _paint_disk(image, SIGNAL_BALL_SLOT_AVOID_CENTERS[7], (255, 0, 0))  # blue
+    avoid = detect_balls_slotwise(image, VisionConfig())
+    avoid_seq = [None] * 8
+    for obs in avoid:
+        avoid_seq[obs.slot] = obs.color
+    assert avoid_seq == ["yellow", None, None, "red", None, None, None, "blue"]
+
+    image = np.zeros((720, 1280, 3), dtype=np.uint8)
+    _paint_disk(image, SIGNAL_BALL_SLOT_CENTERS[0], (255, 0, 0))  # blue
+    _paint_disk(image, SIGNAL_BALL_SLOT_CENTERS[7], (0, 0, 255))  # red
+    standard = detect_balls_slotwise(image, VisionConfig())
+    standard_seq = [None] * 8
+    for obs in standard:
+        standard_seq[obs.slot] = obs.color
+    assert standard_seq == ["blue", None, None, None, None, None, None, "red"]
+
+
+def test_slot_index_from_box_accepts_standard_and_avoidance_boxes():
+    for centers in (SIGNAL_BALL_SLOT_CENTERS, SIGNAL_BALL_SLOT_AVOID_CENTERS):
+        for idx, (cx, cy) in enumerate(centers):
+            box = (cx - 28, cy - 28, 56, 56)
+            assert slot_index_from_box(box) == idx
+
+
+def test_energy_bar_value_handles_shifted_left_hud():
+    standard = np.zeros((720, 1280, 3), dtype=np.uint8)
+    standard[60:70, 30:130] = (255, 0, 0)
+    shifted = np.zeros((720, 1280, 3), dtype=np.uint8)
+    shifted[60:70, 75:175] = (255, 0, 0)
+    assert energy_bar_value(standard) > 0
+    assert energy_bar_value(shifted) == energy_bar_value(standard)

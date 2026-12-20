@@ -1,6 +1,7 @@
-"""MainStoryUnfinishedChapter：自动主线选章 + 4 种卡面进度 ROI。
+"""MainStoryUnfinishedChapter：自动主线选章 + 卡面进度 ROI。
 
-坐标来自实机 Maa OCR（22:17 祈旅页、13:15 洄洋页、13:09 命途页、13:20 日志）。
+坐标来自实机 Maa OCR（22:17 祈旅页、13:15 洄洋页、13:09 命途页、13:20 日志、
+2026-12-19 洄洋页 37/40/41 宽标题章节日志）。
 """
 
 from __future__ import annotations
@@ -30,7 +31,8 @@ IMAGE_SIZE = (1280, 720)
     [
         ("09_黑星坠落", "right"),
         ("40_更美好的明天", "right"),
-        ("41_长路归航", "left"),
+        ("41_长路归航", "right"),
+        ("42_歧海循光", "left"),
         ("44_流光抛诸寰宇", "left"),
         ("ER00_游云鲸梦", "right"),
         ("ER15_烈日将烬", "right"),
@@ -69,15 +71,23 @@ def _contains(roi, box):
     ("title_box", "side", "expected_roi", "progress_box"),
     [
         # 祈旅：36 大卡 / ER13 小卡 / ER14 小卡，进度都在右上角
-        ((218, 419, 132, 25), "right", (420, 119, 150, 280), (448, 210, 33, 22)),
-        ((662, 226, 138, 26), "right", (870, 0, 150, 206), (893, 160, 28, 18)),
-        ((936, 443, 122, 25), "right", (1128, 143, 150, 280), (1146, 374, 51, 24)),
+        ((218, 419, 132, 25), "right", (354, 149, 160, 250), (448, 210, 33, 22)),
+        ((662, 226, 138, 26), "right", (801, 0, 160, 206), (893, 160, 28, 18)),
+        ((936, 443, 122, 25), "right", (1067, 173, 160, 250), (1146, 374, 51, 24)),
         # 洄洋：43 / 44 进度在左上角
-        ((534, 283, 132, 28), "left", (384, 0, 140, 123), (450, 46, 37, 23)),
-        ((1170, 408, 109, 28), "left", (1020, 108, 140, 140), (1065, 174, 53, 20)),
-        # 命途：20 的 ROI 从 263 开始，顶部分组 0% [200..252] 不在里面
-        ((60, 400, 133, 29), "right", (263, 100, 150, 280), (290, 193, 34, 24)),
-        ((725, 296, 141, 22), "right", (936, 0, 150, 276), (950, 225, 36, 26)),
+        ((534, 283, 132, 28), "left", (370, 13, 160, 120), (450, 46, 37, 23)),
+        ((1170, 408, 109, 28), "left", (994, 138, 160, 120), (1065, 174, 53, 20)),
+        # 命途：20 的 ROI 从 y=130 开始，顶部分组 0% [200..252, 96..129] 不在里面
+        ((60, 400, 133, 29), "right", (196, 130, 160, 250), (290, 193, 34, 24)),
+        ((725, 296, 141, 22), "right", (865, 26, 160, 250), (950, 225, 36, 26)),
+        # 2026-12-19 洄洋页：37/41 进度在右上角，41 仍在右上角
+        ((480, 423, 178, 27), "right", (639, 153, 160, 250), (672, 223, 30, 22)),
+        ((992, 426, 130, 29), "right", (1127, 156, 153, 250), (1184, 226, 32, 23)),
+        # 42/43/44/45 进度在左上角
+        ((1108, 408, 132, 29), "left", (944, 138, 160, 120), (1009, 170, 51, 25)),
+        ((244, 284, 129, 24), "left", (78, 14, 160, 120), (150, 47, 40, 22)),
+        ((877, 408, 177, 29), "left", (735, 138, 160, 120), (796, 173, 32, 20)),
+        ((409, 278, 176, 29), "left", (267, 8, 160, 120), (329, 41, 28, 22)),
     ],
 )
 def test_progress_roi_covers_card_badge(title_box, side, expected_roi, progress_box):
@@ -92,6 +102,14 @@ def test_progress_roi_excludes_group_header_for_20():
 
     assert roi is not None
     assert not _contains(roi, (200, 96, 52, 33))  # 左上角 "命途 0%"
+
+
+def test_progress_roi_covers_wide_title_right_badge_40():
+    """40 这类长标题章：进度徽标紧贴标题右缘，旧的标题右缘外 70 起会裁掉。"""
+    roi = progress_roi((541, 426, 180, 29), "right", IMAGE_SIZE)
+
+    assert roi == (701, 156, 160, 250)
+    assert _contains(roi, (736, 226, 32, 23))
 
 
 def _base_context() -> FakeContext:
@@ -152,7 +170,7 @@ def test_analyze_picks_20_and_reads_badge_in_card_roi():
         "recognition"
     ]["param"]
     assert param == {
-        "roi": [263, 100, 150, 280],
+        "roi": [196, 130, 160, 250],
         "expected": PERCENT_EXPECTED,
     }
 
@@ -192,7 +210,7 @@ def test_analyze_skips_100_percent_and_picks_next_card():
     assert len(percent_calls) == 2
     assert percent_calls[0]["pipeline_override"][PERCENT_OCR_NODE]["recognition"][
         "param"
-    ]["roi"] == [662, 85, 150, 280]
+    ]["roi"] == [596, 115, 160, 250]
 
 
 def test_analyze_left_top_progress_43():
@@ -227,7 +245,7 @@ def test_analyze_left_top_progress_43():
     param = context.recognition_calls[1]["pipeline_override"][PERCENT_OCR_NODE][
         "recognition"
     ]["param"]
-    assert param["roi"] == [384, 0, 140, 123]
+    assert param["roi"] == [370, 13, 160, 120]
 
 
 def test_analyze_returns_none_when_only_complete_chapter():
@@ -298,10 +316,10 @@ def test_analyze_skips_left_card_when_its_progress_is_offscreen():
     assert len(percent_calls) == 2
     assert percent_calls[0]["pipeline_override"][PERCENT_OCR_NODE]["recognition"][
         "param"
-    ]["roi"] == [0, 107, 36, 140]
+    ]["roi"] == [0, 137, 43, 120]
     assert percent_calls[1]["pipeline_override"][PERCENT_OCR_NODE]["recognition"][
         "param"
-    ]["roi"] == [532, 0, 140, 123]
+    ]["roi"] == [517, 13, 160, 120]
 
 
 def test_analyze_skips_percent_ocr_when_no_chapter_name_visible():

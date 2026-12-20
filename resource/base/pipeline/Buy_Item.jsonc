@@ -3,11 +3,10 @@
         "next": [
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
-            "碎片已售罄",
+            "碎片售罄",
             "检查碎片",
             "[JumpBack]滑动",
             "[JumpBack]打开商店",
-            "[JumpBack]切换主界面状态",
             "[JumpBack]错误点击_商品",
             "[JumpBack]意外点击_主界面"
         ]
@@ -56,7 +55,7 @@
         },
         "post_delay": 1000,
         "next": [
-            "购买"
+            "确定购买"
         ]
     },
     "滑动": {
@@ -104,15 +103,17 @@
             "type": "Click"
         }
     },
-    "购买": {
+    "确定购买": {
         "recognition": {
-            "type": "And",
+            "type": "OCR",
             "param": {
-                "all_of": [
-                    "识别购买界面逆元碎片",
-                    "识别购买界面购买"
+                "roi": [
+                    701,
+                    494,
+                    299,
+                    201
                 ],
-                "box_index": 1
+                "expected": "确定"
             }
         },
         "action": {
@@ -122,71 +123,6 @@
             "关闭界面",
             "返回主菜单"
         ]
-    },
-    "碎片已售罄": {
-        "enabled": false,
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "检查碎片",
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": "检查碎片",
-                                "roi_offset": [
-                                    0,
-                                    45,
-                                    0,
-                                    25
-                                ],
-                                "only_rec": true,
-                                "expected": [
-                                    "可购：0",
-                                    "可购:0",
-                                    "SOLD"
-                                ]
-                            }
-                        }
-                    }
-                ]
-            }
-        },
-        "next": [
-            "返回主菜单"
-        ]
-    },
-    "识别购买界面逆元碎片": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    486,
-                    155,
-                    520,
-                    280
-                ],
-                "expected": "逆元碎片"
-            }
-        }
-    },
-    "识别购买界面购买": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    561,
-                    541,
-                    683,
-                    179
-                ],
-                "expected": [
-                    "购买",
-                    "确定"
-                ]
-            }
-        }
     },
     "关闭界面": {
         "recognition": {
@@ -209,5 +145,46 @@
             "关闭界面",
             "返回主菜单"
         ]
+    },
+    "碎片售罄": {
+        "enabled": false,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "识别逆元碎片",
+                    "逆元碎片售罄"
+                ]
+            }
+        }
+    },
+    "识别逆元碎片": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    486,
+                    155,
+                    317,
+                    141
+                ],
+                "expected": "逆元碎片"
+            }
+        }
+    },
+    "逆元碎片售罄": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "识别逆元碎片",
+                "roi_offset": [
+                    0,
+                    -125,
+                    0,
+                    92
+                ],
+                "expected": "已售罄"
+            }
+        }
     }
 }

@@ -8,8 +8,9 @@
 3. 校验 UID → 派生前缀（盐 / 硬件码见 ``uid_identity``）→ 写 ``UID信息.attach``。
 
 **失败即硬报错**：取硬件码、OCR、校验、派生、写入，任何一步不成立都只做
-``logger.error`` + ``success=False``，链上 ``检查UID_失败`` 直接 ``PostStop``
-停掉本次运行。不做自愈，也不拿空值 / 默认账号继续。
+``logger.error`` + 把失败原因写进 ``检查UID_失败`` 的 ``focus`` + ``success=False``，
+链上 ``检查UID_失败`` 直接 ``PostStop`` 停掉本次运行。不做自愈，也不拿空值 /
+默认账号继续。
 
 **不推数据**：不往任何消费节点写 attach，谁要前缀谁自己 ``get_cache_prefix()``。
 """
@@ -36,6 +37,7 @@ from maa.custom_action import CustomAction
 UID_NODE = "个人主页_读UID"
 LEVEL_NODE = "个人主页_读等级"
 RANK_NODE = "个人主页_读勋阶"
+FAILURE_NODE = "检查UID_失败"
 
 
 def _log():
@@ -55,6 +57,21 @@ def _read_text(context: Context, image: Any, node: str) -> str:
         return ""
     best = reco.best_result
     return best.text.strip() if best is not None else ""
+
+
+def _report_failure(context: Context, reason: str) -> CustomAction.RunResult:
+    """记日志，并把具体原因写到失败节点的 focus（任务级，随任务结束失效）。"""
+    _log().error("检查UID: %s", reason)
+    context.override_pipeline(
+        {
+            FAILURE_NODE: {
+                "focus": {
+                    "Node.Recognition.Succeeded": f"检查UID失败：{reason}（任务已停止）"
+                }
+            }
+        }
+    )
+    return CustomAction.RunResult(success=False)
 
 
 def _parse_level(raw: str) -> int | None:
@@ -87,14 +104,12 @@ class CheckUID(CustomAction):
             salt = load_or_create_salt()
             prefix = derive_prefix(uid, salt, hardware)
         except IdentityError as exc:
-            log.error("检查UID: %s", exc)
-            return CustomAction.RunResult(success=False)
+            return _report_failure(context, str(exc))
 
         if not publish(
             context.tasker.resource, cache_prefix=prefix, level=level, rank=rank
         ):
-            log.error("检查UID: 写 %s 失败", UID_DATA_NODE)
-            return CustomAction.RunResult(success=False)
+            return _report_failure(context, f"写 {UID_DATA_NODE} 失败")
 
         log.info(
             "检查UID: 读到账号，前缀 %s（等级 %s / 勋阶 %s）已写入 %s",

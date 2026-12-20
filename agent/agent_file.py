@@ -25,14 +25,16 @@ from recognition.exclusives.CheckBlueZone import CheckBlueZone
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
 from recognition.exclusives.ClashPrompt import ClashPrompt
-from recognition.exclusives.TeamRosterNeeded import TeamRosterNeeded
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
-from recognition.exclusives.MainStoryQualified import MainStoryQualified
 from recognition.exclusives.MainStoryUnfinishedChapter import (
     MainStoryUnfinishedChapter,
 )
 from sink.resolution_check import AspectRatioChecker
+from sink.ui_offset_warning import (
+    UiOffsetWarningContextSink,
+    UiOffsetWarningTaskerSink,
+)
 from sink.uid_module_reset import UidModuleReset
 
 
@@ -43,6 +45,16 @@ class Tasker_AspectRatioChecker(AspectRatioChecker):
 
 @AgentServer.tasker_sink()
 class Tasker_UidModuleReset(UidModuleReset):
+    pass
+
+
+@AgentServer.tasker_sink()
+class Tasker_UiOffsetWarning(UiOffsetWarningTaskerSink):
+    pass
+
+
+@AgentServer.context_sink()
+class Context_UiOffsetWarning(UiOffsetWarningContextSink):
     pass
 
 @AgentServer.custom_action("LoadROIZone")
@@ -57,11 +69,6 @@ class Agent_CheckROIZoneCache(CheckROIZoneCache):
 
 @AgentServer.custom_recognition("ClashPrompt")
 class Agent_ClashPrompt(ClashPrompt):
-    pass
-
-
-@AgentServer.custom_recognition("TeamRosterNeeded")
-class Agent_TeamRosterNeeded(TeamRosterNeeded):
     pass
 
 
@@ -107,11 +114,6 @@ class Agent_SiegePickRole(SiegePickRole):
 
 @AgentServer.custom_recognition("MainStoryLatestLevel")
 class Agent_MainStoryLatestLevel(MainStoryLatestLevel):
-    pass
-
-
-@AgentServer.custom_recognition("MainStoryQualified")
-class Agent_MainStoryQualified(MainStoryQualified):
     pass
 
 

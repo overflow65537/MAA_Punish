@@ -8,23 +8,6 @@
             "Node.Recognition.Succeeded": "$focus.缓存ROI偏移配置"
         }
     },
-    "设置齿轮": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    940,
-                    580,
-                    340,
-                    140
-                ],
-                "template": [
-                    "界面/设置.png"
-                ],
-                "threshold": 0.55
-            }
-        }
-    },
     "打开界面设置": {
         "recognition": {
             "type": "And",
@@ -37,7 +20,10 @@
         "action": {
             "type": "Click",
             "param": {
-                "target": "设置齿轮"
+                "target": [
+                    1204,
+                    459
+                ]
             }
         },
         "next": [
@@ -177,8 +163,7 @@
                     93
                 ],
                 "template": [
-                    "界面/折叠.png",
-                    "界面/展开.png"
+                    "界面/折叠.png"
                 ]
             }
         },
@@ -215,34 +200,7 @@
             "type": "Click"
         },
         "next": [
-            "退出界面设置",
-            "[JumpBack]返回",
-            "[JumpBack]确定"
+            "返回主菜单"
         ]
-    },
-    "退出界面设置": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [
-                    725,
-                    397,
-                    555,
-                    323
-                ],
-                "template": [
-                    "界面/设置.png"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    10,
-                    10
-                ]
-            }
-        }
     }
 }

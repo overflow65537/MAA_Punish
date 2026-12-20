@@ -29,6 +29,7 @@ from maa.custom_action import CustomAction
 
 from action.combat.core.provider import CombatCheck
 from action.combat.core.session import CombatTask
+from action.combat.entry.battle_capture import capture_battle_first_frame
 
 
 class CombatRunner(CustomAction):
@@ -37,6 +38,7 @@ class CombatRunner(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
+        capture_battle_first_frame(context)
         combat_check = CombatCheck()
         combat = CombatTask(context, combat_check)
         combat.combat_once()

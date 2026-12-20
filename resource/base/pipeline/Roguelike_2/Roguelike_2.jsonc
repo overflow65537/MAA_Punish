@@ -283,6 +283,7 @@
             }
         },
         "next": [
+            "返回_刷经验_厄愿潮声",
             "结局_潮噬_厄愿潮声",
             "结局_告别_厄愿潮声",
             "[JumpBack]点击继续_厄愿潮声",
@@ -320,6 +321,29 @@
             "[JumpBack]终止_厄愿潮声",
             "返回重试_厄愿潮声"
         ]
+    },
+    "返回_刷经验_厄愿潮声": {
+        "desc": "「稳定刷肉鸽经验」策略专用：识别左上角「返回」并点击退出本局。默认关闭，只由该策略打开。",
+        "enabled": false,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "返回_文字"
+                ]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "left"
+                }
+            }
+        },
+        "pre_delay": 1000,
+        "post_delay": 1500
     },
     "意外点击_选择人物": {
         "recognition": {
