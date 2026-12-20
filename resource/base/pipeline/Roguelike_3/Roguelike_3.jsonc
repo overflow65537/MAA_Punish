@@ -1074,7 +1074,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生",
             "[JumpBack]跳过剧情"
@@ -1116,6 +1125,16 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
         }
     },
     "异度投影_对话2": {
@@ -1137,7 +1156,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1576,21 +1604,11 @@
                     233,
                     140
                 ],
-                // 蓝色标题会被 OCR 拆成「获得」和「奖励」，这时匹配下方的完整英文副标题。
-                "expected": [
-                    "获得奖励",
-                    "^OBTAIN REWARDS$"
-                ]
+                "expected": "获得奖励"
             }
         },
         "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    593,
-                    12
-                ]
-            }
+            "type": "Click"
         }
     },
     "决定_矩阵循生": {
@@ -1611,11 +1629,12 @@
         },
         "post_wait_freezes": {
             "time": 1000,
+            "timeout": 2000,
             "target": [
-                90,
-                112,
-                539,
-                552
+                770,
+                300,
+                380,
+                200
             ]
         }
     },
@@ -1635,7 +1654,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "选择难度_矩阵循生_普通模式": {
         "recognition": {

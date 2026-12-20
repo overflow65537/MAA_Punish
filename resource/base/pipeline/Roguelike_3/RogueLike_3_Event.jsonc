@@ -44,58 +44,21 @@
     },
     "意外点击藏品_矩阵循生": {
         "recognition": {
-            "type": "Or",
+            "type": "OCR",
             "param": {
-                "any_of": [
-                    {
-                        "recognition": {
-                            "type": "OCR",
-                            "param": {
-                                "roi": [
-                                    636,
-                                    52,
-                                    268,
-                                    124
-                                ],
-                                "expected": "^.品$"
-                            }
-                        }
-                    },
-                    "关闭物品详情_矩阵循生"
-                ]
+                "roi": [
+                    636,
+                    52,
+                    268,
+                    124
+                ],
+                "expected": "^.品$"
             }
         },
         "post_delay": 2000,
         "next": [
-            "关闭物品详情_矩阵循生",
             "返回"
         ]
-    },
-    "关闭物品详情_矩阵循生": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    152,
-                    50,
-                    290,
-                    113
-                ],
-                "expected": "^物品详情$"
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    1189,
-                    58,
-                    22,
-                    22
-                ]
-            }
-        },
-        "post_delay": 1000
     },
     "进入商店_矩阵循生": {
         "recognition": {
@@ -206,7 +169,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "在途存货_对话": {
         "recognition": {
@@ -224,7 +196,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -274,7 +255,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -298,7 +288,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "贴心搭档_矩阵循生": {
         "recognition": {
@@ -351,7 +350,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生",
             "出发_矩阵循生"
@@ -405,7 +413,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "逃出生天_对话": {
         "recognition": {
@@ -423,7 +440,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -474,7 +500,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -498,7 +533,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "洁塔薇的游戏_矩阵循生": {
         "recognition": {
@@ -545,7 +589,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -570,7 +623,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "禁忌验证_矩阵循生": {
         "recognition": {
@@ -621,7 +683,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "禁忌验证_对话2": {
         "recognition": {
@@ -642,7 +713,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -695,7 +775,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "头号玩家_对话2": {
         "recognition": {
@@ -713,7 +802,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -766,7 +864,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "致命失误_对话2": {
         "recognition": {
@@ -784,7 +891,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -834,7 +950,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "工业怪谈_对话2": {
         "recognition": {
@@ -852,7 +977,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -906,7 +1040,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "动物坟场_对话2": {
         "recognition": {
@@ -935,7 +1078,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -989,7 +1141,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "观星真相_对话2": {
         "recognition": {
@@ -1010,7 +1171,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1066,7 +1236,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "异界通讯I_对话2": {
         "recognition": {
@@ -1088,7 +1267,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1149,7 +1337,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "举手之劳_矩阵循生": {
         "recognition": {
@@ -1201,7 +1398,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "举手之劳_对话2": {
         "recognition": {
@@ -1219,7 +1425,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1240,7 +1455,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1296,7 +1520,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "无效救援_对话2": {
         "recognition": {
@@ -1314,7 +1547,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1368,7 +1610,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "盛典纪行_对话2": {
         "recognition": {
@@ -1395,7 +1646,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1449,7 +1709,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "火灾现场_对话2": {
         "recognition": {
@@ -1467,7 +1736,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1521,7 +1799,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "棋盘难题_对话2": {
         "recognition": {
@@ -1539,7 +1826,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1599,7 +1895,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "皇后游戏_对话2": {
         "recognition": {
@@ -1622,7 +1927,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1675,7 +1989,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "瑕疵造物_对话2": {
         "recognition": {
@@ -1693,7 +2016,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1746,7 +2078,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "迷失之馆_对话2": {
         "recognition": {
@@ -1764,7 +2105,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1819,7 +2169,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "圣殿战役_对话2": {
         "recognition": {
@@ -1840,7 +2199,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1890,7 +2258,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "西西弗斯_对话2": {
         "recognition": {
@@ -1908,7 +2285,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -1963,7 +2349,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "野性之森_对话2": {
         "recognition": {
@@ -1981,7 +2376,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2036,7 +2440,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "蓝色裂痕_对话2": {
         "recognition": {
@@ -2057,7 +2470,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2107,7 +2529,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "铁石心肠_对话2": {
         "recognition": {
@@ -2125,7 +2556,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2183,7 +2623,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "栩栩如生_对话2": {
         "recognition": {
@@ -2204,7 +2653,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2257,7 +2715,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "荒废古卷_对话2": {
         "recognition": {
@@ -2275,7 +2742,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生",
             "回答_矩阵循生"
@@ -2297,7 +2773,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "洁塔薇的食材_矩阵循生": {
         "recognition": {
@@ -2348,7 +2833,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "洁塔薇的食材_对话2": {
         "recognition": {
@@ -2369,7 +2863,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2422,7 +2925,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "荒废古堡_对话2": {
         "recognition": {
@@ -2440,7 +2952,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2490,7 +3011,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "天台扭蛋机_对话2": {
         "recognition": {
@@ -2508,7 +3038,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2561,7 +3100,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "莫比乌斯_对话2": {
         "recognition": {
@@ -2579,7 +3127,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2634,7 +3191,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "赝品工匠_对话2": {
         "recognition": {
@@ -2652,7 +3218,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2705,7 +3280,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "继承之物_对话2": {
         "recognition": {
@@ -2726,7 +3310,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2780,7 +3373,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "异界通讯II_对话2": {
         "recognition": {
@@ -2798,7 +3400,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2852,7 +3463,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "禁忌实验_对话2": {
         "recognition": {
@@ -2870,7 +3490,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -2923,7 +3552,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "失败造物_对话2": {
         "recognition": {
@@ -2941,7 +3579,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生",
             "调查_矩阵循生",
@@ -2964,7 +3611,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "调查_矩阵循生": {
         "recognition": {
@@ -2982,7 +3638,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "旧日情谊_矩阵循生": {
         "recognition": {
@@ -3031,7 +3696,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "旧日情谊_对话2": {
         "recognition": {
@@ -3049,7 +3723,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3098,7 +3781,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "贫困收藏家_对话2": {
         "recognition": {
@@ -3116,7 +3808,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3168,7 +3869,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "英雄真相_对话2": {
         "recognition": {
@@ -3189,7 +3899,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3243,7 +3962,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "记忆真相_对话2": {
         "recognition": {
@@ -3261,7 +3989,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3315,7 +4052,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "天选者的故事_对话2": {
         "recognition": {
@@ -3333,7 +4079,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生",
             "翻阅_矩阵循生"
@@ -3355,7 +4110,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "树神之女_矩阵循生": {
         "recognition": {
@@ -3402,7 +4166,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "树神之女_对话2": {
         "recognition": {
@@ -3420,7 +4193,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3470,7 +4252,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "物归新主_对话2": {
         "recognition": {
@@ -3488,7 +4279,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3541,7 +4341,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "无尽长廊_对话2": {
         "recognition": {
@@ -3563,7 +4372,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3616,7 +4434,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "万两黄金_对话2": {
         "recognition": {
@@ -3634,7 +4461,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3683,7 +4519,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "工业幽灵_对话2": {
         "recognition": {
@@ -3704,7 +4549,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3757,7 +4611,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "自投罗网_对话2": {
         "recognition": {
@@ -3775,7 +4638,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3824,7 +4696,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "武器技师_对话2": {
         "recognition": {
@@ -3842,7 +4723,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3896,7 +4786,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "致命隐患_对话2": {
         "recognition": {
@@ -3914,7 +4813,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
@@ -3967,7 +4875,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        }
     },
     "物归新主非兼容_对话2": {
         "recognition": {
@@ -3985,7 +4902,16 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000,
+            "target": [
+                770,
+                300,
+                380,
+                200
+            ]
+        },
         "next": [
             "决定_矩阵循生"
         ]
