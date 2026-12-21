@@ -22,6 +22,7 @@ from maa.agent.agent_server import AgentServer
 from recognition.exclusives.AutoCounter import AutoCounter
 from recognition.exclusives.BoxCacheFresh import BoxCacheFresh
 from recognition.exclusives.CheckBlueZone import CheckBlueZone
+from recognition.exclusives.CheckDailySkip import CheckDailySkip
 from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
 from recognition.exclusives.ClashPrompt import ClashPrompt
@@ -36,6 +37,11 @@ from sink.ui_offset_warning import (
     UiOffsetWarningTaskerSink,
 )
 from sink.uid_module_reset import UidModuleReset
+
+
+@AgentServer.tasker_sink()
+class Tasker_DailyTaskRecorder(DailyTaskRecorder):
+    pass
 
 
 @AgentServer.tasker_sink()
