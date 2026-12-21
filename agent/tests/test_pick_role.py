@@ -8,6 +8,7 @@ import random as module_random
 
 from action.basics.selection.pick_role import (
     MASTERY_UNFINISHED,
+    MASTERY_LABEL_NODE,
     MATRIX_CLICKS,
     MATRIX_SELECT_POLLS,
     MAX_POWER,
@@ -96,6 +97,7 @@ class _PickContext(FakeContext):
         self.recognition_calls: list[str] = []
         self._power_card: dict | None = None
         self._mastery_card: dict | None = None
+        self.mastery_number_overrides: list[dict] = []
         # 矩阵选中框：按顺序返回；用完（或没给）一律算选中
         self.selected_seq: list[bool] = []
         self.selected_rois: list[list[int]] = []
@@ -172,7 +174,17 @@ class _PickContext(FakeContext):
                     return _result([FakeBestResult(box=card["box"], text="精通等级")])
             return _result([])
         if entry == "识别精通数字":
-            card = self._mastery_card
+            self.mastery_number_overrides.append(pipeline_override or {})
+            label_override = (pipeline_override or {}).get(MASTERY_LABEL_NODE, {})
+            roi = label_override.get("recognition", {}).get("param", {}).get("roi")
+            card = next(
+                (
+                    c
+                    for c in self._current_cards()
+                    if roi is not None and tuple(c["box"])[:2] == tuple(roi)[:2]
+                ),
+                None,
+            )
             if card and card.get("mastery_unfinished"):
                 return _result([FakeBestResult(box=(0, 0, 1, 1), text="3")])
             return _result([])
@@ -568,6 +580,25 @@ class TestMastery:
         )
 
         assert result.name == "里·超刻"
+
+    def test_mastery_is_one_and_call_with_label_roi_override(self):
+        """整段精通判定只调一次 And；Python 只覆盖标签子节点的卡片 ROI。"""
+        context = _PickContext(
+            [_card("露西亚·逆冕", OWNED, mastery_unfinished=True)],
+            detail_texts=["逆冕"],
+        )
+
+        result = RolePicker(context, ROLES).pick(
+            PickRequest(MASTERY_UNFINISHED, max_pages=1)
+        )
+
+        assert result.ok is True
+        override = context.mastery_number_overrides[-1]
+        assert set(override) == {MASTERY_LABEL_NODE}
+        roi = override[MASTERY_LABEL_NODE]["recognition"]["param"]["roi"]
+        lx, ly, lw, lh = OWNED
+        assert roi == (lx, ly, lw + 200, lh + 60)
+        assert context.recognition_calls.count("识别精通数字") == 1
 
 
 class TestElementTab:

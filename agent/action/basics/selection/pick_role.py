@@ -661,30 +661,17 @@ class RolePicker:
     def _mastery_unfinished(self, image: Any, box: Any) -> bool:
         """读这张卡的精通等级，判断是否 < 12。
 
-        两步走：先找「精通等级」标签（卡面上还有「等级 5」这种单数字，直接整卡
-        OCR 会把它当成精通等级），再读标签右边的数字；正则只收 0~11，命中即未满。
+        一次 run_recognition 跑「识别精通数字」And 节点，内部依次做：
+        找「精通等级」标签 → 按标签框找蓝色数字（HSV）→ 只识别数字
+        （正则只收 0~11）。这里只按卡片框覆盖标签的搜索 ROI。
         """
         x, y, w, h = xywh(box)
-        label = self.context.run_recognition(
-            entry=MASTERY_LABEL_NODE,
-            image=image,
-            pipeline_override={
-                MASTERY_LABEL_NODE: {
-                    "recognition": {"param": {"roi": (x, y, w + 200, h + 60)}}
-                }
-            },
-        )
-        if not (label and label.hit) or not self._hits(label):
-            return False
-        lx, ly, lw, lh = xywh(self._hits(label)[0])
         value = self.context.run_recognition(
             entry=MASTERY_NODE,
             image=image,
             pipeline_override={
-                MASTERY_NODE: {
-                    "recognition": {
-                        "param": {"roi": (lx + lw - 4, ly - 8, 90, lh + 16)}
-                    }
+                MASTERY_LABEL_NODE: {
+                    "recognition": {"param": {"roi": (x, y, w + 200, h + 60)}}
                 }
             },
         )
