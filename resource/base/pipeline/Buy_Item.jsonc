@@ -55,7 +55,8 @@
         },
         "post_delay": 1000,
         "next": [
-            "确定购买"
+            "确定购买",
+            "关闭兑换窗"
         ]
     },
     "滑动": {
@@ -103,7 +104,7 @@
             "type": "Click"
         }
     },
-    "确定购买": {
+    "兑换确定按钮": {
         "recognition": {
             "type": "OCR",
             "param": {
@@ -113,16 +114,75 @@
                     299,
                     201
                 ],
-                "expected": "确定"
+                "expected": "^确定$"
+            }
+        }
+    },
+    "兑换有余量": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [701, 494, 299, 201],
+                "expected": "^还可兑换 *[:：]? *[1-9][0-9]*$"
+            }
+        }
+    },
+    "兑换目标商品": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [715, 365, 490, 90],
+                "expected": "^逆元碎片"
+            }
+        }
+    },
+    "确定购买": {
+        "max_hit": 1,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["兑换确定按钮", "兑换有余量", "兑换目标商品"],
+                "box_index": 0
             }
         },
         "action": {
             "type": "Click"
         },
+        "post_delay": 1500,
         "next": [
+            "关闭兑换窗",
+            "[JumpBack]关闭奖励",
             "关闭界面",
             "返回主菜单"
         ]
+    },
+    "关闭兑换窗": {
+        "max_hit": 2,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [225, 70, 395, 105],
+                "expected": "是否兑换"
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {"target": [1195, 66, 12, 12]}
+        },
+        "post_delay": 1000,
+        "next": ["关闭兑换窗", "兑换窗已关闭"],
+        "timeout": 3000,
+        "on_error": []
+    },
+    "兑换窗已关闭": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["关闭兑换窗"]
+            }
+        },
+        "inverse": true,
+        "next": ["返回主菜单"]
     },
     "关闭界面": {
         "recognition": {
@@ -151,38 +211,25 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    "识别逆元碎片",
+                    "检查碎片",
                     "逆元碎片售罄"
                 ]
             }
-        }
-    },
-    "识别逆元碎片": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    486,
-                    155,
-                    317,
-                    141
-                ],
-                "expected": "逆元碎片"
-            }
-        }
+        },
+        "next": ["返回主菜单"]
     },
     "逆元碎片售罄": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "识别逆元碎片",
+                "roi": "检查碎片",
                 "roi_offset": [
                     0,
-                    -125,
+                    -120,
                     0,
-                    92
+                    195
                 ],
-                "expected": "已售罄"
+                "expected": ["已售罄", "SOLD *OUT", "^可购 *[:：]? *0$"]
             }
         }
     }
