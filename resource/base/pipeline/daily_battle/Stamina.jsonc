@@ -1,32 +1,19 @@
 {
     "吃体力药": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "roi": [
-                    874,
-                    49,
-                    89,
-                    60
+                "all_of": [
+                    "打开任务",
+                    "吃体力药_颜色",
+                    "吃体力药_数字"
                 ],
-                "template": [
-                    "战斗/吃体力药.png",
-                    "战斗/吃体力药_2.png"
-                ],
-                "green_mask": true
+                "box_index": 2
             }
         },
-        "pre_delay": 4000,
+        "pre_delay": 2000,
         "action": {
-            "type": "Click",
-            "param": {
-                "target_offset": [
-                    83,
-                    0,
-                    0,
-                    -20
-                ]
-            }
+            "type": "Click"
         },
         "post_delay": 1000,
         "next": [
@@ -34,6 +21,46 @@
             "无体力药",
             "吃体力药"
         ]
+    },
+    "吃体力药_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": "打开任务",
+                "roi_offset": [
+                    -7,
+                    -241,
+                    125,
+                    57
+                ],
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    200
+                ],
+                "upper": [
+                    0,
+                    0,
+                    255
+                ]
+            }
+        }
+    },
+    "吃体力药_数字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "吃体力药_颜色",
+                "roi_offset": [
+                    -50,
+                    -50,
+                    100,
+                    100
+                ],
+                "expected": "^\\d+/(?:0|[1-9]\\d?|1\\d{2}|2[0-3]\\d|240)$"
+            }
+        }
     },
     "无体力药": {
         "recognition": {
