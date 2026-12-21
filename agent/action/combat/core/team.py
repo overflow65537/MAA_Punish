@@ -87,7 +87,17 @@ def role_display_name_to_cls(role_name: str | None) -> str:
     base_name = role_name.replace("[试用]", "").strip()
     if not base_name:
         return ""
-    role_info = ROLE_ACTIONS.get(base_name, {})
+    role_info = ROLE_ACTIONS.get(base_name)
+    if not role_info:
+        # 别名兜底（如「阿德莱德·破渊」→「阿德莱德·破澜」），唯一命中才采纳
+        norm = base_name.replace("·", "")
+        for info in ROLE_ACTIONS.values():
+            aliases = info.get("aliases") or []
+            if any(str(alias).replace("·", "") == norm for alias in aliases):
+                role_info = info
+                break
+    if not role_info:
+        return ""
     return str(role_info.get("cls_name", "")).strip()
 
 
