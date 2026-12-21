@@ -5,6 +5,8 @@
             "[JumpBack]关闭奖励",
             "[JumpBack]领取",
             "[JumpBack]检查限购",
+            "[JumpBack]点击日常补给包",
+            "[JumpBack]点击补给包",
             "[JumpBack]进入采购",
             "[JumpBack]意外点击_主界面",
             "[JumpBack]意外点击_皮肤卡池",
@@ -28,6 +30,40 @@
         "next": [
             "返回"
         ]
+    },
+    "点击补给包": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    350,
+                    63,
+                    350,
+                    75
+                ],
+                "expected": "补给包"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
+    },
+    "点击日常补给包": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    13,
+                    173,
+                    287,
+                    505
+                ],
+                "expected": "日常补给包"
+            }
+        },
+        "action": {
+            "type": "Click"
+        }
     },
     "意外点击_皮肤卡池": {
         "recognition": {
