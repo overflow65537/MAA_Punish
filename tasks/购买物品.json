@@ -27,6 +27,13 @@
                     "name": "涂装设计草稿-宿舍商店",
                     "description": "$case.选择物品.涂装设计草稿-宿舍商店.description",
                     "pipeline_override": {
+                        "兑换目标商品": {
+                            "recognition": {
+                                "param": {
+                                    "expected": "^涂装设计草稿$"
+                                }
+                            }
+                        },
                         "购买物品": {
                             "next": [
                                 "在宿舍币商店中",
@@ -43,6 +50,13 @@
                     "name": "武器设计草稿-宿舍商店",
                     "description": "$case.选择物品.武器设计草稿-宿舍商店.description",
                     "pipeline_override": {
+                        "兑换目标商品": {
+                            "recognition": {
+                                "param": {
+                                    "expected": "^武器涂装设计图$"
+                                }
+                            }
+                        },
                         "购买物品": {
                             "next": [
                                 "遣测商店内部",
