@@ -37,6 +37,8 @@ _SMALL_LIGHT_NODE = "检查小太刀无光值"
 _SMALL_LIGHT_TEXT_NODE = "检查小太刀无光值_文本"
 # 闪避起算，连续点普攻（大小太刀相同，不识别特殊条；大招可打断）
 _DODGE_ATTACK_S = 2.0
+# 攒无光时每轮最多点两次，下一轮先看能否登龙。
+_GREAT_BALL_TAPS = 2
 # 登龙：无光 OCR 达标后固定长按闪避蓄力突进 → 红色无光 → long_press_attack
 # 不再用「检查登龙充能满」当退出条件：无光值满时它本就常驻命中（实测 57/57 命中），
 # 会让「长按」在第一次轮询就松手（实测 17~32ms），蓄力突进打不出来
@@ -148,19 +150,18 @@ class CrimsonWeave(BaseRole):
         else:
             self._phase_idle()
 
-    def _light_bar_present(self, node: str) -> bool:
-        """And/识别节点命中 → 无光条在场。"""
-        return bool(self.action.check_status(node))
-
-    def _read_light_text(self, text_node: str) -> int | None:
-        """OCR 文本节点 → 读数（含 0）；未命中 → None。"""
-        result = self.action.check_status(text_node)
+    def _read_light(self, node: str, text_node: str) -> int | None:
+        """形态未命中返回 None，命中后直接取 And 中的无光值，0 也有效。"""
+        result = self.action.check_status(node)
         if not result:
             return None
-        text = str(getattr(result.best_result, "text", "")).strip()  # type: ignore[union-attr]
-        if text.isdigit():
-            return int(text)
-        return 0
+        parts = getattr(result.best_result, "sub_results", None) or ()
+        ocr = parts[1] if len(parts) > 1 and parts[1].hit else None
+        if ocr is None or not getattr(ocr.best_result, "text", None):
+            # 组合结果缺少读数时才单独识别文本。
+            ocr = self.action.check_status(text_node)
+        text = str(getattr(ocr.best_result, "text", "")).strip() if ocr else ""
+        return int(text) if text.isdecimal() else 0
 
     def _probe_sword_mode(
         self,
@@ -169,18 +170,12 @@ class CrimsonWeave(BaseRole):
         if self._sword_probe_cache is not None:
             return self._sword_probe_cache
 
-        great_hit = self._light_bar_present(_GREAT_LIGHT_NODE)
+        great_light = self._read_light(_GREAT_LIGHT_NODE, _GREAT_LIGHT_TEXT_NODE)
         if self.phase in _PHASES_ATTACK_WHILE_PROBE:
             self._tap_attack()
-        small_hit = self._light_bar_present(_SMALL_LIGHT_NODE)
-        great_light = (
-            self._read_light_text(_GREAT_LIGHT_TEXT_NODE) if great_hit else None
-        )
-        small_light = (
-            self._read_light_text(_SMALL_LIGHT_TEXT_NODE) if small_hit else None
-        )
-        if great_hit and great_light is None:
-            great_light = 0
+        small_light = self._read_light(_SMALL_LIGHT_NODE, _SMALL_LIGHT_TEXT_NODE)
+        great_hit = great_light is not None
+        small_hit = small_light is not None
 
         if great_hit and small_hit:
             self.action.logger.warning(
@@ -387,8 +382,17 @@ class CrimsonWeave(BaseRole):
             self._phase_small_dodge()
             return
 
-        if self.action.count_signal_balls() > 0:
-            self.action.ball_elimination_target(1)
+        snapshot = self.combat.snapshot
+        count = (
+            snapshot.ball_count
+            if snapshot is not None
+            else self.action.count_signal_balls()
+        )
+        if count > 0:
+            if count > 1 and self._is_great_sword():
+                self.action.ball_elimination_burst(target=1, count=_GREAT_BALL_TAPS)
+            else:
+                self.action.ball_elimination_target(1)
             return
 
         self.phase = "great_build_dodge"
@@ -407,17 +411,8 @@ class CrimsonWeave(BaseRole):
         self.phase = "great_build_attack"
 
     def _phase_great_build_attack(self) -> None:
-        if self._maybe_leave_great_sword():
-            self._phase_small_dodge()
-            return
-
-        if self.action.count_signal_balls() > 0:
-            self.phase = "great_ball"
-            self._phase_great_ball()
-            return
-
-        self.phase = "great_build_dodge"
-        self._phase_great_build_dodge()
+        self.phase = "great_ball"
+        self._phase_great_ball()
 
     def _phase_great_ult(self) -> None:
         """大太刀大招；能量条在就持续点大招。"""
