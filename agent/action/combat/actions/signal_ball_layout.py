@@ -1,47 +1,67 @@
-"""信号球槽位布局：固定 8 格中心点，用于识别 box → 槽位索引（非点击、非 ROI）。"""
+"""信号球槽位几何：由 Pipeline「信号球区位置」的 ROI 推导 8 个槽心。
+
+ROI 是整排球槽取样圆的外接带，不是某一颗球的取样窗口。八槽等距直线排列：
+由带宽和带高先求单窗半径、最右槽心和节距，再向左逐槽取整。避让布局不再有
+第二套槽心表，统一由校准偏移后的有效 ROI 计算。
+"""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 SIGNAL_BALL_SLOT_COUNT = 8
-
-# 标准布局的 8 槽中心；Pixel 识别与 TemplateMatch box 映射都用这一套为基准。
-SIGNAL_BALL_SLOT_CENTERS: tuple[tuple[int, int], ...] = (
-    (1220, 500),  # 1
-    (1111, 500),  # 2
-    (1003, 500),  # 3
-    (894, 500),  # 4
-    (786, 500),  # 5
-    (677, 500),  # 6
-    (569, 500),  # 7
-    (460, 500),  # 8
-)
-
-# 异形屏避让 / 新界面：右侧 HUD 整体左移约 45px，球槽同偏移（vivo 1080×2376 实测）。
-# 仅当配置没有额外自定义偏移时启用第二套候选，与标准布局同时匹配。
-_AVOID_SLOT_SHIFT_X = -45
-SIGNAL_BALL_SLOT_AVOID_CENTERS: tuple[tuple[int, int], ...] = tuple(
-    (x + _AVOID_SLOT_SHIFT_X, y) for x, y in SIGNAL_BALL_SLOT_CENTERS
-)
-
-# Pipeline 消球1~8 的点击坐标取标准/避让两套槽位的重叠区，识别侧两套都覆盖。
+SIGNAL_BALL_ROI_NODE = "信号球区位置"
 
 
-def slot_index_from_box(box: Any, offset: tuple[int, int] = (0, 0)) -> int:
+@dataclass(frozen=True)
+class SignalBallSlots:
+    """一帧球栏的槽位几何。槽号 0 为屏幕最右，与决策层一致。"""
+
+    bounds: tuple[int, int, int, int]
+    centers: tuple[tuple[int, int], ...]
+    radius: int
+
+
+def slots_from_roi(
+    roi: Any, count: int = SIGNAL_BALL_SLOT_COUNT
+) -> SignalBallSlots:
+    """从整排取样带 ROI ``[x, y, w, h]`` 推导等距槽心与圆窗半径。
+
+    ROI 高 h 给出单槽窗口直径，宽 w 覆盖最左窗左缘到最右窗右缘。
+    例如标准布局 ``[436, 476, 809, 49]`` 推出半径 24、
+    节距 760/7≈108.57，取整后槽心与旧手工表逐槽一致。
+    """
+    if count <= 0:
+        raise ValueError(f"无效槽数: {count}")
+    try:
+        if isinstance(roi, (str, bytes)) or len(roi) != 4:
+            raise ValueError
+        x, y, w, h = (round(float(v)) for v in roi)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"无效信号球 ROI: {roi!r}") from None
+    if w <= 0 or h <= 0:
+        raise ValueError(f"无效信号球 ROI: {roi!r}")
+
+    radius = (h - 1) // 2
+    span = w - 1 - 2 * radius
+    if radius <= 0 or (count > 1 and span <= 0):
+        raise ValueError(f"信号球 ROI 容不下 {count} 个槽: {roi!r}")
+
+    right_cx = x + w - 1 - radius
+    cy = y + radius
+    pitch = span / (count - 1) if count > 1 else 0.0
+    centers = tuple((round(right_cx - idx * pitch), cy) for idx in range(count))
+    return SignalBallSlots(bounds=(x, y, w, h), centers=centers, radius=radius)
+
+
+def slot_index_from_box(box: Any, slots: SignalBallSlots) -> int:
     """识别 box 落在哪一号槽（0~7）；无匹配或解析失败返回 -1。"""
     try:
         x, y, w, h = box
-        tables = (
-            (SIGNAL_BALL_SLOT_CENTERS,)
-            if offset != (0, 0)
-            else (SIGNAL_BALL_SLOT_CENTERS, SIGNAL_BALL_SLOT_AVOID_CENTERS)
-        )
-        for centers in tables:
-            for idx, (pos_x, pos_y) in enumerate(centers):
-                px, py = pos_x + offset[0], pos_y + offset[1]
-                if x <= px <= x + w and y <= py <= y + h:
-                    return idx
+        for idx, (px, py) in enumerate(slots.centers):
+            if x <= px <= x + w and y <= py <= y + h:
+                return idx
         return -1
     except (TypeError, ValueError):
         return -1

@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from action.combat.actions.signal_ball_layout import SIGNAL_BALL_SLOT_CENTERS
+from action.combat.actions.signal_ball_layout import slots_from_roi
 from action.combat.actions.signal_ball_vision import (
-    bgr_to_hsv,
     ball_color_sequence,
+    bgr_to_hsv,
     detect_balls_slotwise,
 )
+
+STANDARD_ROI = (436, 476, 809, 49)
+STANDARD_SLOTS = slots_from_roi(STANDARD_ROI)
 
 
 def make_image_with_ball(slot: int, bgr: tuple[int, int, int], radius: int = 20):
@@ -23,11 +26,53 @@ def make_image_with_ball(slot: int, bgr: tuple[int, int, int], radius: int = 20)
     img = np.zeros((720, 1280, 3), dtype=np.uint8)
     if slot is None:
         return img
-    cx, cy = SIGNAL_BALL_SLOT_CENTERS[slot]
+    cx, cy = STANDARD_SLOTS.centers[slot]
     yy, xx = np.ogrid[0:720, 0:1280]
     mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= radius**2
     img[mask] = bgr
     return img
+
+
+class TestSlotsFromRoi:
+    """一个整带 ROI 推导八槽；避让布局靠校准后的 ROI，不再有第二张表。"""
+
+    def test_standard_roi_derives_existing_slot_centers(self):
+        slots = slots_from_roi(STANDARD_ROI)
+        assert slots.radius == 24
+        assert [cx for cx, _ in slots.centers] == [
+            1220,
+            1111,
+            1003,
+            894,
+            786,
+            677,
+            569,
+            460,
+        ]
+        assert {cy for _, cy in slots.centers} == {500}
+
+    def test_calibrated_roi_shifts_every_slot_without_extra_table(self):
+        slots = slots_from_roi((391, 476, 809, 49))
+        assert [cx for cx, _ in slots.centers] == [
+            1175,
+            1066,
+            958,
+            849,
+            741,
+            632,
+            524,
+            415,
+        ]
+        assert slots.radius == 24
+
+    def test_invalid_roi_rejected(self):
+        for bad in ("not-a-roi", (1, 2, 3), (0, 0, 0, 49), (0, 0, 49, 1)):
+            try:
+                slots_from_roi(bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"应拒绝非法 ROI: {bad!r}")
 
 
 class TestBgrToHsv:
@@ -70,35 +115,45 @@ class TestDetectBallsSlotwise:
     BLUE = (255, 0, 0)
 
     def test_detects_red_ball_at_slot(self):
-        obs = detect_balls_slotwise(make_image_with_ball(0, self.RED))
+        obs = detect_balls_slotwise(
+            make_image_with_ball(0, self.RED), STANDARD_SLOTS
+        )
         assert len(obs) == 1 and obs[0].slot == 0 and obs[0].color == "red"
 
     def test_detects_yellow_ball(self):
-        obs = detect_balls_slotwise(make_image_with_ball(1, self.YELLOW))
+        obs = detect_balls_slotwise(
+            make_image_with_ball(1, self.YELLOW), STANDARD_SLOTS
+        )
         assert len(obs) == 1 and obs[0].slot == 1 and obs[0].color == "yellow"
 
     def test_detects_blue_ball(self):
-        obs = detect_balls_slotwise(make_image_with_ball(2, self.BLUE))
+        obs = detect_balls_slotwise(
+            make_image_with_ball(2, self.BLUE), STANDARD_SLOTS
+        )
         assert len(obs) == 1 and obs[0].slot == 2 and obs[0].color == "blue"
 
     def test_all_black_returns_empty(self):
-        assert detect_balls_slotwise(np.zeros((720, 1280, 3), dtype=np.uint8)) == []
+        assert (
+            detect_balls_slotwise(
+                np.zeros((720, 1280, 3), dtype=np.uint8), STANDARD_SLOTS
+            )
+            == []
+        )
 
     def test_none_image_returns_empty(self):
-        assert detect_balls_slotwise(None) == []
+        assert detect_balls_slotwise(None, STANDARD_SLOTS) == []
 
     def test_multiple_balls_detected_in_order(self):
         img = make_image_with_ball(0, self.RED)
         img |= make_image_with_ball(3, self.BLUE)
         img |= make_image_with_ball(5, self.YELLOW)
-        obs = detect_balls_slotwise(img)
+        obs = detect_balls_slotwise(img, STANDARD_SLOTS)
         slots = {o.slot: o.color for o in obs}
         assert slots == {0: "red", 3: "blue", 5: "yellow"}
 
     def test_ball_color_sequence_maps_slots(self):
         img = make_image_with_ball(0, self.RED)
         img |= make_image_with_ball(1, self.BLUE)
-        seq = ball_color_sequence(detect_balls_slotwise(img))
+        seq = ball_color_sequence(detect_balls_slotwise(img, STANDARD_SLOTS))
         assert seq[0] == "red" and seq[1] == "blue"
         assert len(seq) == 8
-

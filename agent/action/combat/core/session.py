@@ -33,7 +33,7 @@ from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
 from action.combat.core.notify import notify
-from action.combat.core.provider import BaseCombatCheck
+from action.combat.core.provider import COMBAT_ENEMY_BAR_NODE, BaseCombatCheck
 from action.combat.core.role import (
     BaseRole,
     SwitchPriority,
@@ -97,7 +97,6 @@ class CombatTask:
     # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
     # 日志直接给出真实色值，不用再等截图。
     ENEMY_BAR_SNIFF_AFTER_S = 20.0
-    ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
     # 进战后的索敌分支（点索敌 + 前进，见 search.py）：先照常打，打不着才搜。
     SEARCH_ENABLED = True
     # 搜索门槛：本场**一直没见到**敌方血条、且进战后已经过这么久，才停手去搜。
@@ -755,6 +754,20 @@ class CombatTask:
         if not visible and self.combat_ui_visible:
             self._sniff_enemy_bar_colors()
 
+    def _enemy_bar_roi(self) -> tuple[int, int, int, int] | None:
+        """诊断采样复用「检查敌方血条」节点的 ROI（含校准偏移），不另存坐标。"""
+        node = self.context.get_node_data(COMBAT_ENEMY_BAR_NODE) or {}
+        param = (node.get("recognition") or {}).get("param") or {}
+        roi = param.get("roi")
+        offset = param.get("roi_offset") or (0, 0, 0, 0)
+        if not isinstance(roi, (list, tuple)) or len(roi) != 4:
+            return None
+        try:
+            x, y, w, h = (int(roi[i]) + int(offset[i]) for i in range(4))
+        except (TypeError, ValueError, IndexError):
+            return None
+        return (x, y, w, h) if w > 0 and h > 0 else None
+
     def _sniff_enemy_bar_colors(self) -> str:
         """血条一个色都没认出来时，吐一次 ROI 主色——用来发现还没标定的配色。
 
@@ -766,12 +779,15 @@ class CombatTask:
         now = time.monotonic()
         if now - self._combat_started_at < self.ENEMY_BAR_SNIFF_AFTER_S:
             return ""
+        roi = self._enemy_bar_roi()
+        if roi is None:
+            return ""
         self._enemy_bar_sniffed = True
         try:
             import numpy as np
 
             frame = np.asarray(self.frame)
-            x, y, w, h = self.ENEMY_BAR_SNIFF_ROI
+            x, y, w, h = roi
             pixels = frame[y : y + h, x : x + w, :3].reshape(-1, 3)
             colors, counts = np.unique(pixels, axis=0, return_counts=True)
             top = np.argsort(-counts)[:6]

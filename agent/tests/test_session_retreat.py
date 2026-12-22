@@ -202,6 +202,9 @@ class TestColorSniffing:
         combat = _combat()
         combat._combat_started_at = time.monotonic() - 60.0
         combat.combat_ui_visible = True
+        combat.context.node_data["检查敌方血条"] = {
+            "recognition": {"param": {"roi": [389, 44, 491, 22]}}
+        }
         frame = np.zeros((720, 1280, 3), dtype=np.uint8)
         frame[44:66, 389:880] = (50, 100, 200)  # BGR → RGB (200,100,50)
         combat.frame = frame
@@ -213,6 +216,32 @@ class TestColorSniffing:
 
         # 第二次不再采样
         assert combat._sniff_enemy_bar_colors() == ""
+
+    def test_samples_using_blood_bar_node_roi_with_calibration_offset(self):
+        combat = _combat()
+        combat._combat_started_at = time.monotonic() - 60.0
+        combat.combat_ui_visible = True
+        combat.context.node_data["检查敌方血条"] = {
+            "recognition": {
+                "param": {
+                    "roi": [389, 44, 491, 22],
+                    "roi_offset": [10, 5, 0, 0],
+                }
+            }
+        }
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        frame[49:71, 399:890] = (10, 20, 30)  # BGR → RGB (30,20,10)
+        combat.frame = frame
+
+        assert "(30,20,10)" in combat._sniff_enemy_bar_colors()
+
+    def test_missing_blood_bar_node_roi_skips_sampling(self):
+        combat = _combat()
+        combat._combat_started_at = time.monotonic() - 60.0
+        combat.combat_ui_visible = True
+        combat.frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        assert combat._sniff_enemy_bar_colors() == ""
+        assert combat._enemy_bar_sniffed is False
 
     def test_waits_before_sniffing(self):
         combat = _combat()

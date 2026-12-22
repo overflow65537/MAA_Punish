@@ -37,7 +37,9 @@ from typing import Any
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.actions.signal_ball_layout import (
     SIGNAL_BALL_SLOT_COUNT,
+    SignalBallSlots,
     slot_index_from_box,
+    slots_from_roi,
 )
 from action.combat.actions.signal_ball_strategy import (
     EliminationPlan,
@@ -45,13 +47,12 @@ from action.combat.actions.signal_ball_strategy import (
     resolve_ball_colors,
 )
 from action.combat.actions.signal_ball_vision import (
-    VisionConfig,
     ball_color_sequence,
     detect_balls,
     detect_balls_slotwise,
 )
 from action.combat.actions.battle_snapshot import BattleSnapshot
-from action.combat.actions.energy_vision import energy_bar_value
+from action.combat.actions.energy_vision import ENERGY_BAR_NODE, energy_bar_value
 from action.combat.timing import DEFAULT_ACTIVE_TICK, active_delay
 from logger_component import LoggerComponent
 
@@ -91,7 +92,7 @@ class CombatActions:
         # 一 tick 内 build_snapshot / plan_signal_ball_elimination 会重复算。
         self._hsv_frame: Any | None = None
         self._hsv_cache: Any | None = None
-        self._ball_config: VisionConfig | None = None
+        self._ball_slots: SignalBallSlots | None = None
 
     def _combat_task(self):
         role = getattr(self, "_role", None)
@@ -535,19 +536,25 @@ class CombatActions:
         energy_result = self._run_recognition("技能_能量条", "技能_能量条", image)
         return bool(energy_result and energy_result.hit)
 
-    def _ball_layout(self, image: Any) -> VisionConfig:
-        """每场复用布局给出的球栏位置，逐槽、列投影和模板共用同一偏移。"""
-        if self._ball_config is None:
+    def _ball_layout(self, image: Any) -> SignalBallSlots | None:
+        """从「信号球区位置」的有效 ROI 推导八槽，整场复用同一套几何。
+
+        ROI 已由 MAA 应用校准偏移（roi_offset）时，DirectHit 返回的 box
+        就是校准后的有效范围；不用静态节点数据，避免漏掉运行时覆盖。
+        读取/解析失败返回 None，由识别入口安全降级，不凭空猜一套坐标。
+        """
+        if self._ball_slots is None:
             region = self._run_recognition("信号球区位置", "信号球区位置", image)
             if region and region.hit and region.box:
-                dx = region.box[0] - VisionConfig.x_min
-                dy = region.box[1] - VisionConfig.y_min
-                self._ball_config = VisionConfig(offset=(dx, dy))
-            else:
-                self._ball_config = VisionConfig()
-        return self._ball_config
+                try:
+                    self._ball_slots = slots_from_roi(region.box)
+                except ValueError:
+                    self.logger.warning("信号球区位置 ROI 无效: %s", region.box)
+            if self._ball_slots is None:
+                return None
+        return self._ball_slots
 
-    def _detect_signal_ball_status(self, image) -> list:
+    def _detect_signal_ball_status(self, image, slots: SignalBallSlots) -> list:
         """三色 TemplateMatch → 长度 8 的状态表；基础设施失败返回 []。"""
         ball_status: list = [None] * SIGNAL_BALL_SLOT_COUNT
         for color in ["red", "blue", "yellow"]:
@@ -570,7 +577,7 @@ class CombatActions:
             for item in result.filtered_results:
                 if not isinstance(item, TemplateMatchResult):
                     continue
-                pos = slot_index_from_box(item.box, self._ball_layout(image).offset)
+                pos = slot_index_from_box(item.box, slots)
                 if isinstance(pos, int) and 0 <= pos < len(ball_status):
                     ball_status[pos] = color
                 else:
@@ -585,30 +592,34 @@ class CombatActions:
         避免同一个类里出现两套互相矛盾的识别顺序。
 
         策略（2026-12-07 定稿）：
-        1. HSV 逐槽投票（阈值 2026-12-05 真机标定、抗冰花皮肤换色、
+        1. 由「信号球区位置」的有效 ROI 推导八槽，HSV 逐槽投票（阈值真机标定、抗冰花皮肤换色、
            帧级缓存后开销可忽略）；未命中再试列投影；
         2. HSV 未命中且角色**配有模板** → 模板兜底（识别信号球 +
            skill_template）——有就用，不浪费已标定的资源；
         3. 全部失败返回 `[]`（下游 `detect_form(())`→None、
            `find_elimination_target([])`→0 均安全）。
+        球槽 ROI 读取失败时同样返回 `[]`，不猜几何；校准布局应在进战前生效。
 
         注意模板只做兜底、不做主路径：N1 已证明按模板优先会把无模板
         角色推向全 None（17 个泛用角色静默不消球）。
         `RoleProfile.vision` 保留为标记字段，不再改变识别顺序。
         """
-        try:
-            cfg = self._ball_layout(image)
-            observations = detect_balls_slotwise(image, cfg, hsv=self._cached_hsv(image))
-            if not observations:
-                observations = detect_balls(image, cfg)
-        except Exception:  # 识别异常必须降级，不能中断战斗
-            self.logger.exception("HSV 球色识别异常")
-            observations = []
+        slots = self._ball_layout(image)
+        observations = []
+        if slots is not None:
+            try:
+                hsv = self._cached_hsv(image)
+                observations = detect_balls_slotwise(image, slots, hsv=hsv)
+                if not observations:
+                    observations = detect_balls(image, slots, hsv=hsv)
+            except Exception:  # 识别异常必须降级，不能中断战斗
+                self.logger.exception("HSV 球色识别异常")
+                observations = []
         if observations:
             return ball_color_sequence(observations)
         # HSV 未命中且配有模板 → 模板兜底（有就用，不浪费）
-        if self.template:
-            fallback = self._detect_signal_ball_status(image)
+        if self.template and slots is not None:
+            fallback = self._detect_signal_ball_status(image, slots)
             if fallback and any(c is not None for c in fallback):
                 return fallback
         return []
@@ -687,11 +698,14 @@ class CombatActions:
         # 与 plan_signal_ball_elimination 共用同一策略点
         sequence = self._observations(image)
 
+        energy_result = self._run_recognition(
+            ENERGY_BAR_NODE, ENERGY_BAR_NODE, image
+        )
         return BattleSnapshot(
             ball_sequence=tuple(sequence),
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
-            energy_value=energy_bar_value(image),
+            energy_value=energy_bar_value(energy_result),
             current_color=getattr(role, "color", "R"),
             current_cls=getattr(role, "cls_name", ""),
         )
