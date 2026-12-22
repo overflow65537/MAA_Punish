@@ -50,8 +50,6 @@ def notify(context: Context, message: str) -> None:
         context.override_pipeline(
             {NOTIFY_NODE: {"focus": {"Node.Recognition.Succeeded": message}}}
         )
-        runner = getattr(context, "run_task", None)
-        if runner is not None:
-            runner(NOTIFY_NODE)
+        context.run_task(NOTIFY_NODE)
     except Exception:  # noqa: BLE001 - 播报失败不该影响战斗
         logger.debug("播报失败: %s", message, exc_info=True)

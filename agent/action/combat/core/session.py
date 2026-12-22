@@ -197,6 +197,7 @@ class CombatTask:
         self.enemy_axis_enabled = self.ENEMY_AXIS_ENABLED
         self._enemy_bar_sniffed = False
         self._searching = False
+        self._opening_switched: bool | None = None
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
 
@@ -333,7 +334,7 @@ class CombatTask:
         snapshot = role.action.build_snapshot(self.frame)
         try:
             qte_colors = self.combat_check.detect_qte_colors(self.context, self)
-        except Exception:  # noqa: BLE001 - QTE 感知失败不应中断战斗
+        except (RuntimeError, OSError):  # QTE 感知失败不应中断战斗
             qte_colors = []
         self.snapshot = snapshot.with_qte(tuple(qte_colors))
 
@@ -357,7 +358,7 @@ class CombatTask:
         snapshot = self.combat_check.detect_team(self.context, self)
         # 队友首发：名单只留红位，队友不进战斗名单（见 opening_switch.keep_main_only）
         snapshot = keep_main_only(
-            self.context, snapshot, getattr(self, "_opening_switched", None), self.logger
+            self.context, snapshot, self._opening_switched, self.logger
         )
         if snapshot is None:
             self.logger.warning("队伍信息缺失")
@@ -723,7 +724,7 @@ class CombatTask:
         """每 tick 读一次敌方血条：只记账与日志，识别失败不中断战斗。"""
         try:
             bar = self.combat_check.read_enemy_bar(self.context, self)
-        except Exception:
+        except (RuntimeError, OSError):
             self._enemy_bar_read_broken = True
             self.logger.exception("敌方血条识别失败")
             return

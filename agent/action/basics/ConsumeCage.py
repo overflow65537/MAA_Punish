@@ -75,7 +75,7 @@ class ConsumeCage(CustomAction):
 
     @guarded
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
-        node = getattr(argv, "node_name", "")
+        node = argv.node_name
         attach = attach_of(context, node)
         if bool(attach.get("charged")):
             _log().info("ConsumeCage: 本轮已经扣过次数，跳过重复扣减")

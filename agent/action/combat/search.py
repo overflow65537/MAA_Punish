@@ -103,7 +103,7 @@ class EnemySearcher:
         """连续两次 probe 都看不到战斗 UI → 认为已经退出战斗，别再找了。"""
         try:
             visible = self.combat.combat_check.in_combat(self.context, self.combat)
-        except Exception:
+        except (RuntimeError, OSError):
             self.logger.exception("搜索: 读战斗 UI 失败")
             return False
         if visible:
@@ -139,7 +139,7 @@ class EnemySearcher:
             return self.combat.combat_check.read_enemy_bar(
                 self.context, self.combat
             ).visible
-        except Exception:
+        except (RuntimeError, OSError):
             self.logger.exception("搜索: 读敌方血条失败")
             return False
 
@@ -147,6 +147,6 @@ class EnemySearcher:
         try:
             self.context.run_action(node)
             return True
-        except Exception:
+        except (RuntimeError, OSError):
             self.logger.exception("搜索: 动作失败 %s", node)
             return False

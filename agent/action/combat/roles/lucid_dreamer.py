@@ -111,7 +111,7 @@ class LucidDreamer(rotation.Rotation):
             "长按闪避",
             pipeline_override={"长按闪避": {"action": {"param": {"duration": duration}}}},
         )
-        if not getattr(result, "success", result):
+        if result is None or not result.success:
             self.reset_state()
             return
         self.phase = "check_calibration"

@@ -24,6 +24,7 @@ from test_support.fakes import (
 )
 
 IMAGE_SIZE = (1280, 720)
+IMAGE = SimpleNamespace(shape=(720, 1280))
 
 
 @pytest.mark.parametrize(
@@ -153,9 +154,7 @@ def test_analyze_picks_20_and_reads_badge_in_card_roi():
         )
     ]
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is not None
     assert result.box == (60, 400, 133, 29)
@@ -196,9 +195,7 @@ def test_analyze_skips_100_percent_and_picks_next_card():
         ),
     ]
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is not None
     assert result.box == (961, 473, 135, 34)
@@ -231,9 +228,7 @@ def test_analyze_left_top_progress_43():
         )
     ]
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is not None
     assert result.box == (534, 283, 132, 28)
@@ -266,9 +261,7 @@ def test_analyze_returns_none_when_only_complete_chapter():
         )
     ]
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is None
 
@@ -299,9 +292,7 @@ def test_analyze_skips_left_card_when_its_progress_is_offscreen():
         ),
     ]
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is not None
     assert result.box == (682, 283, 131, 28)
@@ -328,9 +319,7 @@ def test_analyze_skips_percent_ocr_when_no_chapter_name_visible():
         hit=False
     )
 
-    result = MainStoryUnfinishedChapter().analyze(
-        context, SimpleNamespace(image=None)
-    )
+    result = MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
 
     assert result is None
     assert [call["entry"] for call in context.recognition_calls] == [

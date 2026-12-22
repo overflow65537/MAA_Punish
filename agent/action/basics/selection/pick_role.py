@@ -18,6 +18,8 @@ import time
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
+import numpy as np
+
 from action.basics.selection.cage_bar import measure_cage
 from action.basics.selection.page_cards import probe_roles, resolve_cards, xywh
 from action.basics.selection.power import read_power
@@ -923,17 +925,10 @@ class RolePicker:
             return False
         if isinstance(left, (bytes, bytearray)) or isinstance(right, (bytes, bytearray)):
             return left == right
-        try:
-            import numpy as np
-
-            if getattr(left, "shape", None) != getattr(right, "shape", None):
-                return False
-            diff = np.abs(
-                np.asarray(left, dtype=np.int16) - np.asarray(right, dtype=np.int16)
-            )
-            return float(diff.mean()) <= IMAGE_DIFF_EPS
-        except Exception:  # noqa: BLE001 - 非图像输入按"不同"处理
+        if left.shape != right.shape:
             return False
+        diff = np.abs(left.astype(np.int16) - right.astype(np.int16))
+        return float(diff.mean()) <= IMAGE_DIFF_EPS
 
     def _open_element_tab(self, element: str) -> None:
         """切到目标属性 tab，并保证列表回到顶部。
@@ -1005,8 +1000,7 @@ class RolePicker:
         return self.context.tasker.controller.post_screencap().wait().get()
 
     def _stopping(self) -> bool:
-        tasker = getattr(self.context, "tasker", None)
-        return bool(getattr(tasker, "stopping", False))
+        return bool(self.context.tasker.stopping)
 
     @staticmethod
     def _hit_items(reco: Any) -> list[Any]:

@@ -54,6 +54,6 @@ def capture_battle_first_frame(context: Context, log: Any = None) -> str | None:
         os.makedirs(BATTLE_DEBUG_DIR, exist_ok=True)
         _write_png(path, image)
         return path
-    except Exception:  # 调试截图失败不能打断战斗
+    except (RuntimeError, OSError):  # 调试截图失败不能打断战斗
         log.exception("战斗首帧截图保存失败：%s", path)
         return None

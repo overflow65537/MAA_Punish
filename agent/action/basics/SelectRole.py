@@ -98,7 +98,7 @@ class SelectRole(CustomAction):
         params = resolve_params(context, argv)
         target = normalize_pick(params.get("pick"))
         if not target:
-            _log().error("SelectRole: pick 为空（节点 %s）", getattr(argv, "node_name", "?"))
+            _log().error("SelectRole: pick 为空（节点 %s）", argv.node_name)
             return CustomAction.RunResult(success=False)
 
         element = str(params.get("element") or "").strip()
@@ -127,7 +127,7 @@ class SelectRole(CustomAction):
         )
         _log().info(
             "SelectRole: 开始选人 node=%s target=%r element=%r allow_trial=%s max_pages=%d",
-            getattr(argv, "node_name", "?"),
+            argv.node_name,
             request.target,
             request.element,
             request.allow_trial,

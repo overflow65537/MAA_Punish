@@ -52,14 +52,9 @@ from action.combat.actions.energy_vision import ENERGY_BAR_NODE, energy_bar_valu
 from action.combat.timing import DEFAULT_ACTIVE_TICK, active_delay
 from logger_component import LoggerComponent
 
-# run_recognition / 截图等基础设施故障；正常「未命中」不抛这些异常。
-_RECOGNITION_INFRA_ERRORS = (
-    RuntimeError,
-    OSError,
-    ValueError,
-    TypeError,
-    AttributeError,
-)
+# run_recognition / 截图等基础设施故障；ValueError / TypeError / AttributeError
+# 这类代码错误不吞，按异常直接抛出。
+_RECOGNITION_INFRA_ERRORS = (RuntimeError, OSError)
 
 
 class CombatActions:
@@ -73,6 +68,7 @@ class CombatActions:
         self.context = context
         self.role_name = role_name
         self.skip_combat_gate = skip_combat_gate
+        self._role: Any = None
 
         self.template = {}
         if role_name in ROLE_ACTIONS:
@@ -91,8 +87,7 @@ class CombatActions:
         self._ball_slots: SignalBallSlots | None = None
 
     def _combat_task(self):
-        role = getattr(self, "_role", None)
-        return role.combat if role is not None else None
+        return self._role.combat if self._role is not None else None
 
     def _get_image(self, *, fresh: bool = False) -> Any:
         """优先复用 CombatTask.frame；fresh 或帧已失效时再截屏。"""
@@ -386,7 +381,7 @@ class CombatActions:
 
     def ball_elimination_target(
         self, target: int | EliminationPlan = 2, *, auto_dodge: bool = True
-    ):
+    ) -> bool:
         """
         指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
         传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
@@ -409,7 +404,7 @@ class CombatActions:
         result = self.context.run_action(node)
         self._record_ball_elimination()
         self._invalidate_frame()
-        return result
+        return result is not None and result.success
 
     def ball_elimination_burst(self, target: int = 2, count: int = 5, interval: int = 0):
         """
@@ -463,7 +458,7 @@ class CombatActions:
         return result
 
     def _role_switch(self, color: str) -> bool:
-        role = getattr(self, "_role", None)
+        role = self._role
         if role is None:
             self.logger.warning("切换角色需在战斗角色脚本内调用")
             return False
@@ -599,7 +594,7 @@ class CombatActions:
                 observations = detect_balls_slotwise(image, slots, hsv=hsv)
                 if not observations:
                     observations = detect_balls(image, slots, hsv=hsv)
-            except Exception:  # 识别异常必须降级，不能中断战斗
+            except _RECOGNITION_INFRA_ERRORS:  # 框架/IO 失败才降级
                 self.logger.exception("HSV 球色识别异常")
                 observations = []
         if observations:
@@ -657,13 +652,9 @@ class CombatActions:
     ) -> EliminationPlan:
         """共用决策段：球色转换 + 策略选槽。"""
         ball_list = resolve_ball_colors(ball_list, ball_transform)
-        try:
-            target = find_elimination_target(
-                ball_list, target_ball, style=style, log=self.logger
-            )
-        except _RECOGNITION_INFRA_ERRORS:
-            self.logger.exception("消球决策异常")
-            return EliminationPlan(0)
+        target = find_elimination_target(
+            ball_list, target_ball, style=style, log=self.logger
+        )
         self.logger.info("最终目标球: %s", target)
         return EliminationPlan(target)
 
@@ -680,7 +671,7 @@ class CombatActions:
         if image is None:
             image = self._get_image(fresh=True)
 
-        role = getattr(self, "_role", None)
+        role = self._role
         # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
         # 与 plan_signal_ball_elimination 共用同一策略点
         sequence = self._observations(image)
@@ -693,8 +684,8 @@ class CombatActions:
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
             energy_value=energy_bar_value(energy_result),
-            current_color=getattr(role, "color", "R"),
-            current_cls=getattr(role, "cls_name", ""),
+            current_color=role.color if role is not None else "R",
+            current_cls=role.cls_name if role is not None else "",
         )
 
     @staticmethod

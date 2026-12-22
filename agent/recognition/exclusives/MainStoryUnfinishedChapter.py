@@ -181,10 +181,7 @@ def _chapter_cards(result: Any, order: list[str]) -> list[ChapterCard]:
 
 
 def _image_size(image: Any) -> tuple[int, int]:
-    shape = getattr(image, "shape", None)
-    if shape is not None and len(shape) >= 2:
-        return int(shape[1]), int(shape[0])
-    return 1280, 720
+    return int(image.shape[1]), int(image.shape[0])
 
 
 def _read_percent(context: Context, image: Any, roi: tuple[int, int, int, int]) -> int | None:

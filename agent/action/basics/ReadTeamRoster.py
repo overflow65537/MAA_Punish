@@ -353,12 +353,12 @@ class ReadTeamRoster(CustomAction):
     ) -> CustomAction.RunResult:
         mode = "window"
         try:
-            params = _parse_param(getattr(argv, "custom_action_param", None))
+            params = _parse_param(argv.custom_action_param)
             mode = str(params.get("mode") or "window").strip().lower()
             if mode == "slots":
                 return self._run_slots(context, params)
             return self._run_window(context)
-        except Exception:  # noqa: BLE001
+        except (RuntimeError, OSError):
             _log().exception("读取编队: 未捕获异常，按未读到处理")
             if mode == "slots":
                 # 矩阵队伍调整页没有关窗分支：按通用作战继续，同样不沿用旧角色。

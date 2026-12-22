@@ -65,7 +65,7 @@ class GeneralFight(BaseRole):
 
     def _snapshot(self):
         """本 tick 的感知快照；专属角色尚未接入时返回 None 走旧路径。"""
-        return getattr(self.combat, "snapshot", None)
+        return self.combat.snapshot
 
     def _farm_ball(self) -> None:
         """按当前球色序列决策；无三消且球未堆满时继续节奏普攻。"""

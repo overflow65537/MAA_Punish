@@ -14,8 +14,6 @@ docs/霁梦角色逻辑改造.md 与 docs/战双战斗机制调研.md §18。
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from action.combat.actions.signal_ball_vision import bgr_to_hsv
@@ -106,7 +104,7 @@ def ult2_energy_ready(image, hsv=None) -> bool:
 
     :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
     """
-    if image is None or (not hasattr(image, "shape") and hsv is None):
+    if image is None:
         return False
     hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:

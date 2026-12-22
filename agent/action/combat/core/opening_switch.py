@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 def opening_switch_enabled(context: Context) -> bool:
     try:
         node = context.get_node_data(OPENING_SWITCH_NODE) or {}
-    except Exception:  # noqa: BLE001 - 没有这个节点（其他模式）就是关
+    except (RuntimeError, OSError):  # 没有这个节点（其他模式）就是关
         return False
     attach: Any = node.get("attach") if isinstance(node, dict) else None
     return isinstance(attach, dict) and bool(attach.get("enabled"))
@@ -118,6 +118,6 @@ def opening_switch_to_red(context: Context, log: Any = None) -> bool | None:
             "开局切回红位: 按了 %d 次，没确认切到主角色（换人区 %s），按原流程继续", presses, visible
         )
         return False
-    except Exception as exc:  # noqa: BLE001
+    except (RuntimeError, OSError) as exc:
         log.warning("开局切回红位出错，按原流程继续: %s", exc)
         return False

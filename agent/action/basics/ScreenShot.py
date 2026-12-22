@@ -52,7 +52,7 @@ class ScreenShot(CustomAction):
                 ):
                     try:
                         os.remove(entry.path)
-                    except:
+                    except OSError:
                         pass
 
         height, width, _ = image.shape

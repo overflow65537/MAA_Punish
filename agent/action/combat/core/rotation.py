@@ -94,8 +94,7 @@ class Rotation(BaseRole):
         self.phase = "confirm"
 
     def ping(self, slot: int) -> bool:
-        result = self.action.ball_elimination_target(slot)
-        if not getattr(result, "success", result):
+        if not self.action.ball_elimination_target(slot):
             self.action.attack()
             return False
         self._farm_ticks = 0
@@ -108,7 +107,7 @@ class Rotation(BaseRole):
         ctx = self.combat.context
         try:
             result = ctx.run_action(f"按下{key}")
-            if not getattr(result, "success", result):
+            if result is None or not result.success:
                 self.reset_state()
                 return False
             last_seen = time.monotonic()

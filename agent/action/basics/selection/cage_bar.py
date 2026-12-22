@@ -106,14 +106,11 @@ def measure_cage(image: Any, box: tuple[int, int, int, int]) -> CageReading:
     """
     if image is None:
         return CageReading(count=None)
-    try:
-        array = np.asarray(image)
-    except Exception:  # noqa: BLE001 - 非图像输入按未知处理
-        return CageReading(count=None)
+    array = np.asarray(image)
     if array.ndim != 3 or array.shape[2] < 3 or array.size == 0:
         return CageReading(count=None)
 
-    y0, y1, x0, x1 = _band(tuple(int(v) for v in box), array.shape)
+    y0, y1, x0, x1 = _band(box, array.shape)
     if y1 <= y0 or x1 <= x0:
         return CageReading(count=None)
     band = array[y0:y1, x0:x1, :3]

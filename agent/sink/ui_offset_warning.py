@@ -65,7 +65,7 @@ class UiOffsetWarningState:
         if noti_type != NotificationType.Starting:
             return
 
-        entry = getattr(detail, "entry", "")
+        entry = detail.entry
         now = time.monotonic()
         if entry == POST_STOP_ENTRY:
             self._last_task_end = None
@@ -77,7 +77,7 @@ class UiOffsetWarningState:
         if gap is None or gap >= IDLE_RESET_SECONDS:
             self._flow_done = False
         self._last_task_end = None
-        self._pending_task_id = None if self._flow_done else getattr(detail, "task_id", None)
+        self._pending_task_id = None if self._flow_done else detail.task_id
 
     def needs_context_check(self, msg: str, task_id: Any) -> bool:
         """是否值得为该 Context 事件创建 Context（其余事件直接忽略）。"""
@@ -99,7 +99,7 @@ class UiOffsetWarningState:
             return
         if self._checking or self._pending_task_id is None:
             return
-        if getattr(detail, "task_id", None) != self._pending_task_id:
+        if detail.task_id != self._pending_task_id:
             return
 
         # 不管这次识别结果如何，本任务的检查机会都只用这一次；

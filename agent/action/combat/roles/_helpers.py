@@ -30,11 +30,8 @@ if TYPE_CHECKING:
 
 
 def complete_rotation(role: BaseRole) -> None:
-    """单轮 combat 结束：single_shot 进 done，否则回到 main 供 CombatRunner 继续循环。"""
-    if getattr(role.combat, "single_shot", False):
-        role.phase = "done"
-    else:
-        role.phase = "main"
+    """单轮 combat 结束，回到 main 供 CombatRunner 继续循环。"""
+    role.phase = "main"
 
 
 def combat_start(role: BaseRole, *, next_phase: str = "main") -> bool:

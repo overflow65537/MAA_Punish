@@ -200,7 +200,7 @@ class Limpidity(BaseRole):
         """当前白球数（指示灯计数；最多显示 3 颗，实际 4 颗）。"""
         try:
             image = self.action.vision_frame(fresh=True)
-        except Exception:  # noqa: BLE001 - 截屏失败按 0 处理
+        except (RuntimeError, OSError):  # 截屏失败按 0 处理
             return 0
         return white_ball_count(image, self.action.hsv_frame(image))
 
