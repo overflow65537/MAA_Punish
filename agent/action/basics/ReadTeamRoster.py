@@ -170,18 +170,6 @@ def match_role_name(text: Any) -> str:
     if len(short_hits) == 1:
         return short_hits[0]
 
-    # 别名精确匹配：如 OCR 常把「阿德莱德·破澜」读成「阿德莱德·破渊」
-    alias_hits = [
-        full_name
-        for full_name, role_info in ROLE_ACTIONS.items()
-        if any(
-            normalize_name(alias) == key
-            for alias in (role_info.get("aliases") or [])
-        )
-    ]
-    if len(alias_hits) == 1:
-        return alias_hits[0]
-
     # 双向包含：OCR 可能多读后缀（战力/等级），也可能少读姓氏前缀。
     contains = [
         full_name
