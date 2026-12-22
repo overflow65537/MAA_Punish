@@ -386,11 +386,14 @@ class CombatActions:
         if combat is not None:
             combat.telemetry.ball_eliminations += count
 
-    def ball_elimination_target(self, target: int | EliminationPlan = 2):
+    def ball_elimination_target(
+        self, target: int | EliminationPlan = 2, *, auto_dodge: bool = True
+    ):
         """
         指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
         传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
         :param target: 消球位置（1~8）或 EliminationPlan，默认2；负数按绝对值处理
+        :param auto_dodge: 消球前是否检查闪避，持续按键期间可关闭以免打断动作
         """
         if isinstance(target, EliminationPlan):
             target = target.target
@@ -402,7 +405,8 @@ class CombatActions:
         effective = abs(target)
         if effective < 1 or effective > 8:
             return False
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         node = f"消球{effective}"
         result = self.context.run_action(node)
         self._record_ball_elimination()
@@ -423,7 +427,8 @@ class CombatActions:
             target = 2
         elif target < 1 or target > 8:
             return False
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         for _ in range(max(1, count)):
             self.context.run_action(f"消球{target}")
             if interval > 0:
@@ -441,7 +446,8 @@ class CombatActions:
         """
         if target not in (1, 2):
             raise ValueError("target 参数必须为 1 或 2")
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action(f"qte{target}")
         self._invalidate_frame()
         return result
@@ -484,7 +490,8 @@ class CombatActions:
         镜头锁定
         执行镜头锁定操作。
         """
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action("锁定视角")
         self._invalidate_frame()
         return result
@@ -494,7 +501,8 @@ class CombatActions:
         辅助机
         执行辅助机操作。
         """
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action("辅助机")
         self._invalidate_frame()
         return result
