@@ -25,6 +25,8 @@ MAA_Punish 自动战斗反击程序
 """
 
 import time
+from typing import cast
+
 from maa.custom_recognition import CustomRecognition
 from maa.define import OCRResult
 import json
@@ -51,16 +53,15 @@ class AutoCounter(CustomRecognition):
         expected_hp = context.run_recognition(
             "检查血量", image,
         )
-        if not (expected_hp and expected_hp.hit) or not isinstance(
-            expected_hp.best_result, OCRResult
-        ):
+        if not (expected_hp and expected_hp.hit):
             return 
-        if current_hp is None or expected_hp.best_result.text !=current_hp:
+        expected_text = cast(OCRResult, expected_hp.best_result).text
+        if current_hp is None or expected_text !=current_hp:
             context.override_pipeline(
                 {
                     argv.node_name: {
                         "custom_recognition_param": {
-                            "current_hp": expected_hp.best_result.text
+                            "current_hp": expected_text
                         }
                     }
                 },

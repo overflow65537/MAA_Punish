@@ -7,6 +7,7 @@ MAA_Punish 通知
 from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.define import OCRResult
+from typing import cast
 import json
 import datetime
 
@@ -20,12 +21,8 @@ class Notice(CustomAction):
         if action == "set_black_card":
             image = context.tasker.controller.post_screencap().wait().get()
             black_card_reco = context.run_recognition("识别黑卡", image)
-            if (
-                black_card_reco
-                and black_card_reco.hit
-                and isinstance(black_card_reco.best_result, OCRResult)
-            ):
-                black_card = black_card_reco.best_result.text
+            if black_card_reco and black_card_reco.hit:
+                black_card = cast(OCRResult, black_card_reco.best_result).text
 
             else:
                 black_card = "0"
@@ -37,23 +34,17 @@ class Notice(CustomAction):
             image = context.tasker.controller.post_screencap().wait().get()
             end_black_card_reco = context.run_recognition("识别黑卡", image)
 
-            if (
-                end_black_card_reco
-                and end_black_card_reco.hit
-                and isinstance(end_black_card_reco.best_result, OCRResult)
-            ):
-                end_black_card = end_black_card_reco.best_result.text
+            if end_black_card_reco and end_black_card_reco.hit:
+                end_black_card = cast(
+                    OCRResult, end_black_card_reco.best_result
+                ).text
             else:
                 end_black_card = "0"
 
             energy_reco = context.run_recognition("识别体力", image)
 
-            if (
-                energy_reco
-                and energy_reco.hit
-                and isinstance(energy_reco.best_result, OCRResult)
-            ):
-                energy = energy_reco.best_result.text
+            if energy_reco and energy_reco.hit:
+                energy = cast(OCRResult, energy_reco.best_result).text
             else:
                 energy = "0"
 

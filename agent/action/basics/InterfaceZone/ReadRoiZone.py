@@ -4,7 +4,10 @@ MAA_Punish
 作者:overflow65537
 """
 
+from typing import cast
+
 from maa.context import Context
+from maa.define import Rect
 import json
 
 from action.basics.InterfaceZone.roi_zone_controller import (
@@ -23,8 +26,8 @@ def capture_roi_zones(context: Context, controller: str) -> bool:
 
     for key, entry, default in zones:
         reco = context.run_recognition(entry, image)
-        if reco and reco.hit and reco.box:
-            recognized = list(reco.box)
+        if reco is not None and reco.hit:
+            recognized = list(cast(Rect, reco.box))
             offset = [recognized[i] - default[i] for i in range(4)]
             result[key] = {
                 "default": default,

@@ -26,19 +26,13 @@ def energy_bar_value(result: Any) -> int:
     """把「必杀能量条_数值」的识别结果换算成 0~120 能量。
 
     形态切换后（潜梦）该条会被权杖条替代，读数不可信——调用方需按形态判别。
-    未命中或结果缺框时返回 0。
+    未命中返回 0。
     """
-    if result is None or not getattr(result, "hit", False):
+    if result is None or not result.hit:
         return 0
-    best = getattr(result, "best_result", None)
-    box = getattr(best, "box", None) if best is not None else None
-    if box is None:
-        return 0
-    try:
-        left = int(box[0])
-        right = left + int(box[2]) - 1
-    except (TypeError, ValueError, IndexError):
-        return 0
+    box = result.best_result.box
+    left = int(box[0])
+    right = left + int(box[2]) - 1
     if right < left:
         return 0
     offset = _AVOID_X_OFFSET if left >= _AVOID_LEFT_THRESHOLD else 0

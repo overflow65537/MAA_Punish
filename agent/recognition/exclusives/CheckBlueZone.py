@@ -24,8 +24,11 @@ MAA_Punish 寒境蓝色地块检查
 作者:overflow65537
 """
 
+from typing import cast
+
 from maa.context import Context
 from maa.custom_recognition import CustomRecognition
+from maa.define import ColorMatchResult
 from numpy import ndarray
 
 
@@ -43,15 +46,8 @@ class CheckBlueZone(CustomRecognition):
             return CustomRecognition.AnalyzeResult(box=None, detail={"status": "no blue zone"})
 
         # 2. 遍历识别到的结果（开启 connected: true 后，连通域结果存放在 filtered_results 中）
-        results = getattr(res, "filtered_results", None)
-        if results is None:
-            results = [res.best_result] if res.best_result else []
-
-        for item in results:
-            # 获取当前结果的 box，使用 getattr 规避 Pylance 对部分类型的属性访问警告
-            box = getattr(item, "box", None)
-            if not box:
-                continue
+        for item in res.filtered_results:
+            box = cast(ColorMatchResult, item).box
 
             # 将当前地块的 box 设为 ROI，检查该区域内是否包含出生点特征
             exclude_res = context.run_recognition(

@@ -32,9 +32,7 @@ from action.combat.core.role import BaseRole
 #   检查大太刀无光值_文本 → OCR 读数 (0~600)，登龙阈值用
 #   检查小太刀无光值     → 颜色 + 文本 And，判定小太刀形态
 _GREAT_LIGHT_NODE = "检查大太刀无光值"
-_GREAT_LIGHT_TEXT_NODE = "检查大太刀无光值_文本"
 _SMALL_LIGHT_NODE = "检查小太刀无光值"
-_SMALL_LIGHT_TEXT_NODE = "检查小太刀无光值_文本"
 # 闪避起算，连续点普攻（大小太刀相同，不识别特殊条；大招可打断）
 _DODGE_ATTACK_S = 2.0
 # 攒无光时每轮最多点两次，下一轮先看能否登龙。
@@ -150,17 +148,12 @@ class CrimsonWeave(BaseRole):
         else:
             self._phase_idle()
 
-    def _read_light(self, node: str, text_node: str) -> int | None:
+    def _read_light(self, node: str) -> int | None:
         """形态未命中返回 None，命中后直接取 And 中的无光值，0 也有效。"""
         result = self.action.check_status(node)
         if not result:
             return None
-        parts = getattr(result.best_result, "sub_results", None) or ()
-        ocr = parts[1] if len(parts) > 1 and parts[1].hit else None
-        if ocr is None or not getattr(ocr.best_result, "text", None):
-            # 组合结果缺少读数时才单独识别文本。
-            ocr = self.action.check_status(text_node)
-        text = str(getattr(ocr.best_result, "text", "")).strip() if ocr else ""
+        text = result.best_result.sub_results[1].best_result.text.strip()
         return int(text) if text.isdecimal() else 0
 
     def _probe_sword_mode(
@@ -170,10 +163,10 @@ class CrimsonWeave(BaseRole):
         if self._sword_probe_cache is not None:
             return self._sword_probe_cache
 
-        great_light = self._read_light(_GREAT_LIGHT_NODE, _GREAT_LIGHT_TEXT_NODE)
+        great_light = self._read_light(_GREAT_LIGHT_NODE)
         if self.phase in _PHASES_ATTACK_WHILE_PROBE:
             self._tap_attack()
-        small_light = self._read_light(_SMALL_LIGHT_NODE, _SMALL_LIGHT_TEXT_NODE)
+        small_light = self._read_light(_SMALL_LIGHT_NODE)
         great_hit = great_light is not None
         small_hit = small_light is not None
 

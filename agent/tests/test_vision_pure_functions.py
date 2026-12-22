@@ -1,6 +1,6 @@
 """resolve_ball_colors（形态球色转换）与能量视觉纯函数测试。
 
-全角色共用：深红囚影等形态转换、energy_bar_value 的输入防御。
+全角色共用：深红囚影等形态转换、energy_bar_value 的换算。
 """
 
 from __future__ import annotations
@@ -42,7 +42,6 @@ class TestEnergyBarValue:
 
     def test_miss_returns_zero(self):
         assert energy_bar_value(SimpleNamespace(hit=False)) == 0
-        assert energy_bar_value(SimpleNamespace(hit=True, best_result=None)) == 0
 
     def test_maps_color_match_box_to_energy(self):
         full = SimpleNamespace(
@@ -64,7 +63,3 @@ class TestEnergyBarValue:
             best_result=SimpleNamespace(box=(60, 52, 122, 20)),
         )
         assert energy_bar_value(standard) == energy_bar_value(shifted) == 60
-
-    def test_malformed_box_returns_zero(self):
-        bad = SimpleNamespace(hit=True, best_result=SimpleNamespace(box=(1, 2)))
-        assert energy_bar_value(bad) == 0

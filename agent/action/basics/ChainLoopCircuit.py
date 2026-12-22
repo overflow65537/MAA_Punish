@@ -42,7 +42,7 @@ class ChainLoopCircuit(CustomAction):
     )
 
     def _click_skill_ball(self, context: Context, result) -> bool:
-        if not result or not result.hit or not result.best_result:
+        if not result or not result.hit:
             return False
         box = result.best_result.box
         x = box[0] + box[2] // 2

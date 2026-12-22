@@ -53,10 +53,11 @@ ROI 与节点见 ``Auto_Battle/Team_Roster.jsonc``。
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from typing import Any, Mapping, cast
 
 from maa.context import Context
 from maa.custom_action import CustomAction
+from maa.define import TemplateMatchResult
 
 from action.basics.selection.logging_util import get_logger
 from action.combat.config.LoadSetting import ROLE_ACTIONS
@@ -277,8 +278,11 @@ def _as_rows(raw: Any) -> tuple[dict[str, Any], ...]:
         slot = str(item.get("slot", "")).upper()
         if slot not in TEAM_COLORS:
             continue
+        raw_y = item.get("y")
+        if raw_y is None:
+            continue
         try:
-            y = int(item.get("y"))
+            y = int(raw_y)
         except (TypeError, ValueError):
             continue
         rows.append({"slot": slot, "y": y})
@@ -304,25 +308,10 @@ def _row_slot(rows: tuple[dict[str, Any], ...], box: Any) -> str | None:
 
 
 def _best_text(reco: Any) -> str:
-    """取最佳结果的文本；没命中就空串。"""
-    if not (reco and getattr(reco, "hit", False)):
+    """取最佳结果的文本；没命中返回空串。"""
+    if reco is None or not reco.hit:
         return ""
-    best = getattr(reco, "best_result", None)
-    return str(getattr(best, "text", "") or "") if best is not None else ""
-
-
-def _box_of(reco: Any) -> Any | None:
-    """取命中框；真没命中时框架会把 box 置 None，所以不能只看 hit。"""
-    if not (reco and getattr(reco, "hit", False)):
-        return None
-    for attr in ("filtered_results", "all_results"):
-        values = getattr(reco, attr, None)
-        if values:
-            for item in values:
-                box = getattr(item, "box", None)
-                if box is not None:
-                    return box
-    return getattr(getattr(reco, "best_result", None), "box", None)
+    return reco.best_result.text
 
 
 def _screencap(context: Context) -> Any:
@@ -451,16 +440,13 @@ class ReadTeamRoster(CustomAction):
                 }
             }
             reco = context.run_recognition(TEMPLATE_NODE, image, override)
-            box = _box_of(reco)
-            if box is None:
+            if reco is None or not reco.hit:
                 continue
-            slot = _row_slot(rows, box)
+            best = cast(TemplateMatchResult, reco.best_result)
+            slot = _row_slot(rows, best.box)
             if slot is None:
                 continue
-            score = float(
-                getattr(getattr(reco, "best_result", None), "score", 0.0) or 0.0
-            )
-            hits.append((slot, score, order, role_key))
+            hits.append((slot, best.score, order, role_key))
 
         hits.sort(key=lambda item: (-item[1], item[2]))
         _log().info(

@@ -27,8 +27,9 @@ MAA_Punish 战斗循环
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
+from maa.define import CustomRecognitionResult
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
@@ -872,9 +873,11 @@ class CombatTask:
         if not (self.context.get_node_data(node) or {}).get("enabled"):
             return False
         result = self.context.run_recognition(node, self.frame)
-        if not result or not result.hit or not result.best_result or self._should_stop():
+        if not result or not result.hit or self._should_stop():
             return False
-        action = self.context.run_action(node, box=result.best_result.box)
+        action = self.context.run_action(
+            node, box=cast(CustomRecognitionResult, result.best_result).box
+        )
         if not action or not action.success:
             return False
         now = time.monotonic()
@@ -906,16 +909,18 @@ class CombatTask:
         self.logger.info(
             "进战后连续 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
         )
+        searcher = self.searcher
+        assert searcher is not None
         self._searching = True
         try:
-            found = self.searcher.search()
+            found = searcher.search()
         finally:
             self._searching = False
         if not found:
             # 搜不到敌人＝这场没法打，播一条让用户知道；成功属于正常进战，不打扰
             notify(
                 self.context,
-                f"索敌搜索失败：{self.searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
+                f"索敌搜索失败：{searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
             )
             return False
         # 搜索期间不在主循环里，界面轴时钟停着；不补这一步，回到循环的第一个 tick 就会

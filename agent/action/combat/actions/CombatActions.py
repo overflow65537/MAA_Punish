@@ -25,15 +25,11 @@ MAA_Punish 通用战斗对象
 """
 
 from maa.context import Context
-from maa.define import (
-    AndRecognitionResult,
-    OCRResult,
-    TemplateMatchResult,
-)
 import time
 import re
-from typing import Any
+from typing import Any, cast
 
+from maa.define import AndRecognitionResult, OCRResult
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.actions.signal_ball_layout import (
     SIGNAL_BALL_SLOT_COUNT,
@@ -545,7 +541,7 @@ class CombatActions:
         """
         if self._ball_slots is None:
             region = self._run_recognition("信号球区位置", "信号球区位置", image)
-            if region and region.hit and region.box:
+            if region is not None and region.hit:
                 try:
                     self._ball_slots = slots_from_roi(region.box)
                 except ValueError:
@@ -566,23 +562,14 @@ class CombatActions:
             )
             if result is None:
                 return []
-            has_hit = bool(result.hit)
-            """self.logger.info(
-                "识别到%s球: %s",
-                color,
-                result.filtered_results if has_hit else "无",
-            )"""
-            if not has_hit:
+            if not result.hit:
                 continue
             for item in result.filtered_results:
-                if not isinstance(item, TemplateMatchResult):
-                    continue
                 pos = slot_index_from_box(item.box, slots)
-                if isinstance(pos, int) and 0 <= pos < len(ball_status):
+                if 0 <= pos < len(ball_status):
                     ball_status[pos] = color
                 else:
                     self.logger.warning("无效的位置索引: %s", pos)
-        #self.logger.info("信号球状态: %s", ball_status)
         return ball_status
 
     def _observations(self, image: Any) -> list:
@@ -801,20 +788,14 @@ class CombatActions:
 
         if image is None:
             image = self._get_image()
+        assert image is not None
         result = self.context.run_recognition("统计信号球数量", image)
 
-        if (
-            result
-            and result.hit
-            and isinstance(result.best_result, AndRecognitionResult)
-            and len(result.best_result.sub_results) > 1
-            and result.best_result.sub_results[1].hit
-            and isinstance(result.best_result.sub_results[1].best_result, OCRResult)
-        ):
-            text = result.best_result.sub_results[1].best_result.text
+        if result is not None and result.hit:
+            and_result = cast(AndRecognitionResult, result.best_result)
+            text = cast(OCRResult, and_result.sub_results[1].best_result).text
             parsed = _parse_from_ocr(text)
             if parsed is not None:
-                #self.logger.info(f"识别到信号球数量: {parsed}（OCR 原文: {text!r}）")
                 return parsed
             self.logger.info(f"信号球 OCR 无法解析为 0～16: {text!r}")
 
