@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 
 from action.combat.actions.signal_ball_layout import (
-    SIGNAL_BALL_SLOT_AVOID_CENTERS,
+    SIGNAL_BALL_LABEL_Y,
     SIGNAL_BALL_SLOT_CENTERS,
     SIGNAL_BALL_SLOT_COUNT,
 )
@@ -33,6 +33,8 @@ __all__ = [
     "bgr_to_hsv",
     "detect_balls",
     "detect_balls_slotwise",
+    "signal_ball_hud_visible",
+    "slot_label_visible",
 ]
 
 BallColor = str | None
@@ -44,8 +46,10 @@ class VisionConfig:
     x_max: int = 1280
     y_min: int = 470
     y_max: int = 545
-    sat_min: int = 80
-    val_min: int = 80
+    # 2026-12-19 原图校准：旧阈值 S>=80/V>=80 会把暗蓝背景（V 60~150）全部投成蓝球；
+    # 真实球体环/核 V 均 >=190，抬高 val_min 后空槽背景不再产生色相投票。
+    sat_min: int = 60
+    val_min: int = 150
     # 列内有足够多的高饱和像素才算球；连接点/特效细线达不到该高度
     column_hits: int = 8
     min_group_width: int = 28
@@ -54,12 +58,13 @@ class VisionConfig:
     # 逐槽投票（detect_balls_slotwise）
     slot_radius: int = 24
     slot_min_colored: int = 150
+    # 槽位下方数字标签存在性校验（消除角色特效/背景落入空槽导致的误判）
+    require_slot_label: bool = True
     red_hi: int = 12
     yellow_lo: int = 15
     yellow_hi: int = 45
     blue_lo: int = 90
     blue_hi: int = 130
-    offset: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,82 @@ class BallObservation:
     width: int
     area: int
     votes: dict[str, int] = field(default_factory=dict)
+
+
+# 槽位数字标签二值模板（12×13，逐槽从 combat_20261219_142510/frame_0001.jpg 标定）：
+# 13 列 x 12 行，按行存储 13-bit 掩码（bit12=最左列）；阈值 min(R,G,B)>=170。
+_SLOT_LABEL_TEMPLATE_BITS: tuple[tuple[int, ...], ...] = (
+    (0x0000, 0x0FFF, 0x0FFF, 0x0F9F, 0x0FDF, 0x0FDF, 0x0FDF, 0x0FDF, 0x0FDF, 0x07FF, 0x07FF, 0x0000),  # 槽 1
+    (0x0000, 0x07FF, 0x078F, 0x0F6F, 0x07F7, 0x07EF, 0x07DF, 0x07BF, 0x070F, 0x07FF, 0x07FF, 0x0000),  # 槽 2
+    (0x0000, 0x0FFE, 0x0F3E, 0x0EDE, 0x0FDE, 0x0F9E, 0x0FDE, 0x0ECE, 0x0E1E, 0x0FFE, 0x0FFE, 0x0000),  # 槽 3
+    (0x0000, 0x0FFE, 0x0FDE, 0x0F9E, 0x0F5E, 0x0FDE, 0x0EDE, 0x0E1E, 0x0FDE, 0x0FFE, 0x0FFE, 0x0000),  # 槽 4
+    (0x0000, 0x07FF, 0x078F, 0x077F, 0x077F, 0x070F, 0x07E7, 0x0767, 0x078F, 0x07FF, 0x07FF, 0x0000),  # 槽 5
+    (0x0000, 0x07FF, 0x07CF, 0x07FF, 0x077F, 0x070F, 0x0777, 0x0777, 0x078F, 0x07FF, 0x07FF, 0x0000),  # 槽 6
+    (0x0000, 0x0FFF, 0x0F0F, 0x0FEF, 0x0FDF, 0x0F9F, 0x0FBF, 0x0FBF, 0x0FFF, 0x0FFF, 0x0FFF, 0x0000),  # 槽 7
+    (0x0000, 0x1FFE, 0x1F3E, 0x1EDE, 0x1EDE, 0x1E3E, 0x1EDE, 0x1CDE, 0x1E1E, 0x1FFE, 0x1FFE, 0x0000),  # 槽 8
+)
+_LABEL_BOX_WIDTH = 13
+_LABEL_BOX_HEIGHT = 12
+_LABEL_BOX_X_OFFSET = -6
+_LABEL_BOX_Y0 = SIGNAL_BALL_LABEL_Y - 6  # 533（覆盖 y=533~544）
+
+
+def _build_label_templates() -> tuple[np.ndarray, ...]:
+    templates: list[np.ndarray] = []
+    for rows in _SLOT_LABEL_TEMPLATE_BITS:
+        mask = np.zeros((_LABEL_BOX_HEIGHT, _LABEL_BOX_WIDTH), dtype=bool)
+        for r, bits in enumerate(rows):
+            for c in range(_LABEL_BOX_WIDTH):
+                mask[r, c] = bool((bits >> (12 - c)) & 1)
+        templates.append(mask)
+    return tuple(templates)
+
+
+_SLOT_LABEL_TEMPLATES = _build_label_templates()
+
+
+def slot_label_visible(image: Any, slot: int) -> bool:
+    """槽位下方白底数字标签是否存在（空槽过滤的硬判据）。
+
+    只读取槽位下方固定小窗（13×12）的亮度图案，与逐槽标签模板做
+    precision/recall/dark 三项比对；对 RGB/BGR 通道顺序不敏感。
+    """
+    if image is None or not (0 <= slot < SIGNAL_BALL_SLOT_COUNT):
+        return False
+    try:
+        arr = np.asarray(image)
+    except Exception:
+        return False
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        return False
+    cx, _ = SIGNAL_BALL_SLOT_CENTERS[slot]
+    x0 = cx + _LABEL_BOX_X_OFFSET
+    y0 = _LABEL_BOX_Y0
+    x1 = x0 + _LABEL_BOX_WIDTH
+    y1 = y0 + _LABEL_BOX_HEIGHT
+    if x0 < 0 or y0 < 0 or x1 > arr.shape[1] or y1 > arr.shape[0]:
+        return False
+    try:
+        lum = arr[y0:y1, x0:x1, :3].min(axis=2).astype(np.int16)
+    except (TypeError, ValueError):
+        return False
+    pred = lum >= 170
+    tmpl = _SLOT_LABEL_TEMPLATES[slot]
+    pred_count = int(pred.sum())
+    tmpl_count = int(tmpl.sum())
+    if pred_count == 0 or tmpl_count == 0:
+        return False
+    tp = int((pred & tmpl).sum())
+    precision = tp / pred_count
+    recall = tp / tmpl_count
+    dark_bg = ~tmpl
+    dark_match = float((lum[dark_bg] <= 165).mean()) if dark_bg.any() else 1.0
+    return precision >= 0.68 and recall >= 0.70 and dark_match >= 0.40
+
+
+def signal_ball_hud_visible(image: Any) -> bool:
+    """信号球 HUD 是否可见：任一槽位标签存在即认为战斗 HUD 在场。"""
+    return any(slot_label_visible(image, slot) for slot in range(SIGNAL_BALL_SLOT_COUNT))
 
 
 def bgr_to_hsv(image: Any) -> np.ndarray:
@@ -130,9 +211,8 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
     if hsv.size == 0:
         return []
 
-    dx, dy = cfg.offset
-    x0, x1 = max(0, cfg.x_min + dx), min(hsv.shape[1], cfg.x_max + dx)
-    y0, y1 = max(0, cfg.y_min + dy), min(hsv.shape[0], cfg.y_max + dy)
+    x0, x1 = max(0, cfg.x_min), min(hsv.shape[1], cfg.x_max)
+    y0, y1 = max(0, cfg.y_min), min(hsv.shape[0], cfg.y_max)
     if x1 <= x0 or y1 <= y0:
         return []
 
@@ -168,6 +248,13 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
         ys, xs = np.nonzero(patch)
         center_x = int(round(x0 + left + xs.mean()))
         center_y = int(round(y0 + ys.mean()))
+        if cfg.require_slot_label and image is not None:
+            nearest_slot = min(
+                range(SIGNAL_BALL_SLOT_COUNT),
+                key=lambda i: abs(SIGNAL_BALL_SLOT_CENTERS[i][0] - center_x),
+            )
+            if not slot_label_visible(image, nearest_slot):
+                continue
         observations.append(
             BallObservation(
                 slot=0,  # 稍后按 x 重排编号
@@ -244,54 +331,47 @@ def detect_balls_slotwise(
         return []
     height, width = hsv.shape[:2]
 
-    def scan(centers: tuple[tuple[int, int], ...]) -> tuple[list[BallObservation], int]:
-        observations: list[BallObservation] = []
-        total_area = 0
+    observations: list[BallObservation] = []
+    visible_slots: list[bool] | None = None
+    if image is not None and cfg.require_slot_label:
+        visible_slots = [
+            slot_label_visible(image, slot) for slot in range(SIGNAL_BALL_SLOT_COUNT)
+        ]
+    for slot, (cx, cy) in enumerate(SIGNAL_BALL_SLOT_CENTERS):
+        if not (0 <= cx < width and 0 <= cy < height):
+            continue
+        if visible_slots is not None and not visible_slots[slot]:
+            # 槽位下方没有数字标签 → 该槽当前未显示，背景/技能特效不得判成球
+            continue
         r = cfg.slot_radius
-        for slot, (base_x, base_y) in enumerate(centers):
-            cand_x, cand_y = base_x + cfg.offset[0], base_y + cfg.offset[1]
-            if not (0 <= cand_x < width and 0 <= cand_y < height):
-                continue
-            # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
-            x0, x1 = max(0, cand_x - r), min(width, cand_x + r + 1)
-            y0, y1 = max(0, cand_y - r), min(height, cand_y + r + 1)
-            win = hsv[y0:y1, x0:x1]
-            if win.size == 0:
-                continue
-            ys = np.arange(y0, y1).reshape(-1, 1)
-            xs = np.arange(x0, x1).reshape(1, -1)
-            disk = ((xs - cand_x) ** 2 + (ys - cand_y) ** 2) <= r * r
-            patch = win[disk]
-            if patch.size == 0:
-                continue
-            colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
-            colored_count = int(colored.sum())
-            if colored_count < cfg.slot_min_colored:
-                continue
-            hues = patch[colored][:, 0]
-            color, votes = _classify_hue(hues, cfg)
-            if color is None:
-                continue
-            total_area += colored_count
-            observations.append(
-                BallObservation(
-                    slot=slot,
-                    color=color,
-                    center=(cand_x, cand_y),
-                    width=r * 2,
-                    area=colored_count,
-                    votes=votes,
-                )
+        # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
+        x0, x1 = max(0, cx - r), min(width, cx + r + 1)
+        y0, y1 = max(0, cy - r), min(height, cy + r + 1)
+        win = hsv[y0:y1, x0:x1]
+        if win.size == 0:
+            continue
+        ys = np.arange(y0, y1).reshape(-1, 1)
+        xs = np.arange(x0, x1).reshape(1, -1)
+        disk = ((xs - cx) ** 2 + (ys - cy) ** 2) <= r * r
+        patch = win[disk]
+        if patch.size == 0:
+            continue
+        colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
+        colored_count = int(colored.sum())
+        if colored_count < cfg.slot_min_colored:
+            continue
+        hues = patch[colored][:, 0]
+        color, votes = _classify_hue(hues, cfg)
+        if color is None:
+            continue
+        observations.append(
+            BallObservation(
+                slot=slot,
+                color=color,
+                center=(cx, cy),
+                width=r * 2,
+                area=colored_count,
+                votes=votes,
             )
-        return observations, total_area
-
-    if cfg.offset != (0, 0):
-        return scan(SIGNAL_BALL_SLOT_CENTERS)[0]
-
-    # 标准布局 vs 异形屏避让/新界面布局：两套槽位各扫一遍，整体选命中更多、
-    # 有效像素更多的一套（逐槽挑候选会被背景/角色配色带偏）。
-    std_obs, std_area = scan(SIGNAL_BALL_SLOT_CENTERS)
-    avoid_obs, avoid_area = scan(SIGNAL_BALL_SLOT_AVOID_CENTERS)
-    if (len(avoid_obs), avoid_area) > (len(std_obs), std_area):
-        return avoid_obs
-    return std_obs
+        )
+    return observations

@@ -19,7 +19,7 @@ from action.combat.actions.signal_ball_vision import (
 
 
 def make_image_with_ball(slot: int, bgr: tuple[int, int, int], radius: int = 20):
-    """在指定槽位中心画一个纯色圆，其余全黑。"""
+    """在指定槽位中心画一个纯色圆，并补上真实 HUD 的白色槽位数字标签。"""
     img = np.zeros((720, 1280, 3), dtype=np.uint8)
     if slot is None:
         return img
@@ -27,6 +27,8 @@ def make_image_with_ball(slot: int, bgr: tuple[int, int, int], radius: int = 20)
     yy, xx = np.ogrid[0:720, 0:1280]
     mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= radius**2
     img[mask] = bgr
+    # 槽位下方 11×10 白底数字标签（y=534~543）：空槽过滤依赖该 HUD 标记
+    img[534:544, cx - 6 : cx + 6] = 255
     return img
 
 
@@ -101,4 +103,11 @@ class TestDetectBallsSlotwise:
         seq = ball_color_sequence(detect_balls_slotwise(img))
         assert seq[0] == "red" and seq[1] == "blue"
         assert len(seq) == 8
+
+    def test_ball_without_slot_label_is_rejected(self):
+        """槽位下方没有数字标签（空槽/过场画面）时，即使颜色像球也不得判定。"""
+        img = make_image_with_ball(2, self.BLUE)
+        cx, _ = SIGNAL_BALL_SLOT_CENTERS[2]
+        img[534:544, cx - 6 : cx + 6] = 0
+        assert detect_balls_slotwise(img) == []
 

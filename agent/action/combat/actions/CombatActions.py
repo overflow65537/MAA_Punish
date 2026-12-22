@@ -45,10 +45,10 @@ from action.combat.actions.signal_ball_strategy import (
     resolve_ball_colors,
 )
 from action.combat.actions.signal_ball_vision import (
-    VisionConfig,
     ball_color_sequence,
     detect_balls,
     detect_balls_slotwise,
+    signal_ball_hud_visible,
 )
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.actions.energy_vision import energy_bar_value
@@ -91,7 +91,6 @@ class CombatActions:
         # 一 tick 内 build_snapshot / plan_signal_ball_elimination 会重复算。
         self._hsv_frame: Any | None = None
         self._hsv_cache: Any | None = None
-        self._ball_config: VisionConfig | None = None
 
     def _combat_task(self):
         role = getattr(self, "_role", None)
@@ -428,7 +427,8 @@ class CombatActions:
             target = 2
         elif target < 1 or target > 8:
             return False
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         for _ in range(max(1, count)):
             self.context.run_action(f"消球{target}")
             if interval > 0:
@@ -446,7 +446,8 @@ class CombatActions:
         """
         if target not in (1, 2):
             raise ValueError("target 参数必须为 1 或 2")
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action(f"qte{target}")
         self._invalidate_frame()
         return result
@@ -489,7 +490,8 @@ class CombatActions:
         镜头锁定
         执行镜头锁定操作。
         """
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action("锁定视角")
         self._invalidate_frame()
         return result
@@ -499,7 +501,8 @@ class CombatActions:
         辅助机
         执行辅助机操作。
         """
-        self._auto_dodge(self._get_image())
+        if auto_dodge:
+            self._auto_dodge(self._get_image())
         result = self.context.run_action("辅助机")
         self._invalidate_frame()
         return result
@@ -535,18 +538,6 @@ class CombatActions:
         energy_result = self._run_recognition("技能_能量条", "技能_能量条", image)
         return bool(energy_result and energy_result.hit)
 
-    def _ball_layout(self, image: Any) -> VisionConfig:
-        """每场复用布局给出的球栏位置，逐槽、列投影和模板共用同一偏移。"""
-        if self._ball_config is None:
-            region = self._run_recognition("信号球区位置", "信号球区位置", image)
-            if region and region.hit and region.box:
-                dx = region.box[0] - VisionConfig.x_min
-                dy = region.box[1] - VisionConfig.y_min
-                self._ball_config = VisionConfig(offset=(dx, dy))
-            else:
-                self._ball_config = VisionConfig()
-        return self._ball_config
-
     def _detect_signal_ball_status(self, image) -> list:
         """三色 TemplateMatch → 长度 8 的状态表；基础设施失败返回 []。"""
         ball_status: list = [None] * SIGNAL_BALL_SLOT_COUNT
@@ -570,7 +561,7 @@ class CombatActions:
             for item in result.filtered_results:
                 if not isinstance(item, TemplateMatchResult):
                     continue
-                pos = slot_index_from_box(item.box, self._ball_layout(image).offset)
+                pos = slot_index_from_box(item.box)
                 if isinstance(pos, int) and 0 <= pos < len(ball_status):
                     ball_status[pos] = color
                 else:
@@ -597,10 +588,9 @@ class CombatActions:
         `RoleProfile.vision` 保留为标记字段，不再改变识别顺序。
         """
         try:
-            cfg = self._ball_layout(image)
-            observations = detect_balls_slotwise(image, cfg, hsv=self._cached_hsv(image))
+            observations = detect_balls_slotwise(image, hsv=self._cached_hsv(image))
             if not observations:
-                observations = detect_balls(image, cfg)
+                observations = detect_balls(image)
         except Exception:  # 识别异常必须降级，不能中断战斗
             self.logger.exception("HSV 球色识别异常")
             observations = []
@@ -804,5 +794,10 @@ class CombatActions:
                 return parsed
             self.logger.info(f"信号球 OCR 无法解析为 0～16: {text!r}")
 
-        self.logger.info("未识别到信号球数量")
+        # 过场动画 / 结算画面会隐藏整个信号球 HUD：此时计数为 0 属于正常现象，
+        # 不再记为“未识别到信号球数量”（只有 HUD 在场但 OCR 失败才算识别失败）。
+        if signal_ball_hud_visible(image):
+            self.logger.info("未识别到信号球数量")
+        else:
+            self.logger.debug("信号球 HUD 不在场（过场/结算），本次计数按 0 处理")
         return 0
