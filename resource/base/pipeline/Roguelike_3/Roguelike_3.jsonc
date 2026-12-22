@@ -1719,7 +1719,7 @@
         },
         "post_delay": 1000,
         "next": [
-            "下一步_迭变藏品",
+            "下一步",
             "空任务"
         ]
     },
@@ -1738,58 +1738,9 @@
         },
         "post_delay": 1000,
         "next": [
-            "下一步_迭变藏品",
+            "下一步",
             "[JumpBack]点击迭变投影选项"
         ]
-    },
-    "下一步_迭变藏品": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "box_index": 1,
-                "all_of": [
-                    "下一步_迭变藏品_颜色",
-                    "下一步_迭变藏品_文字"
-                ]
-            }
-        },
-        "post_wait_freezes": {
-            "time": 1000
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "下一步_迭变藏品_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    865,
-                    618,
-                    415,
-                    102
-                ],
-                "method": 6,
-                "lower": [
-                    200
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 30
-            }
-        }
-    },
-    "下一步_迭变藏品_文字": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "下一步_迭变藏品_颜色",
-                "expected": "下一步",
-                "only_rec": true
-            }
-        }
     },
     "点击迭变投影选项": {
         "recognition": {
