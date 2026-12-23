@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import numpy as np
+from maa.define import Rect
 
 from action.combat.actions.signal_ball_layout import slots_from_roi
 from action.combat.actions.signal_ball_vision import (
@@ -64,6 +65,11 @@ class TestSlotsFromRoi:
             415,
         ]
         assert slots.radius == 24
+
+    def test_accepts_maafw_rect_without_len(self):
+        # MaaFramework 的 Rect 有 __iter__/__getitem__，但没有 __len__。
+        slots = slots_from_roi(Rect(*STANDARD_ROI))
+        assert slots == STANDARD_SLOTS
 
     def test_invalid_roi_rejected(self):
         for bad in ("not-a-roi", (1, 2, 3), (0, 0, 0, 49), (0, 0, 49, 1)):

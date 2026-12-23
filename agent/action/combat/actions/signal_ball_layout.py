@@ -26,7 +26,7 @@ class SignalBallSlots:
 def slots_from_roi(
     roi: Any, count: int = SIGNAL_BALL_SLOT_COUNT
 ) -> SignalBallSlots:
-    """从整排取样带 ROI ``[x, y, w, h]`` 推导等距槽心与圆窗半径。
+    """从整排取样带 ROI（MaaFramework ``Rect`` 或四元组）推导等距槽心与圆窗半径。
 
     ROI 高 h 给出单槽窗口直径，宽 w 覆盖最左窗左缘到最右窗右缘。
     例如标准布局 ``[436, 476, 809, 49]`` 推出半径 24、
@@ -35,8 +35,9 @@ def slots_from_roi(
     if count <= 0:
         raise ValueError(f"无效槽数: {count}")
     try:
-        if isinstance(roi, (str, bytes)) or len(roi) != 4:
+        if isinstance(roi, (str, bytes)):
             raise ValueError
+        # Rect 可迭代但没有 __len__，直接解包四个分量，不依赖 len()。
         x, y, w, h = (round(float(v)) for v in roi)
     except (TypeError, ValueError, OverflowError):
         raise ValueError(f"无效信号球 ROI: {roi!r}") from None

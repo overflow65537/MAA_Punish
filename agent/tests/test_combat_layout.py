@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 import numpy as np
+from maa.define import Rect
 
 from action.basics.InterfaceZone import LoadRoiZone as layout
 from action.combat.actions.CombatActions import CombatActions
@@ -116,6 +117,27 @@ def _paint_disk(image, center, color, radius=15):
     yy, xx = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
     mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= radius * radius
     image[mask] = color
+
+
+def test_rect_box_from_recognition_drives_ball_vision():
+    ctx = FakeContext()
+    ctx.recognition_map["信号球区位置"] = SimpleNamespace(
+        hit=True, box=Rect(436, 476, 809, 49)
+    )
+    actions = CombatActions(ctx)
+    image = np.zeros((720, 1280, 3), dtype=np.uint8)
+    _paint_disk(image, (1220, 500), (0, 0, 255))  # 1 号槽红球
+
+    assert actions._observations(image) == [
+        "red",
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    ]
 
 
 def test_slotwise_geometry_comes_only_from_roi():
