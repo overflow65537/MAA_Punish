@@ -1,3 +1,4 @@
+from action.basics.ActionUntilHit import ActionUntilHit
 from action.basics.ChainLoopCircuit import ChainLoopCircuit
 from action.basics.CheckUID import CheckUID
 from action.basics.ClearBoxCache import ClearBoxCache
@@ -205,4 +206,9 @@ class Agent_CombatRunner(CombatRunner):
 
 @AgentServer.custom_action("ClickAnchor")
 class Agent_ClickAnchor(ClickAnchor):
+    pass
+
+
+@AgentServer.custom_action("ActionUntilHit")
+class Agent_ActionUntilHit(ActionUntilHit):
     pass
