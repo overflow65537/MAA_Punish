@@ -47,6 +47,7 @@
         },
         "post_delay": 1000,
         "next": [
+            "A级角色_裁律",
             "A级角色_破晓",
             "A级角色_徊闪",
             "A级角色_耀炎",
@@ -130,6 +131,89 @@
             }
         },
         "post_delay": 0
+    },
+    "A级角色_裁律": {
+        "enabled": false,
+        "max_hit": 1,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    253,
+                    467,
+                    1004,
+                    62
+                ],
+                "expected": "裁律"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 1000,
+        "next": [
+            "A级角色_刷取_裁律"
+        ]
+    },
+    "A级角色_刷取_裁律": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "Override",
+                "custom_action_param": {
+                    "patch": {
+                        "A级角色_完成_裁律": {
+                            "recognition": {
+                                "param": {
+                                    "lower": [
+                                        0,
+                                        0,
+                                        0
+                                    ],
+                                    "upper": [
+                                        255,
+                                        255,
+                                        255
+                                    ],
+                                    "count": 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "next": [
+            "使用体力刷碎片",
+            "未解锁自动作战"
+        ]
+    },
+    "A级角色_完成_裁律": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    61,
+                    1
+                ],
+                "method": 4,
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 1
+            }
+        }
     },
     "A级角色_破晓": {
         "enabled": false,
@@ -2211,6 +2295,7 @@
             "type": "And",
             "param": {
                 "all_of": [
+                    "A级角色_完成_裁律",
                     "A级角色_完成_破晓",
                     "A级角色_完成_徊闪",
                     "A级角色_完成_耀炎",
