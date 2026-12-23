@@ -184,3 +184,117 @@ def test_energy_bar_value_handles_shifted_left_hud():
         hit=True, best_result=SimpleNamespace(box=(60, 52, 122, 20))
     )
     assert energy_bar_value(standard) == energy_bar_value(shifted) == 60
+
+
+def test_joystick_zone_map_only_lists_movement_nodes():
+    expected = {
+        "走位_前进",
+        "移动_鲸律星屿",
+        "移动_经典舱室",
+        "移动_庭梨栖雪",
+        "移动_岁雪新宵",
+        "移动_蔚蓝之夏",
+        "移动_云海空岛",
+        "移动_漫花清夏",
+    }
+    assert set(layout.LoadRoiZone().JOYSTICK_ROI_ZONE) == expected
+    from action.basics.InterfaceZone import roi_zone_classify
+
+    zone_map = roi_zone_classify.build_node_zone_map()
+    assert {
+        name for name, zone in zone_map.items() if zone == "joystick_zone"
+    } == expected
+
+
+def test_cached_layout_shifts_joystick_movement_targets(tmp_path, monkeypatch):
+    ctx = FakeContext()
+    path = tmp_path / "layout.json"
+    path.write_text(
+        json.dumps(
+            {"joystick_zone": {"hit": True, "offset": [57, 0, 0, 0]}}
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(layout, "offset_path", lambda _: path)
+    ctx.node_data.update(
+        {
+            "走位_前进": {
+                "action": {
+                    "type": "TouchDown",
+                    "param": {"target": [186, 490], "contact": 1},
+                }
+            },
+            "走位_停": {
+                "action": {"type": "TouchUp", "param": {"contact": 1}}
+            },
+            "移动_鲸律星屿": {
+                "recognition": {
+                    "type": "And",
+                    "param": {"all_of": ["识别文字颜色", "识别_鲸律星屿"]},
+                },
+                "action": {
+                    "type": "Swipe",
+                    "param": {"begin": [281, 451], "end": [281, 451]},
+                },
+            },
+            "移动_蔚蓝之夏": {
+                "action": {
+                    "type": "Swipe",
+                    "param": {"begin": [100, 480], "end": [100, 480]},
+                }
+            },
+        }
+    )
+    ctx.tasker.resource.node_list = list(ctx.node_data)
+    layout.LoadRoiZone().apply_offsets(ctx, "test")
+
+    applied = ctx.pipeline_overrides[-1]
+    assert applied["走位_前进"]["action"]["param"]["target_offset"] == [57, 0, 0, 0]
+    assert "走位_停" not in applied
+    for name in ("移动_鲸律星屿", "移动_蔚蓝之夏"):
+        param = applied[name]["action"]["param"]
+        assert param["begin_offset"] == param["end_offset"] == [57, 0, 0, 0]
+
+
+def test_capture_roi_zones_records_joystick_offset(tmp_path, monkeypatch):
+    from action.basics.InterfaceZone import ReadRoiZone as read_zone
+    from action.basics.InterfaceZone.roi_zone_controller import zones_for
+
+    zones = zones_for("adb")
+    assert [key for key, _, _ in zones].count("joystick_zone") == 1
+    assert not any(key == "joystick_zone" for key, _, _ in zones_for("win32"))
+
+    ctx = FakeContext()
+    for key, node, default in zones:
+        box = tuple(default)
+        if key == "joystick_zone":
+            box = (152, 442, 183, 184)
+        ctx.recognition_map[node] = SimpleNamespace(hit=True, box=box)
+
+    path = tmp_path / "adb_zone_offset.json"
+    monkeypatch.setattr(read_zone, "offset_path", lambda _: path)
+    assert read_zone.capture_roi_zones(ctx, "adb") is True
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["joystick_zone"] == {
+        "default": [95, 442, 183, 184],
+        "recognized": [152, 442, 183, 184],
+        "offset": [57, 0, 0, 0],
+        "hit": True,
+    }
+    assert all(zone["hit"] for zone in data.values())
+
+
+def test_adb_cache_without_joystick_zone_must_be_recollected(tmp_path, monkeypatch):
+    from action.basics.InterfaceZone import roi_zone_controller as controller
+
+    path = tmp_path / "adb_zone_offset.json"
+    monkeypatch.setattr(controller, "offset_path", lambda _: path)
+    old_cache = {"atk_zone": {"hit": True, "offset": [0, 0, 0, 0]}}
+    path.write_text(json.dumps(old_cache), encoding="utf-8")
+    assert controller.cache_is_ready("adb") is False
+    assert controller.cache_is_ready("win32") is True
+
+    old_cache["joystick_zone"] = {"hit": True, "offset": [45, 0, 0, 0]}
+    path.write_text(json.dumps(old_cache), encoding="utf-8")
+    assert controller.cache_is_ready("adb") is True

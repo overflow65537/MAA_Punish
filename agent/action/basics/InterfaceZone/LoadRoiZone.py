@@ -38,6 +38,7 @@ class LoadRoiZone(CustomAction):
         "SINGNAL_BALL_ROI_ZONE": "signal_zone",
         "SWITCH_ROI_ZONE": "switch_zone",
         "CORE_ROI_ZONE": "corepass_zone",
+        "JOYSTICK_ROI_ZONE": "joystick_zone",
     }
 
     def __init__(self):

@@ -8,6 +8,8 @@ import json
 from typing import Any
 
 # 魔法变量：两套默认 zones（adb 为模拟器布局，win32 为 PC 客户端实测 recognized）
+JOYSTICK_ZONE_RECT: list[int] = [95, 442, 183, 184]
+
 _ADB_ZONES: tuple[tuple[str, str, list[int]], ...] = (
     ("atk_zone", "识别攻击区", [1132, 572, 124, 123]),
     ("dodge_zone", "识别闪避区", [992, 571, 124, 124]),
@@ -18,6 +20,8 @@ _ADB_ZONES: tuple[tuple[str, str, list[int]], ...] = (
     ("assist_zone", "识别辅助机区", [1168, 340, 92, 93]),
     ("lock_zone", "识别锁定区", [1070, 344, 81, 82]),
     ("switch_zone", "识别换人区", [1160, 110, 107, 231]),
+    # 左侧控制盘（虚拟摇杆）：战斗走位和指挥局移动点击都按盘心平移。
+    ("joystick_zone", "识别控制盘区", JOYSTICK_ZONE_RECT),
 )
 
 _WIN32_ZONES: tuple[tuple[str, str, list[int]], ...] = (
@@ -97,4 +101,11 @@ def cache_is_ready(controller: str) -> bool:
         return False
     if not isinstance(data, dict):
         return False
-    return any(isinstance(zone, dict) and zone.get("hit") for zone in data.values())
+    if not any(isinstance(zone, dict) and zone.get("hit") for zone in data.values()):
+        return False
+    # 旧版缓存没有控制盘区，必须重新采集，否则走位和指挥局移动仍按旧固定点。
+    if controller == "adb":
+        joystick = data.get("joystick_zone")
+        if not isinstance(joystick, dict) or not joystick.get("hit"):
+            return False
+    return True
