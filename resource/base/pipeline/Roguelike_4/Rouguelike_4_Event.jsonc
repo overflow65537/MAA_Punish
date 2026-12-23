@@ -67,15 +67,12 @@
     },
     "识别岗哨塔_寒境曙光": {
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    308,
-                    624,
-                    198,
-                    96
-                ],
-                "expected": "^([7-9]|\\d{2,})$"
+                "all_of": [
+                    "识别区域施工",
+                    "识别施工许可数量"
+                ]
             }
         },
         "action": {
@@ -83,13 +80,48 @@
         },
         "post_wait_freezes": {
             "time": 500,
-            "timeout": 2000
+            "timeout": 2000,
+            "target": [
+                357,
+                257,
+                283,
+                350
+            ]
         },
         "next": [
             "使用岗哨塔_寒境曙光",
             "识别岗哨塔_寒境曙光"
-        ],
-        "_doc": "识别是否有岗哨塔,暂时没写逻辑"
+        ]
+    },
+    "识别区域施工": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    308,
+                    624,
+                    198,
+                    96
+                ],
+                "template": "寒境曙光/区域施工.png"
+            }
+        }
+    },
+    "识别施工许可数量": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "识别区域施工",
+                "roi_offset": [
+                    27,
+                    45,
+                    -33,
+                    -25
+                ],
+                "expected": "^([7-9]|\\d{2,})$",
+                "only_rec": true
+            }
+        }
     },
     "使用岗哨塔_寒境曙光": {
         "recognition": {
