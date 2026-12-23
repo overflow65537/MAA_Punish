@@ -14,7 +14,7 @@
             "[JumpBack]确认跳过",
             "[JumpBack]进入战斗",
             "[JumpBack]战斗中",
-            "战斗中_布局错误",
+            "[JumpBack]战斗中_布局错误",
             "[JumpBack]载入中",
             "[JumpBack]通用处理-未下载弹窗-角色皮肤没下载-检测层",
             "[JumpBack]未选人",
@@ -491,7 +491,7 @@
         "rate_limit": 0,
         "next": [
             "[JumpBack]战斗中",
-            "战斗中_布局错误",
+            "[JumpBack]战斗中_布局错误",
             "空任务"
         ]
     },
@@ -565,12 +565,18 @@
                 "threshold": 0.6
             }
         },
+        "pre_delay": 0,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "CombatRunner"
+            }
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
         "focus": {
             "Node.Recognition.Succeeded": "$focus.战斗中_布局错误"
-        },
-        "next": [
-            "返回主菜单_err"
-        ]
+        }
     },
     "检查角色": {
         "recognition": {
