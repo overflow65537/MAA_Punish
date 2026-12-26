@@ -541,13 +541,32 @@
                     222,
                     126
                 ],
-                "expected": "派遣"
+                "expected": "派遣",
+                "color_filter": "一键派遣_colorFilter"
             }
         },
-        "action": {
-            "type": "Click"
-        },
+        //"action": {
+        //    "type": "Click"
+        //},
         "post_delay": 1500
+    },
+    "一键派遣_colorFilter": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 40,
+                "upper": [
+                    120,
+                    110,
+                    255
+                ],
+                "lower": [
+                    100,
+                    0,
+                    200
+                ]
+            }
+        }
     },
     "领取委托完成奖励": {
         "recognition": {
