@@ -1,5 +1,8 @@
 {
     "启动": {
+        "on_error": [
+            "停止任务"
+        ],
         "timeout": 60000,
         "next": [
             "[JumpBack]MAS联动处理-检查到维护公告_将发送假通知",
@@ -385,7 +388,13 @@
     },
     "停止任务": {
         "action": {
-            "type": "StopTask"
+            "type": "Custom",
+            "param": {
+                "custom_action": "PostStop"
+            }
+        },
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.启动超时"
         }
     },
     "MAS联动处理-检查到维护公告_将发送假通知": {
