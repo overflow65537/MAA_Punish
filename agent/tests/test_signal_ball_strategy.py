@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 from action.combat.actions.signal_ball_layout import (
-    SIGNAL_BALL_SLOT_CENTERS,
     slot_index_from_box,
+    slots_from_roi,
 )
 from action.combat.actions.signal_ball_strategy import find_elimination_target
+
+STANDARD_SLOTS = slots_from_roi((436, 476, 809, 49))
 
 
 class TestSlotIndexFromBox:
     def test_slot_three_center_maps_to_index_two(self):
-        center_x, center_y = SIGNAL_BALL_SLOT_CENTERS[2]
+        center_x, center_y = STANDARD_SLOTS.centers[2]
         box = (center_x - 20, center_y - 20, 40, 40)
-        assert slot_index_from_box(box) == 2
+        assert slot_index_from_box(box, STANDARD_SLOTS) == 2
 
     def test_invalid_box_returns_minus_one(self):
-        assert slot_index_from_box("not-a-box") == -1
-        assert slot_index_from_box((0, 0, 1, 1)) == -1
+        assert slot_index_from_box("not-a-box", STANDARD_SLOTS) == -1
+        assert slot_index_from_box((0, 0, 1, 1), STANDARD_SLOTS) == -1
 
 
 class TestFindEliminationTarget:

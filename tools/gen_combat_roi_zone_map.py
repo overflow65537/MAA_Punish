@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""扫描 Auto_Battle pipeline，按 ROI 与标准锚点区重合生成 combat_roi_zone_map.json。"""
+"""扫描 Auto_Battle 与指挥局移动节点，按 ROI/触点与标准锚点区重合生成 combat_roi_zone_map.json。"""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ ZONE_LABELS = {
     "assist_zone": "辅助机",
     "lock_zone": "锁定",
     "switch_zone": "换人",
+    "joystick_zone": "控制盘",
 }
 
 
@@ -54,7 +55,10 @@ def main() -> None:
     classify = _load_iface_module("roi_zone_classify", "roi_zone_classify.py")
 
     node_zone_map = classify.build_node_zone_map()
-    nodes = classify.load_combat_pipeline_nodes()
+    nodes = {
+        **classify.load_combat_pipeline_nodes(),
+        **classify.load_guild_movement_nodes(),
+    }
     reference_zones = classify.REFERENCE_ZONE_RECTS
 
     payload = {

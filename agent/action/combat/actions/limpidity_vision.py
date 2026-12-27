@@ -14,8 +14,6 @@ docs/霁梦角色逻辑改造.md 与 docs/战双战斗机制调研.md §18。
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from action.combat.actions.signal_ball_vision import bgr_to_hsv
@@ -41,7 +39,7 @@ LIMPIDITY_FORM_MAP: dict[str, str] = {
 
 # 形态专属键位（管线坐标 1280×720）
 
-# 白球指示灯 ROI：镜刃球上方一排白色四叶飞镖圆图标
+# 白球指示灯 ROI：2 号球上方一排白色四叶飞镖圆图标（镜刃球在更右侧的 1 号位）
 _WHITE_ROI_X0, _WHITE_ROI_X1 = 995, 1205
 _WHITE_ROI_Y0, _WHITE_ROI_Y1 = 430, 468
 
@@ -63,7 +61,7 @@ _ULT2_FILL_MIN = 0.25  # 内圈蓝像素占比阈值（满 48% / 不足 4%）
 def white_ball_count(image, hsv=None) -> int:
     """白球指示灯计数（0~4，numpy 版 HSV）。
 
-    镜刃球上方一排白色圆图标，每颗白球点亮一个；
+    2 号球上方一排白色圆图标，每颗白球点亮一个；
     实测最多显示 3 颗（实际 4 颗时第 4 颗可能不亮），故判定要配合
     「点镜刃球后是否清零」双重确认。
 
@@ -106,7 +104,7 @@ def ult2_energy_ready(image, hsv=None) -> bool:
 
     :param hsv: 可选**已算好**的 HSV 帧（帧级缓存用），不传才自行转换。
     """
-    if image is None or (not hasattr(image, "shape") and hsv is None):
+    if image is None:
         return False
     hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:

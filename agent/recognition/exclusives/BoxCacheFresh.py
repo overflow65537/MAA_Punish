@@ -88,10 +88,10 @@ class BoxCacheFresh(CustomRecognition):
         self,
         context: Context,
         argv: CustomRecognition.AnalyzeArg,
-    ) -> CustomRecognition.AnalyzeResult:
+    ) -> CustomRecognition.AnalyzeResult | None:
         log = get_logger(__name__)
-        param = _parse_param(getattr(argv, "custom_recognition_param", ""))
-        attach = dict(_node_attach(context, getattr(argv, "node_name", "")))
+        param = _parse_param(argv.custom_recognition_param)
+        attach = dict(_node_attach(context, argv.node_name))
 
         # 前缀来自 UID 模块；取不到说明当前账号未知——Custom Recognition 没有
         # "失败"语义，只能记 error 后返回不命中，让下游（计划队伍 / 选人）明确失败，

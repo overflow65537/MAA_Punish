@@ -26,6 +26,7 @@ MAA_Punish 主线最新关卡识别程序
 
 import json
 import re
+from typing import cast
 
 from maa.custom_recognition import CustomRecognition
 from maa.define import OCRResult
@@ -106,15 +107,13 @@ class MainStoryLatestLevel(CustomRecognition):
                 }
             },
         )
-        if reco is None:
+        if reco is None or not reco.hit:
             logger.warning("[MainStoryLatestLevel] OCR 识别失败")
             return None
 
-        candidates = list(reco.filtered_results) or list(reco.all_results)
+        candidates = [cast(OCRResult, item) for item in reco.filtered_results]
         levels: list[tuple[int, OCRResult]] = []
         for item in candidates:
-            if not isinstance(item, OCRResult):
-                continue
             matched = label_pattern.match(item.text.strip())
             if not matched:
                 continue
@@ -126,7 +125,7 @@ class MainStoryLatestLevel(CustomRecognition):
         if not levels:
             logger.warning(
                 f"[MainStoryLatestLevel] 未找到关卡编号, OCR 结果="
-                f"{[getattr(i, 'text', None) for i in candidates]!r}"
+                f"{[item.text for item in candidates]!r}"
             )
             return None
 

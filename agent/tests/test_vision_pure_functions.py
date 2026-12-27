@@ -1,14 +1,14 @@
 """resolve_ball_colors（形态球色转换）与能量视觉纯函数测试。
 
-全角色共用：深红囚影等形态转换、energy_bar_value 的输入防御。
+全角色共用：深红囚影等形态转换、energy_bar_value 的换算。
 """
 
 from __future__ import annotations
 
-import numpy as np
+from types import SimpleNamespace
 
-from action.combat.actions.signal_ball_strategy import resolve_ball_colors
 from action.combat.actions.energy_vision import energy_bar_value
+from action.combat.actions.signal_ball_strategy import resolve_ball_colors
 
 
 class TestResolveBallColors:
@@ -37,12 +37,29 @@ class TestResolveBallColors:
 
 
 class TestEnergyBarValue:
-    def test_none_image_returns_zero(self):
+    def test_none_result_returns_zero(self):
         assert energy_bar_value(None) == 0
 
-    def test_black_image_returns_zero(self):
-        assert energy_bar_value(np.zeros((720, 1280, 3), dtype=np.uint8)) == 0
+    def test_miss_returns_zero(self):
+        assert energy_bar_value(SimpleNamespace(hit=False)) == 0
 
-    def test_wrong_shape_handled(self):
-        # 小图/灰图不能抛异常
-        assert energy_bar_value(np.zeros((5, 5, 3), dtype=np.uint8)) == 0
+    def test_maps_color_match_box_to_energy(self):
+        full = SimpleNamespace(
+            hit=True, best_result=SimpleNamespace(box=(15, 52, 243, 20))
+        )
+        half = SimpleNamespace(
+            hit=True, best_result=SimpleNamespace(box=(15, 52, 122, 20))
+        )
+        assert energy_bar_value(full) == 120
+        assert energy_bar_value(half) == 60
+
+    def test_shifted_hud_box_uses_same_scale(self):
+        standard = SimpleNamespace(
+            hit=True,
+            best_result=SimpleNamespace(box=(15, 52, 122, 20)),
+        )
+        shifted = SimpleNamespace(
+            hit=True,
+            best_result=SimpleNamespace(box=(60, 52, 122, 20)),
+        )
+        assert energy_bar_value(standard) == energy_bar_value(shifted) == 60

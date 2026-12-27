@@ -112,11 +112,6 @@ def test_click_offsets_are_configurable():
     assert picked is not None and (picked.x, picked.y) == (154, 126)
 
 
-def test_ignores_non_ocr_items():
-    picked = pick_card_by_text([item("战斗参数", 214, 131), object()])
-    assert picked is not None
-
-
 def test_accepts_runtime_list_boxes():
     """运行时 OCRResult.box 是 list[int]，没有 .x/.y/.w/.h（旧实现就炸在这）。"""
     results = [

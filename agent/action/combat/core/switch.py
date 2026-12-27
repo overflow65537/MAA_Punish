@@ -29,8 +29,9 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
+from maa.define import NeuralNetworkResult, Rect
 from action.combat.core.role_detect import (
     attack_templates_for_cls,
     is_switch_arrived,
@@ -117,9 +118,12 @@ def _qte_node(context: Context, image: Any, result: Any) -> str | None:
         return positions.pop()
 
     zone = context.run_recognition("换人区位置", image)
-    if not zone or not zone.hit or not zone.box or zone.box[3] <= 0:
+    if not zone or not zone.hit:
         return None
-    center = zone.box[1] + zone.box[3] / 2
+    zone_box = cast(Rect, zone.box)
+    if zone_box[3] <= 0:
+        return None
+    center = zone_box[1] + zone_box[3] / 2
     return "qte1" if top + height / 2 < center else "qte2"
 
 
@@ -128,7 +132,7 @@ def _recognize_qte(context: Context, color: str, image: Any) -> Any | None:
     if not node:
         return None
     result = context.run_recognition(node, image)
-    if result and result.hit and result.best_result:
+    if result is not None and result.hit:
         return result
     return None
 
@@ -145,8 +149,8 @@ def detect_visible_team_colors(
     candidates: list[tuple[float, str]] = []
     for color, node in COLOR_TO_QTE_NODE.items():
         result = context.run_recognition(node, image)
-        if result and result.hit and result.best_result:
-            box = result.best_result.box  # type: ignore[attr-defined]
+        if result is not None and result.hit:
+            box = cast(NeuralNetworkResult, result.best_result).box
             center_y = box[1] + box[3] / 2
             candidates.append((center_y, color))
 
@@ -299,4 +303,3 @@ def attempt_switch_to_color(
 
     logger.debug("切人超时: 色位=%s cls=%s", target, target_cls)
     return False
-

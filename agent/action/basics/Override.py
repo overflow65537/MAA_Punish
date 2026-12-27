@@ -300,7 +300,7 @@ class Override(CustomAction):
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
         try:
-            patch, resource = parse_param(getattr(argv, "custom_action_param", None))
+            patch, resource = parse_param(argv.custom_action_param)
         except OverrideError as exc:
             _log().error("%s(%s): %s", ACTION_NAME, argv.node_name, exc)
             return CustomAction.RunResult(success=False)

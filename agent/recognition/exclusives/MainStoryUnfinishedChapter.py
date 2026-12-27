@@ -146,13 +146,9 @@ def _target_order(context: Context) -> list[str]:
 
 
 def _result_items(result: Any) -> list[Any]:
-    if result is None:
+    if result is None or not result.hit:
         return []
-    for attr in ("filtered_results", "all_results"):
-        items = getattr(result, attr, None)
-        if items:
-            return list(items)
-    return []
+    return list(result.filtered_results)
 
 
 def _box(value: Any) -> tuple[int, int, int, int] | None:
@@ -169,14 +165,14 @@ def _chapter_cards(result: Any, order: list[str]) -> list[ChapterCard]:
     patterns = [(key, re.compile(chapter_pattern(key))) for key in order]
     best: dict[str, ChapterCard] = {}
     for item in _result_items(result):
-        text = str(getattr(item, "text", "") or "")
-        box = _box(getattr(item, "box", None))
+        text = item.text
+        box = _box(item.box)
         if not text or box is None:
             continue
         for key, pattern in patterns:
             if not pattern.search(text):
                 continue
-            score = float(getattr(item, "score", 0.0) or 0.0)
+            score = item.score
             current = best.get(key)
             if current is None or score > current.score:
                 best[key] = ChapterCard(key=key, box=box, score=score)
@@ -185,10 +181,7 @@ def _chapter_cards(result: Any, order: list[str]) -> list[ChapterCard]:
 
 
 def _image_size(image: Any) -> tuple[int, int]:
-    shape = getattr(image, "shape", None)
-    if shape is not None and len(shape) >= 2:
-        return int(shape[1]), int(shape[0])
-    return 1280, 720
+    return int(image.shape[1]), int(image.shape[0])
 
 
 def _read_percent(context: Context, image: Any, roi: tuple[int, int, int, int]) -> int | None:
@@ -206,10 +199,10 @@ def _read_percent(context: Context, image: Any, roi: tuple[int, int, int, int]) 
     best_percent: int | None = None
     best_score = -1.0
     for item in _result_items(result):
-        percent = parse_percent(getattr(item, "text", ""))
+        percent = parse_percent(item.text)
         if percent is None:
             continue
-        score = float(getattr(item, "score", 0.0) or 0.0)
+        score = item.score
         if score > best_score:
             best_percent = percent
             best_score = score

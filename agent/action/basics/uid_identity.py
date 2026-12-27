@@ -24,6 +24,8 @@ import secrets
 import tempfile
 from pathlib import Path
 
+from maa.controller import Controller
+
 # 前缀版本：换算法时显式升版本，旧缓存自然失效重扫（不自动迁移）。
 PREFIX_VERSION = b"MAA_Punish.uid.v1"
 
@@ -124,7 +126,7 @@ def _write_salt(path: Path, salt: bytes) -> None:
 # -- 硬件码 -------------------------------------------------------------
 
 
-def hardware_id(controller: object | None) -> str:
+def hardware_id(controller: Controller | None) -> str:
     """按控制器类型取稳定的设备标识。
 
     - ``adb``：用 ``controller.info["adb_serial"]``（MAA 配置里的设备地址，
@@ -163,26 +165,20 @@ def hardware_id(controller: object | None) -> str:
     raise IdentityError("控制器没有可用的 uuid")
 
 
-def _controller_kind(controller: object) -> str:
-    info = getattr(controller, "info", None)
-    if isinstance(info, dict):
-        kind = info.get("type")
-        if isinstance(kind, str) and kind:
-            return kind.lower()
+def _controller_kind(controller: Controller) -> str:
+    kind = controller.info.get("type")
+    if isinstance(kind, str) and kind:
+        return kind.lower()
     return ""
 
 
-def _info_value(controller: object, key: str) -> str:
-    info = getattr(controller, "info", None)
-    if not isinstance(info, dict):
-        return ""
-    value = info.get(key)
+def _info_value(controller: Controller, key: str) -> str:
+    value = controller.info.get(key)
     return value.strip() if isinstance(value, str) else ""
 
 
-def _controller_uuid(controller: object) -> str:
-    uuid = getattr(controller, "uuid", None)
-    return uuid.strip() if isinstance(uuid, str) else ""
+def _controller_uuid(controller: Controller) -> str:
+    return controller.uuid.strip()
 
 
 def _windows_machine_guid() -> str:

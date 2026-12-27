@@ -253,45 +253,27 @@ def _recover_trials(
 
 
 def _hit_items(reco: Any) -> list[RawHit]:
-    """过了节点阈值的命中；``filtered_results`` 优先（``all_results`` 的门槛是 0.5）。"""
-    if not reco or not getattr(reco, "hit", False):
+    """过了节点阈值的命中（``all_results`` 的门槛是框架写死的 0.5）。"""
+    if reco is None or not reco.hit:
         return []
-    return _raw_hits(_items(reco, ("filtered_results", "all_results", "best_result")))
+    return _raw_hits(reco.filtered_results)
 
 
 def _loose_items(reco: Any) -> tuple[RawHit, ...]:
     """过了收集线、没过阈值的候选，按分数降序（``hit=False`` 时也要收）。"""
-    if not reco:
+    if reco is None:
         return ()
     loose = [
         hit
-        for hit in _raw_hits(_items(reco, ("all_results",)))
+        for hit in _raw_hits(reco.all_results)
         if hit.score >= SECOND_CARD_THRESHOLD
     ]
     loose.sort(key=lambda hit: hit.score, reverse=True)
     return _merge(loose)
 
 
-def _items(reco: Any, attrs: Iterable[str]) -> list[Any]:
-    """按优先级取识别结果项：先到先得，取到空列表就当没这个属性。"""
-    for attr in attrs:
-        values = getattr(reco, attr, None)
-        if isinstance(values, (list, tuple)):
-            if values:
-                return list(values)
-        elif values is not None:
-            return [values]
-    return []
-
-
 def _raw_hits(items: Iterable[Any]) -> list[RawHit]:
-    hits: list[RawHit] = []
-    for item in items:
-        box = getattr(item, "box", None)
-        if box is None:
-            continue
-        hits.append(RawHit(float(getattr(item, "score", 0.0) or 0.0), xywh(box)))
-    return hits
+    return [RawHit(item.score, xywh(item.box)) for item in items]
 
 
 def _merge(hits: Iterable[RawHit]) -> tuple[RawHit, ...]:

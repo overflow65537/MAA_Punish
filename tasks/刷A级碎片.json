@@ -24,6 +24,22 @@
             ],
             "cases": [
                 {
+                    "name": "裁律",
+                    "label": "$case.选择A级角色.裁律",
+                    "pipeline_override": {
+                        "A级角色_裁律": {
+                            "enabled": true
+                        },
+                        "A级角色_完成_裁律": {
+                            "recognition": {
+                                "param": {
+                                    "count": 100000
+                                }
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "破晓",
                     "label": "$case.选择A级角色.破晓",
                     "pipeline_override": {

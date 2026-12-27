@@ -5,7 +5,12 @@ import re
 from typing import Any
 
 from maa.custom_recognition import CustomRecognition
-from maa.define import OCRResult
+from maa.define import (
+    AndRecognitionResult,
+    OCRResult,
+    OrRecognitionResult,
+    RecognitionDetail,
+)
 
 
 PLACEHOLDER_PATTERN = re.compile(r"\{([^{}]+)\}")
@@ -181,124 +186,15 @@ class ExpressionRecognition(CustomRecognition):
         return None
 
     def _extract_text(self, result: Any, box_index: int | None = None) -> str | None:
-        if box_index is not None:
-            indexed_text = self._extract_text_by_index(result, box_index)
-            if indexed_text is not None:
-                return indexed_text
-
-        if isinstance(result, dict):
-            direct_text = result.get("text")
-            if isinstance(direct_text, str):
-                return direct_text
-
-            for key in ("best", "best_result", "detail", "filtered", "filtered_results", "all"):
-                if key in result:
-                    nested_text = self._extract_text(result[key])
-                    if nested_text is not None:
-                        return nested_text
-            return None
-
-        if isinstance(result, Iterable) and not isinstance(result, (str, bytes, bytearray)):
-            for item in result:
-                item_text = self._extract_text(item)
-                if item_text is not None:
-                    return item_text
-            return None
-
+        if isinstance(result, RecognitionDetail):
+            result = result.best_result
+        if isinstance(result, (AndRecognitionResult, OrRecognitionResult)):
+            if box_index is None or not 0 <= box_index < len(result.sub_results):
+                return None
+            result = result.sub_results[box_index].best_result
         if isinstance(result, OCRResult):
             return result.text
-
-        text = getattr(result, "text", None)
-        if isinstance(text, str):
-            return text
-
-        detail = getattr(result, "detail", None)
-        if detail is not None and detail is not result:
-            detail_text = self._extract_text(detail)
-            if detail_text is not None:
-                return detail_text
-
-        best_result = getattr(result, "best_result", None)
-        if best_result is not None and best_result is not result:
-            best_text = self._extract_text(best_result)
-            if best_text is not None:
-                return best_text
-
-        filtered_results = getattr(result, "filtered_results", None)
-        if filtered_results is not None and filtered_results is not result:
-            for item in filtered_results:
-                item_text = self._extract_text(item)
-                if item_text is not None:
-                    return item_text
-
         return None
-
-    def _extract_text_by_index(self, result: Any, box_index: int) -> str | None:
-        children = self._extract_children(result)
-        if children is None or not 0 <= box_index < len(children):
-            return None
-
-        return self._extract_text(children[box_index])
-
-    def _extract_children(self, result: Any) -> list[Any] | None:
-        if isinstance(result, dict):
-            for key in ("sub_results", "detail", "all", "filtered", "filtered_results"):
-                value = self._coerce_sequence(result.get(key))
-                if value is not None:
-                    return value
-
-            raw_detail = result.get("raw_detail")
-            if raw_detail is not None:
-                raw_children = self._extract_children(raw_detail)
-                if raw_children is not None:
-                    return raw_children
-            return None
-
-        sub_results = self._coerce_sequence(getattr(result, "sub_results", None))
-        if sub_results is not None:
-            return sub_results
-
-        detail = self._coerce_sequence(getattr(result, "detail", None))
-        if detail is not None:
-            return detail
-
-        raw_detail = getattr(result, "raw_detail", None)
-        if raw_detail is not None:
-            raw_children = self._extract_children(raw_detail)
-            if raw_children is not None:
-                return raw_children
-
-        all_results = self._coerce_sequence(getattr(result, "all", None))
-        if all_results is not None:
-            return all_results
-
-        filtered_results = self._coerce_sequence(getattr(result, "filtered_results", None))
-        if filtered_results is not None:
-            if len(filtered_results) == 1:
-                nested_children = self._extract_children(filtered_results[0])
-                if nested_children is not None:
-                    return nested_children
-            return filtered_results
-
-        best_result = getattr(result, "best_result", None)
-        if best_result is not None:
-            best_children = self._extract_children(best_result)
-            if best_children is not None:
-                return best_children
-
-        return None
-
-    def _coerce_sequence(self, value: Any) -> list[Any] | None:
-        if value is None or isinstance(value, (str, bytes, bytearray, dict)):
-            return None
-
-        if isinstance(value, list):
-            return value
-
-        try:
-            return list(value)
-        except TypeError:
-            return None
 
     def _summarize_recognition(self, value: Any) -> Any:
         summary = self._to_jsonable(value)

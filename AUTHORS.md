@@ -12,4 +12,9 @@ List of contributors in order of first contribution.
 - [akuraito](https://github.com/akuraito)
 - [fei0202](https://github.com/fei0202)
 - [Ahrisi](https://github.com/Ahrisi)
-- michaelkhoa06
+- [michaelkhoa06](https://github.com/michaelkhoa06)
+- [qiyinxi](https://github.com/qiyinxi)
+- [jyy333666](https://github.com/jyy333666)
+- [baochennum1](https://github.com/baochennum1)
+- [CBPumpkin](https://github.com/CBPumpkin)
+- [walnut-gh](https://github.com/walnut-gh)

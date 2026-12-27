@@ -9,12 +9,17 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .roi_zone_controller import REFERENCE_ZONE_RECTS, zones_for
+from .roi_zone_controller import (
+    JOYSTICK_ZONE_RECT,
+    REFERENCE_ZONE_RECTS,
+    zones_for,
+)
 
 _PIPELINE_ROOT = (
     Path(__file__).resolve().parents[4] / "resource" / "base" / "pipeline"
 )
 COMBAT_PIPELINE_DIR = _PIPELINE_ROOT / "Auto_Battle"
+GUILD_PIPELINE_PATH = _PIPELINE_ROOT / "Guild.jsonc"
 POINT_ZONE_MARGIN = 48
 OFFSET_EXCLUDED_NODES = frozenset({"战斗中"})
 
@@ -63,18 +68,28 @@ def extract_classify_rect(node: dict[str, Any]) -> list[int] | None:
             if rects and all(rects) and len({classify_zone_key(r) for r in rects}) == 1:
                 return rects[0]
 
+    point = extract_action_point(node)
+    if point is not None:
+        return point
+    return None
+
+
+def extract_action_point(node: dict[str, Any]) -> list[int] | None:
+    """动作里写死的触点（target / begin），没有则返回 None。"""
     action = node.get("action")
-    if isinstance(action, dict):
-        param = action.get("param")
-        if isinstance(param, dict):
-            for key in ("target", "begin"):
-                point = param.get(key)
-                if (
-                    isinstance(point, list)
-                    and len(point) in (2, 4)
-                    and all(isinstance(v, (int, float)) for v in point)
-                ):
-                    return [int(v) for v in point]
+    if not isinstance(action, dict):
+        return None
+    param = action.get("param")
+    if not isinstance(param, dict):
+        return None
+    for key in ("target", "begin"):
+        point = param.get(key)
+        if (
+            isinstance(point, list)
+            and len(point) in (2, 4)
+            and all(isinstance(v, (int, float)) for v in point)
+        ):
+            return [int(v) for v in point]
     return None
 
 
@@ -201,10 +216,39 @@ def load_combat_pipeline_nodes() -> dict[str, dict[str, Any]]:
     return nodes
 
 
+def load_guild_movement_nodes() -> dict[str, dict[str, Any]]:
+    """指挥局里用左侧控制盘走位的 ``移动_*`` 节点（base 标准坐标）。"""
+    if not GUILD_PIPELINE_PATH.is_file():
+        return {}
+    text = re.sub(r"//.*", "", GUILD_PIPELINE_PATH.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        name: node
+        for name, node in data.items()
+        if name.startswith("移动_") and isinstance(node, dict)
+    }
+
+
 def build_node_zone_map() -> dict[str, str]:
     zone_map: dict[str, str] = {}
-    for name, node in load_combat_pipeline_nodes().items():
+    nodes = {**load_combat_pipeline_nodes(), **load_guild_movement_nodes()}
+    joystick_rect = expand_rect(JOYSTICK_ZONE_RECT, POINT_ZONE_MARGIN)
+    for name, node in nodes.items():
         if name in OFFSET_EXCLUDED_NODES:
+            continue
+        # 控制盘只收动作触点落在盘区的节点：不要把左侧其它识别 ROI 卷进来。
+        point = extract_action_point(node)
+        if (
+            point is not None
+            and len(point) == 2
+            and point_in_rect(point[0], point[1], joystick_rect)
+        ):
+            zone_map[name] = "joystick_zone"
             continue
         rect = extract_classify_rect(node)
         if rect is None:

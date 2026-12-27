@@ -93,7 +93,7 @@ class SiegePickRole(CustomAction):
         log = _log()
         try:
             return self._run(context, argv)
-        except Exception:  # noqa: BLE001 - 动作里抛异常会被框架吞成"什么都没发生"
+        except (RuntimeError, OSError):  # 截图/框架失败
             log.exception("SiegePickRole: 选人动作异常，交回 Pipeline")
             return CustomAction.RunResult(success=False)
 
@@ -118,12 +118,8 @@ class SiegePickRole(CustomAction):
             return CustomAction.RunResult(success=False)
 
         detail = context.run_recognition(ocr_node, image)
-        # 节点带 expected，优先用过滤后的结果；没有过滤字段时退回全量结果
-        results = list(
-            getattr(detail, "filtered_results", None)
-            or getattr(detail, "all_results", None)
-            or []
-        )
+        # 节点带 expected，只取过滤后的命中结果
+        results = detail.filtered_results if detail is not None else []
         cards = iter_cards(
             results,
             band_up=band_up,
@@ -189,10 +185,10 @@ class SiegePickRole(CustomAction):
                 return False
             try:
                 detail = context.run_recognition(enlist_node, image)
-            except Exception:  # noqa: BLE001 - 节点缺失/资源没加载时别把动作炸掉
+            except (RuntimeError, OSError):  # 截图/识别基础设施失败
                 log.exception("SiegePickRole: 复核节点 %s 识别异常", enlist_node)
                 return False
-            if detail is not None and getattr(detail, "hit", False):
+            if detail is not None and detail.hit:
                 return True
             log.debug(
                 "SiegePickRole: 第 %d/%d 次复核还没看到「编入」",

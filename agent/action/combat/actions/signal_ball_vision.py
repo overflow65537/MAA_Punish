@@ -1,9 +1,8 @@
 """信号球色相识别（numpy 版，零 opencv 依赖）。
 
-识别本体沿用 2026-12-05 真机标定的**列投影分组 + 色相投票**算法：
-在球槽 ROI 内按列统计高饱和像素，连通列段即为一颗球（球间连接点宽度远小于
-球体，会被阈值过滤），对每段做色相投票得红/黄/蓝；按屏幕 x 从右往左
-对应槽 1~8。
+几何唯一来源是 Pipeline「信号球区位置」的有效 ROI：由它推导 8 个等距圆窗。
+主路径逐槽做色相投票；整帧未命中时，才用同一槽带范围做列投影分组兜底。
+所有阈值沿用 2026-12-05 真机标定。
 
 **为什么不用 cv2**：BGR→HSV 用 numpy 公式实现（与 OpenCV 语义等价：
 H 0~179、S/V 0~255，实测逐像素误差 ≤1），从而 Python 层零 opencv 依赖
@@ -21,9 +20,8 @@ from typing import Any
 import numpy as np
 
 from action.combat.actions.signal_ball_layout import (
-    SIGNAL_BALL_SLOT_AVOID_CENTERS,
-    SIGNAL_BALL_SLOT_CENTERS,
     SIGNAL_BALL_SLOT_COUNT,
+    SignalBallSlots,
 )
 
 __all__ = [
@@ -40,10 +38,6 @@ BallColor = str | None
 
 @dataclass(frozen=True)
 class VisionConfig:
-    x_min: int = 400
-    x_max: int = 1280
-    y_min: int = 470
-    y_max: int = 545
     sat_min: int = 80
     val_min: int = 80
     # 列内有足够多的高饱和像素才算球；连接点/特效细线达不到该高度
@@ -52,14 +46,12 @@ class VisionConfig:
     max_group_width: int = 80
     min_group_area: int = 100
     # 逐槽投票（detect_balls_slotwise）
-    slot_radius: int = 24
     slot_min_colored: int = 150
     red_hi: int = 12
     yellow_lo: int = 15
     yellow_hi: int = 45
     blue_lo: int = 90
     blue_hi: int = 130
-    offset: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -121,18 +113,29 @@ def _classify_hue(hues: np.ndarray, cfg: VisionConfig) -> tuple[BallColor, dict[
     return color, votes
 
 
-def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObservation]:
-    """从一帧 BGR 图中检测球；失败或无球返回空列表。"""
+def detect_balls(
+    image: Any,
+    slots: SignalBallSlots,
+    cfg: VisionConfig | None = None,
+    *,
+    hsv: np.ndarray | None = None,
+) -> list[BallObservation]:
+    """列投影兜底：在 slots.bounds 内检测球；失败或无球返回空列表。
+
+    :param slots: 由 Pipeline「信号球区位置」ROI 推导的布局，含整带范围。
+    :param hsv: 可选的已算好 HSV 帧，避免兜底路径重复整帧转换。
+    """
     cfg = cfg or VisionConfig()
     if image is None:
         return []
-    hsv = bgr_to_hsv(image)
+    hsv = bgr_to_hsv(image) if hsv is None else hsv
     if hsv.size == 0:
         return []
 
-    dx, dy = cfg.offset
-    x0, x1 = max(0, cfg.x_min + dx), min(hsv.shape[1], cfg.x_max + dx)
-    y0, y1 = max(0, cfg.y_min + dy), min(hsv.shape[0], cfg.y_max + dy)
+    height, width = hsv.shape[:2]
+    bx, by, bw, bh = slots.bounds
+    x0, y0 = max(0, bx), max(0, by)
+    x1, y1 = min(width, bx + bw), min(height, by + bh)
     if x1 <= x0 or y1 <= y0:
         return []
 
@@ -153,8 +156,8 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
 
     observations: list[BallObservation] = []
     for left, right in groups:
-        width = right - left
-        if not (cfg.min_group_width <= width <= cfg.max_group_width):
+        group_width = right - left
+        if not (cfg.min_group_width <= group_width <= cfg.max_group_width):
             continue
         patch = colored[:, left:right]
         area = int(patch.sum())
@@ -173,7 +176,7 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
                 slot=0,  # 稍后按 x 重排编号
                 color=color,
                 center=(center_x, center_y),
-                width=width,
+                width=group_width,
                 area=area,
                 votes=votes,
             )
@@ -181,7 +184,7 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
 
     # 屏幕从右到左 = 槽 1~8；按相邻圆心间距推算空槽，避免被遮挡的球误编号
     observations.sort(key=lambda obs: obs.center[0], reverse=True)
-    observations = observations[:SIGNAL_BALL_SLOT_COUNT]
+    observations = observations[: len(slots.centers)]
     if len(observations) >= 2:
         gaps = [
             observations[i - 1].center[0] - observations[i].center[0]
@@ -196,8 +199,8 @@ def detect_balls(image: Any, cfg: VisionConfig | None = None) -> list[BallObserv
     for idx, obs in enumerate(observations):
         if idx > 0:
             gap = observations[idx - 1].center[0] - obs.center[0]
-            slot += min(8, max(1, int(round(gap / median_gap))))
-        if slot >= SIGNAL_BALL_SLOT_COUNT:
+            slot += min(len(slots.centers), max(1, int(round(gap / median_gap))))
+        if slot >= len(slots.centers):
             break
         result.append(
             BallObservation(
@@ -223,15 +226,17 @@ def ball_color_sequence(observations: list[BallObservation]) -> list[BallColor]:
 
 def detect_balls_slotwise(
     image: Any,
+    slots: SignalBallSlots,
     cfg: VisionConfig | None = None,
     *,
     hsv: np.ndarray | None = None,
 ) -> list[BallObservation]:
     """逐槽圆形 ROI 投票识别（抗技能特效遮挡，真机 8/8）。
 
-    对每个槽心取半径 slot_radius 的圆，统计圆内高饱和像素并做色相投票；
+    对每个槽心取半径 slots.radius 的圆，统计圆内高饱和像素并做色相投票；
     槽内有效像素不足 slot_min_colored 视为空槽。
 
+    :param slots: 由 Pipeline「信号球区位置」ROI 推导的布局，含八槽槽心与半径。
     :param hsv: 可选的**已算好** HSV 帧（帧级缓存用）；不传才自行转换。
         另：disk 掩码只在槽位附近的 (2r+1)² 小窗口上算，不再对整幅
         1280×720 图生成 8 次全图掩码（实测 24ms → ≈0ms）。
@@ -244,54 +249,39 @@ def detect_balls_slotwise(
         return []
     height, width = hsv.shape[:2]
 
-    def scan(centers: tuple[tuple[int, int], ...]) -> tuple[list[BallObservation], int]:
-        observations: list[BallObservation] = []
-        total_area = 0
-        r = cfg.slot_radius
-        for slot, (base_x, base_y) in enumerate(centers):
-            cand_x, cand_y = base_x + cfg.offset[0], base_y + cfg.offset[1]
-            if not (0 <= cand_x < width and 0 <= cand_y < height):
-                continue
-            # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
-            x0, x1 = max(0, cand_x - r), min(width, cand_x + r + 1)
-            y0, y1 = max(0, cand_y - r), min(height, cand_y + r + 1)
-            win = hsv[y0:y1, x0:x1]
-            if win.size == 0:
-                continue
-            ys = np.arange(y0, y1).reshape(-1, 1)
-            xs = np.arange(x0, x1).reshape(1, -1)
-            disk = ((xs - cand_x) ** 2 + (ys - cand_y) ** 2) <= r * r
-            patch = win[disk]
-            if patch.size == 0:
-                continue
-            colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
-            colored_count = int(colored.sum())
-            if colored_count < cfg.slot_min_colored:
-                continue
-            hues = patch[colored][:, 0]
-            color, votes = _classify_hue(hues, cfg)
-            if color is None:
-                continue
-            total_area += colored_count
-            observations.append(
-                BallObservation(
-                    slot=slot,
-                    color=color,
-                    center=(cand_x, cand_y),
-                    width=r * 2,
-                    area=colored_count,
-                    votes=votes,
-                )
+    observations: list[BallObservation] = []
+    r = slots.radius
+    for slot, (cand_x, cand_y) in enumerate(slots.centers):
+        if not (0 <= cand_x < width and 0 <= cand_y < height):
+            continue
+        # 裁剪到槽位小窗口：掩码与统计都只在这块 (2r+1)² 上做
+        x0, x1 = max(0, cand_x - r), min(width, cand_x + r + 1)
+        y0, y1 = max(0, cand_y - r), min(height, cand_y + r + 1)
+        win = hsv[y0:y1, x0:x1]
+        if win.size == 0:
+            continue
+        ys = np.arange(y0, y1).reshape(-1, 1)
+        xs = np.arange(x0, x1).reshape(1, -1)
+        disk = ((xs - cand_x) ** 2 + (ys - cand_y) ** 2) <= r * r
+        patch = win[disk]
+        if patch.size == 0:
+            continue
+        colored = (patch[:, 1] >= cfg.sat_min) & (patch[:, 2] >= cfg.val_min)
+        colored_count = int(colored.sum())
+        if colored_count < cfg.slot_min_colored:
+            continue
+        hues = patch[colored][:, 0]
+        color, votes = _classify_hue(hues, cfg)
+        if color is None:
+            continue
+        observations.append(
+            BallObservation(
+                slot=slot,
+                color=color,
+                center=(cand_x, cand_y),
+                width=r * 2,
+                area=colored_count,
+                votes=votes,
             )
-        return observations, total_area
-
-    if cfg.offset != (0, 0):
-        return scan(SIGNAL_BALL_SLOT_CENTERS)[0]
-
-    # 标准布局 vs 异形屏避让/新界面布局：两套槽位各扫一遍，整体选命中更多、
-    # 有效像素更多的一套（逐槽挑候选会被背景/角色配色带偏）。
-    std_obs, std_area = scan(SIGNAL_BALL_SLOT_CENTERS)
-    avoid_obs, avoid_area = scan(SIGNAL_BALL_SLOT_AVOID_CENTERS)
-    if (len(avoid_obs), avoid_area) > (len(std_obs), std_area):
-        return avoid_obs
-    return std_obs
+        )
+    return observations

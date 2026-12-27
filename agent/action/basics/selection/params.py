@@ -35,8 +35,8 @@ def slot_attach_flag(
 
 def resolve_params(context: Any, argv: Any) -> dict[str, Any]:
     """读 ``attach`` 并与 ``custom_action_param`` 合并，``attach`` 优先。"""
-    attach = attach_of(context, getattr(argv, "node_name", ""))
-    raw = getattr(argv, "custom_action_param", "") or ""
+    attach = attach_of(context, argv.node_name)
+    raw = argv.custom_action_param or ""
     try:
         param = json.loads(raw) if raw else {}
     except json.JSONDecodeError:

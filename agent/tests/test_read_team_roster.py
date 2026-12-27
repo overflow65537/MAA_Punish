@@ -8,7 +8,7 @@
 - 三张卡横排 = 左蓝(B) / 中红(R) / 右黄(Y)，缺位留空；
 - 读取编队是权威：读到角色名就写入，哪怕与旧值不同（肉鸽局内换人靠这条跟上）；
 - 窗口里一个都没认出 → 不改名单，返回失败，交给已有节点恢复；
-- 任何异常都不许往上抛：读不到编队是正常结局，不能把任务链打断。
+- 截图/框架异常不往上抛：读不到编队是正常结局，不能把任务链打断。
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -66,7 +67,7 @@ def _context(names=WINDOW_ORDER) -> FakeContext:
 
 
 def _run(context: FakeContext):
-    return ReadTeamRoster().run(context, None)
+    return ReadTeamRoster().run(context, SimpleNamespace(custom_action_param=None))
 
 
 def _attach(context: FakeContext) -> dict:
@@ -534,8 +535,6 @@ MINI_MATRIX_ROLES = {
 
 def _slot_argv(params: dict | None = None):
     """slots 模式的 custom_action_param；默认带 mode=slots。"""
-    from types import SimpleNamespace
-
     payload = {"mode": "slots"}
     payload.update(params or {})
     return SimpleNamespace(custom_action_param=json.dumps(payload, ensure_ascii=False))

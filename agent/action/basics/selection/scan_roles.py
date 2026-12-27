@@ -237,6 +237,4 @@ class RoleScanner:
         return self.context.tasker.controller.post_screencap().wait().get()
 
     def _stopping(self) -> bool:
-        tasker = getattr(self.context, "tasker", None)
-        return bool(getattr(tasker, "stopping", False))
-
+        return bool(self.context.tasker.stopping)

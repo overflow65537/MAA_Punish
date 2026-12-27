@@ -20,7 +20,8 @@
             "[JumpBack]打开战斗",
             "[JumpBack]意外点击_限定活动",
             "[JumpBack]挑战失败_寒境曙光",
-            "[JumpBack]关闭升级提示"
+            "[JumpBack]关闭升级提示",
+            "[JumpBack]关闭提示北部港口_寒境曙光"
         ]
     },
     "进入寒境曙光_滑动": {
@@ -279,7 +280,13 @@
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "center"
+                }
+            }
         }
     },
     "物资_寒境曙光": {
@@ -720,7 +727,7 @@
             "战斗中_货币不足",
             "[JumpBack]重启_寒境曙光",
             "[JumpBack]战斗中",
-            "战斗中_布局错误",
+            "[JumpBack]战斗中_布局错误",
             "[JumpBack]未选人_寒境曙光",
             "[JumpBack]作战开始",
             "[JumpBack]载入中",
@@ -793,10 +800,10 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    630,
-                    457,
-                    343,
-                    171
+                    724,
+                    271,
+                    194,
+                    292
                 ],
                 "expected": "重启"
             }
@@ -1783,7 +1790,9 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1500
+        "post_wait_freezes": {
+            "time": 1500
+        }
     },
     "领取战斗奖励_颜色": {
         "recognition": {
@@ -1862,7 +1871,7 @@
                     "收下",
                     "开始探索",
                     "迎战",
-                    "离开",
+                    "^离开",
                     "绕路而行",
                     "收集资源"
                 ]

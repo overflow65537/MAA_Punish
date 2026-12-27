@@ -379,7 +379,7 @@ def test_lucid_dreamer_fires_when_retry_enters_calibration(monkeypatch):
 def test_invalid_slots_stop_and_failed_action(name, monkeypatch):
     role = make_role(name)
     assert tick(role, "---b") == ["攻击"] * 3
-    monkeypatch.setattr(role.action, "ball_elimination_target", lambda _: SimpleNamespace(success=False))
+    monkeypatch.setattr(role.action, "ball_elimination_target", lambda _: False)
     tick(role, "bbb")
     assert role.phase == "farm"
     role.combat.context.tasker.stopping = True

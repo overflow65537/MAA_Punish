@@ -257,22 +257,51 @@
             "物归新主_选中后重置"
         ]
     },
-    // 卡片右上角的精通数字那一列
+    // 卡片右上角的精通数字那一列。能量 3 一次要读出多张卡，不能照搬单卡
+    // 「识别精通数字」的 And：And 的 filtered 只保留一个最终框，下游
+    // 「物归新主_战力够」会只剩一张候选。这里用 OCR 的 color_filter 引用
+    // HSV 找色节点：先筛出蓝字再识别，仍保留 OCR 的多结果。
     "物归新主_精通低": {
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    330,
-                    71,
-                    110,
-                    574
+                    250,
+                    54,
+                    200,
+                    600
                 ],
                 "expected": [
                     "^0$",
                     "^1$",
                     "^2$"
-                ]
+                ],
+                "color_filter": "物归新主_精通低_颜色"
+            }
+        }
+    },
+    "物归新主_精通低_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    250,
+                    54,
+                    200,
+                    600
+                ],
+                "method": 40,
+                "lower": [
+                    103,
+                    111,
+                    187
+                ],
+                "upper": [
+                    107,
+                    255,
+                    204
+                ],
+                "count": 10
             }
         }
     },
@@ -1055,7 +1084,8 @@
             "[JumpBack]异度投影_对话3",
             "[JumpBack]beta_过场动画",
             "[JumpBack]转场_矩阵循生",
-            "[JumpBack]跳过剧情"
+            "[JumpBack]跳过剧情",
+            "进入异度投影"
         ]
     },
     "异度投影_对话3": {
@@ -1102,16 +1132,15 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    1034,
-                    619,
-                    62,
-                    41
+                    857,
+                    576,
+                    330,
+                    125
                 ],
                 "expected": [
                     "靠近",
                     "前进"
-                ],
-                "only_rec": true
+                ]
             }
         },
         "action": {
@@ -1173,7 +1202,7 @@
             "[JumpBack]重启_寒境曙光",
             "[JumpBack]跳过战斗对话",
             "[JumpBack]战斗中",
-            "战斗中_布局错误",
+            "[JumpBack]战斗中_布局错误",
             "[JumpBack]出击_矩阵循生",
             "[JumpBack]进入战斗_矩阵循生",
             "[JumpBack]载入中",
@@ -1581,6 +1610,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 1000,
+            "timeout": 2000
         }
     },
     "决定_矩阵循生": {
@@ -1686,7 +1719,7 @@
         },
         "post_delay": 1000,
         "next": [
-            "下一步_迭变藏品",
+            "下一步",
             "空任务"
         ]
     },
@@ -1705,58 +1738,9 @@
         },
         "post_delay": 1000,
         "next": [
-            "下一步_迭变藏品",
+            "下一步",
             "[JumpBack]点击迭变投影选项"
         ]
-    },
-    "下一步_迭变藏品": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "box_index": 1,
-                "all_of": [
-                    "下一步_迭变藏品_颜色",
-                    "下一步_迭变藏品_文字"
-                ]
-            }
-        },
-        "post_wait_freezes": {
-            "time": 1000
-        },
-        "action": {
-            "type": "Click"
-        }
-    },
-    "下一步_迭变藏品_颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    865,
-                    618,
-                    415,
-                    102
-                ],
-                "method": 6,
-                "lower": [
-                    200
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 30
-            }
-        }
-    },
-    "下一步_迭变藏品_文字": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": "下一步_迭变藏品_颜色",
-                "expected": "下一步",
-                "only_rec": true
-            }
-        }
     },
     "点击迭变投影选项": {
         "recognition": {
@@ -1877,7 +1861,7 @@
                     313,
                     148
                 ],
-                "expected": "队伍调整"
+                "expected": "伍调整"
             }
         },
         "pre_delay": 1000,

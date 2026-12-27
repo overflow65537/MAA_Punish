@@ -97,30 +97,18 @@ def row_band(row: Any, band_up: int = 80, band_down: int = 30) -> tuple[int, int
     return (y - band_up, y + band_down)
 
 
-def _text_of(item: Any) -> str:
-    value = getattr(item, "text", "")
-    return value if isinstance(value, str) else ""
-
-
-def _box_of(item: Any) -> Any:
-    box = getattr(item, "box", None)
-    if box is None:
-        raise ValueError(f"OCR 结果缺少 box: {item!r}")
-    return box
-
-
 def _split(results) -> tuple[list, list]:
     """把 OCR 结果分成「行锚点」和「禁用标记」两类框。"""
     rows: list = []
     bad: list = []
     for item in results or []:
-        text = _text_of(item)
+        text = item.text
         if not text:
             continue
         if ROW_KEYWORD in text:
-            rows.append(_box_of(item))
+            rows.append(item.box)
         elif any(word in text for word in BAD_KEYWORDS):
-            bad.append(_box_of(item))
+            bad.append(item.box)
     return rows, bad
 
 

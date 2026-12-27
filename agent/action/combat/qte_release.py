@@ -56,7 +56,7 @@ def recognize_release_qte(context: Context, color: str, image: Any) -> Any | Non
     if not node:
         return None
     result = context.run_recognition(node, image)
-    if result and result.hit and result.best_result:
+    if result is not None and result.hit:
         return result
     return None
 
@@ -66,7 +66,7 @@ def click_release_qte_if_ready(context: Context, color: str, image: Any) -> bool
     result = recognize_release_qte(context, color, image)
     if not result:
         return False
-    _click_box(context, result.best_result.box)  # type: ignore[attr-defined]
+    _click_box(context, result.best_result.box)
     return True
 
 

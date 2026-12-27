@@ -25,19 +25,17 @@ MAA_Punish 通用战斗对象
 """
 
 from maa.context import Context
-from maa.define import (
-    AndRecognitionResult,
-    OCRResult,
-    TemplateMatchResult,
-)
 import time
 import re
-from typing import Any
+from typing import Any, cast
 
+from maa.define import AndRecognitionResult, OCRResult
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.actions.signal_ball_layout import (
     SIGNAL_BALL_SLOT_COUNT,
+    SignalBallSlots,
     slot_index_from_box,
+    slots_from_roi,
 )
 from action.combat.actions.signal_ball_strategy import (
     EliminationPlan,
@@ -45,24 +43,18 @@ from action.combat.actions.signal_ball_strategy import (
     resolve_ball_colors,
 )
 from action.combat.actions.signal_ball_vision import (
-    VisionConfig,
     ball_color_sequence,
     detect_balls,
     detect_balls_slotwise,
 )
 from action.combat.actions.battle_snapshot import BattleSnapshot
-from action.combat.actions.energy_vision import energy_bar_value
+from action.combat.actions.energy_vision import ENERGY_BAR_NODE, energy_bar_value
 from action.combat.timing import DEFAULT_ACTIVE_TICK, active_delay
 from logger_component import LoggerComponent
 
-# run_recognition / 截图等基础设施故障；正常「未命中」不抛这些异常。
-_RECOGNITION_INFRA_ERRORS = (
-    RuntimeError,
-    OSError,
-    ValueError,
-    TypeError,
-    AttributeError,
-)
+# run_recognition / 截图等基础设施故障；ValueError / TypeError / AttributeError
+# 这类代码错误不吞，按异常直接抛出。
+_RECOGNITION_INFRA_ERRORS = (RuntimeError, OSError)
 
 
 class CombatActions:
@@ -76,6 +68,7 @@ class CombatActions:
         self.context = context
         self.role_name = role_name
         self.skip_combat_gate = skip_combat_gate
+        self._role: Any = None
 
         self.template = {}
         if role_name in ROLE_ACTIONS:
@@ -91,11 +84,10 @@ class CombatActions:
         # 一 tick 内 build_snapshot / plan_signal_ball_elimination 会重复算。
         self._hsv_frame: Any | None = None
         self._hsv_cache: Any | None = None
-        self._ball_config: VisionConfig | None = None
+        self._ball_slots: SignalBallSlots | None = None
 
     def _combat_task(self):
-        role = getattr(self, "_role", None)
-        return role.combat if role is not None else None
+        return self._role.combat if self._role is not None else None
 
     def _get_image(self, *, fresh: bool = False) -> Any:
         """优先复用 CombatTask.frame；fresh 或帧已失效时再截屏。"""
@@ -389,7 +381,7 @@ class CombatActions:
 
     def ball_elimination_target(
         self, target: int | EliminationPlan = 2, *, auto_dodge: bool = True
-    ):
+    ) -> bool:
         """
         指定消球位置（pipeline 固定槽位，MAA 自动缩放）。
         传 `plan_signal_ball_elimination()` 的返回值或槽号均可。
@@ -412,7 +404,7 @@ class CombatActions:
         result = self.context.run_action(node)
         self._record_ball_elimination()
         self._invalidate_frame()
-        return result
+        return result is not None and result.success
 
     def ball_elimination_burst(self, target: int = 2, count: int = 5, interval: int = 0):
         """
@@ -466,7 +458,7 @@ class CombatActions:
         return result
 
     def _role_switch(self, color: str) -> bool:
-        role = getattr(self, "_role", None)
+        role = self._role
         if role is None:
             self.logger.warning("切换角色需在战斗角色脚本内调用")
             return False
@@ -535,19 +527,25 @@ class CombatActions:
         energy_result = self._run_recognition("技能_能量条", "技能_能量条", image)
         return bool(energy_result and energy_result.hit)
 
-    def _ball_layout(self, image: Any) -> VisionConfig:
-        """每场复用布局给出的球栏位置，逐槽、列投影和模板共用同一偏移。"""
-        if self._ball_config is None:
-            region = self._run_recognition("信号球区位置", "信号球区位置", image)
-            if region and region.hit and region.box:
-                dx = region.box[0] - VisionConfig.x_min
-                dy = region.box[1] - VisionConfig.y_min
-                self._ball_config = VisionConfig(offset=(dx, dy))
-            else:
-                self._ball_config = VisionConfig()
-        return self._ball_config
+    def _ball_layout(self, image: Any) -> SignalBallSlots | None:
+        """从「信号球区位置」的有效 ROI 推导八槽，整场复用同一套几何。
 
-    def _detect_signal_ball_status(self, image) -> list:
+        ROI 已由 MAA 应用校准偏移（roi_offset）时，DirectHit 返回的 box
+        就是校准后的有效范围；不用静态节点数据，避免漏掉运行时覆盖。
+        读取/解析失败返回 None，由识别入口安全降级，不凭空猜一套坐标。
+        """
+        if self._ball_slots is None:
+            region = self._run_recognition("信号球区位置", "信号球区位置", image)
+            if region is not None and region.hit:
+                try:
+                    self._ball_slots = slots_from_roi(region.box)
+                except ValueError:
+                    self.logger.warning("信号球区位置 ROI 无效: %s", region.box)
+            if self._ball_slots is None:
+                return None
+        return self._ball_slots
+
+    def _detect_signal_ball_status(self, image, slots: SignalBallSlots) -> list:
         """三色 TemplateMatch → 长度 8 的状态表；基础设施失败返回 []。"""
         ball_status: list = [None] * SIGNAL_BALL_SLOT_COUNT
         for color in ["red", "blue", "yellow"]:
@@ -559,23 +557,14 @@ class CombatActions:
             )
             if result is None:
                 return []
-            has_hit = bool(result.hit)
-            """self.logger.info(
-                "识别到%s球: %s",
-                color,
-                result.filtered_results if has_hit else "无",
-            )"""
-            if not has_hit:
+            if not result.hit:
                 continue
             for item in result.filtered_results:
-                if not isinstance(item, TemplateMatchResult):
-                    continue
-                pos = slot_index_from_box(item.box, self._ball_layout(image).offset)
-                if isinstance(pos, int) and 0 <= pos < len(ball_status):
+                pos = slot_index_from_box(item.box, slots)
+                if 0 <= pos < len(ball_status):
                     ball_status[pos] = color
                 else:
                     self.logger.warning("无效的位置索引: %s", pos)
-        #self.logger.info("信号球状态: %s", ball_status)
         return ball_status
 
     def _observations(self, image: Any) -> list:
@@ -585,30 +574,34 @@ class CombatActions:
         避免同一个类里出现两套互相矛盾的识别顺序。
 
         策略（2026-12-07 定稿）：
-        1. HSV 逐槽投票（阈值 2026-12-05 真机标定、抗冰花皮肤换色、
+        1. 由「信号球区位置」的有效 ROI 推导八槽，HSV 逐槽投票（阈值真机标定、抗冰花皮肤换色、
            帧级缓存后开销可忽略）；未命中再试列投影；
         2. HSV 未命中且角色**配有模板** → 模板兜底（识别信号球 +
            skill_template）——有就用，不浪费已标定的资源；
         3. 全部失败返回 `[]`（下游 `detect_form(())`→None、
            `find_elimination_target([])`→0 均安全）。
+        球槽 ROI 读取失败时同样返回 `[]`，不猜几何；校准布局应在进战前生效。
 
         注意模板只做兜底、不做主路径：N1 已证明按模板优先会把无模板
         角色推向全 None（17 个泛用角色静默不消球）。
         `RoleProfile.vision` 保留为标记字段，不再改变识别顺序。
         """
-        try:
-            cfg = self._ball_layout(image)
-            observations = detect_balls_slotwise(image, cfg, hsv=self._cached_hsv(image))
-            if not observations:
-                observations = detect_balls(image, cfg)
-        except Exception:  # 识别异常必须降级，不能中断战斗
-            self.logger.exception("HSV 球色识别异常")
-            observations = []
+        slots = self._ball_layout(image)
+        observations = []
+        if slots is not None:
+            try:
+                hsv = self._cached_hsv(image)
+                observations = detect_balls_slotwise(image, slots, hsv=hsv)
+                if not observations:
+                    observations = detect_balls(image, slots, hsv=hsv)
+            except _RECOGNITION_INFRA_ERRORS:  # 框架/IO 失败才降级
+                self.logger.exception("HSV 球色识别异常")
+                observations = []
         if observations:
             return ball_color_sequence(observations)
         # HSV 未命中且配有模板 → 模板兜底（有就用，不浪费）
-        if self.template:
-            fallback = self._detect_signal_ball_status(image)
+        if self.template and slots is not None:
+            fallback = self._detect_signal_ball_status(image, slots)
             if fallback and any(c is not None for c in fallback):
                 return fallback
         return []
@@ -659,13 +652,9 @@ class CombatActions:
     ) -> EliminationPlan:
         """共用决策段：球色转换 + 策略选槽。"""
         ball_list = resolve_ball_colors(ball_list, ball_transform)
-        try:
-            target = find_elimination_target(
-                ball_list, target_ball, style=style, log=self.logger
-            )
-        except _RECOGNITION_INFRA_ERRORS:
-            self.logger.exception("消球决策异常")
-            return EliminationPlan(0)
+        target = find_elimination_target(
+            ball_list, target_ball, style=style, log=self.logger
+        )
         self.logger.info("最终目标球: %s", target)
         return EliminationPlan(target)
 
@@ -682,18 +671,21 @@ class CombatActions:
         if image is None:
             image = self._get_image(fresh=True)
 
-        role = getattr(self, "_role", None)
+        role = self._role
         # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
         # 与 plan_signal_ball_elimination 共用同一策略点
         sequence = self._observations(image)
 
+        energy_result = self._run_recognition(
+            ENERGY_BAR_NODE, ENERGY_BAR_NODE, image
+        )
         return BattleSnapshot(
             ball_sequence=tuple(sequence),
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
-            energy_value=energy_bar_value(image),
-            current_color=getattr(role, "color", "R"),
-            current_cls=getattr(role, "cls_name", ""),
+            energy_value=energy_bar_value(energy_result),
+            current_color=role.color if role is not None else "R",
+            current_cls=role.cls_name if role is not None else "",
         )
 
     @staticmethod
@@ -787,20 +779,14 @@ class CombatActions:
 
         if image is None:
             image = self._get_image()
+        assert image is not None
         result = self.context.run_recognition("统计信号球数量", image)
 
-        if (
-            result
-            and result.hit
-            and isinstance(result.best_result, AndRecognitionResult)
-            and len(result.best_result.sub_results) > 1
-            and result.best_result.sub_results[1].hit
-            and isinstance(result.best_result.sub_results[1].best_result, OCRResult)
-        ):
-            text = result.best_result.sub_results[1].best_result.text
+        if result is not None and result.hit:
+            and_result = cast(AndRecognitionResult, result.best_result)
+            text = cast(OCRResult, and_result.sub_results[1].best_result).text
             parsed = _parse_from_ocr(text)
             if parsed is not None:
-                #self.logger.info(f"识别到信号球数量: {parsed}（OCR 原文: {text!r}）")
                 return parsed
             self.logger.info(f"信号球 OCR 无法解析为 0～16: {text!r}")
 

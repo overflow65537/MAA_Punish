@@ -27,13 +27,14 @@ MAA_Punish 战斗循环
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
+from maa.define import CustomRecognitionResult
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
 from action.combat.core.notify import notify
-from action.combat.core.provider import BaseCombatCheck
+from action.combat.core.provider import COMBAT_ENEMY_BAR_NODE, BaseCombatCheck
 from action.combat.core.role import (
     BaseRole,
     SwitchPriority,
@@ -97,7 +98,6 @@ class CombatTask:
     # 占比最高的几种颜色吐一次日志。遇到还没标定过的配色（蓝/粉）时，
     # 日志直接给出真实色值，不用再等截图。
     ENEMY_BAR_SNIFF_AFTER_S = 20.0
-    ENEMY_BAR_SNIFF_ROI = (389, 44, 491, 22)
     # 进战后的索敌分支（点索敌 + 前进，见 search.py）：先照常打，打不着才搜。
     SEARCH_ENABLED = True
     # 搜索门槛：本场**一直没见到**敌方血条、且进战后已经过这么久，才停手去搜。
@@ -197,6 +197,7 @@ class CombatTask:
         self.enemy_axis_enabled = self.ENEMY_AXIS_ENABLED
         self._enemy_bar_sniffed = False
         self._searching = False
+        self._opening_switched: bool | None = None
         self.frame: Any | None = None
         self.snapshot: BattleSnapshot | None = None
 
@@ -333,7 +334,7 @@ class CombatTask:
         snapshot = role.action.build_snapshot(self.frame)
         try:
             qte_colors = self.combat_check.detect_qte_colors(self.context, self)
-        except Exception:  # noqa: BLE001 - QTE 感知失败不应中断战斗
+        except (RuntimeError, OSError):  # QTE 感知失败不应中断战斗
             qte_colors = []
         self.snapshot = snapshot.with_qte(tuple(qte_colors))
 
@@ -357,7 +358,7 @@ class CombatTask:
         snapshot = self.combat_check.detect_team(self.context, self)
         # 队友首发：名单只留红位，队友不进战斗名单（见 opening_switch.keep_main_only）
         snapshot = keep_main_only(
-            self.context, snapshot, getattr(self, "_opening_switched", None), self.logger
+            self.context, snapshot, self._opening_switched, self.logger
         )
         if snapshot is None:
             self.logger.warning("队伍信息缺失")
@@ -723,7 +724,7 @@ class CombatTask:
         """每 tick 读一次敌方血条：只记账与日志，识别失败不中断战斗。"""
         try:
             bar = self.combat_check.read_enemy_bar(self.context, self)
-        except Exception:
+        except (RuntimeError, OSError):
             self._enemy_bar_read_broken = True
             self.logger.exception("敌方血条识别失败")
             return
@@ -755,6 +756,20 @@ class CombatTask:
         if not visible and self.combat_ui_visible:
             self._sniff_enemy_bar_colors()
 
+    def _enemy_bar_roi(self) -> tuple[int, int, int, int] | None:
+        """诊断采样复用「检查敌方血条」节点的 ROI（含校准偏移），不另存坐标。"""
+        node = self.context.get_node_data(COMBAT_ENEMY_BAR_NODE) or {}
+        param = (node.get("recognition") or {}).get("param") or {}
+        roi = param.get("roi")
+        offset = param.get("roi_offset") or (0, 0, 0, 0)
+        if not isinstance(roi, (list, tuple)) or len(roi) != 4:
+            return None
+        try:
+            x, y, w, h = (int(roi[i]) + int(offset[i]) for i in range(4))
+        except (TypeError, ValueError, IndexError):
+            return None
+        return (x, y, w, h) if w > 0 and h > 0 else None
+
     def _sniff_enemy_bar_colors(self) -> str:
         """血条一个色都没认出来时，吐一次 ROI 主色——用来发现还没标定的配色。
 
@@ -766,12 +781,15 @@ class CombatTask:
         now = time.monotonic()
         if now - self._combat_started_at < self.ENEMY_BAR_SNIFF_AFTER_S:
             return ""
+        roi = self._enemy_bar_roi()
+        if roi is None:
+            return ""
         self._enemy_bar_sniffed = True
         try:
             import numpy as np
 
             frame = np.asarray(self.frame)
-            x, y, w, h = self.ENEMY_BAR_SNIFF_ROI
+            x, y, w, h = roi
             pixels = frame[y : y + h, x : x + w, :3].reshape(-1, 3)
             colors, counts = np.unique(pixels, axis=0, return_counts=True)
             top = np.argsort(-counts)[:6]
@@ -856,9 +874,11 @@ class CombatTask:
         if not (self.context.get_node_data(node) or {}).get("enabled"):
             return False
         result = self.context.run_recognition(node, self.frame)
-        if not result or not result.hit or not result.best_result or self._should_stop():
+        if not result or not result.hit or self._should_stop():
             return False
-        action = self.context.run_action(node, box=result.best_result.box)
+        action = self.context.run_action(
+            node, box=cast(CustomRecognitionResult, result.best_result).box
+        )
         if not action or not action.success:
             return False
         now = time.monotonic()
@@ -890,16 +910,18 @@ class CombatTask:
         self.logger.info(
             "进战后连续 %.0fs 未见敌方血条，开始索敌搜索", self.SEARCH_GRACE_S
         )
+        searcher = self.searcher
+        assert searcher is not None
         self._searching = True
         try:
-            found = self.searcher.search()
+            found = searcher.search()
         finally:
             self._searching = False
         if not found:
             # 搜不到敌人＝这场没法打，播一条让用户知道；成功属于正常进战，不打扰
             notify(
                 self.context,
-                f"索敌搜索失败：{self.searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
+                f"索敌搜索失败：{searcher.MAX_TOTAL_S:.0f}s 内没找到敌人",
             )
             return False
         # 搜索期间不在主循环里，界面轴时钟停着；不补这一步，回到循环的第一个 tick 就会

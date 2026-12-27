@@ -5,14 +5,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 TEAM_COLORS = ("R", "Y", "B")
 ELEMENTS = ("physical", "fire", "ice", "lightning", "dark", "nihil")
 TRIAL_SUFFIX = "[试用]"
 
 
-def element_of(role_info: dict | None) -> str:
+def element_of(role_info: Mapping[str, Any] | None) -> str:
     """角色主属性：metadata 里分最高的那个元素；没有就当未知。"""
     metadata = (role_info or {}).get("metadata")
     if not isinstance(metadata, dict):
@@ -32,7 +34,7 @@ def base_name(name: str | None) -> str:
 
 
 def templates_for(
-    role_info: dict, matrix: bool = False, rogue4: bool = False
+    role_info: Mapping[str, Any], matrix: bool = False, rogue4: bool = False
 ) -> list[str]:
     """按界面取模板子集。
 

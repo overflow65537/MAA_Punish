@@ -147,7 +147,7 @@ class FieldTracker:
                     self.combat.context, self.combat
                 )
             )
-        except Exception:  # noqa: BLE001 - 血量读不到不该中断战斗
+        except (RuntimeError, OSError):  # 血量读不到不中断战斗
             self._hp_current = None
             self._hp_max_seen = None
 

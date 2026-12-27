@@ -34,6 +34,11 @@ class FakeJob:
 
 
 @dataclass
+class FakeActionDetail:
+    success: bool = True
+
+
+@dataclass
 class FakeController:
     clicks: list[tuple[int, int]] = field(default_factory=list)
     swipes: list[tuple[int, int, int, int, int]] = field(default_factory=list)
@@ -173,9 +178,9 @@ class FakeContext:
         self,
         entry: str,
         pipeline_override: dict[str, Any] | None = None,
-    ) -> bool:
+    ) -> FakeActionDetail:
         self.actions.append(entry)
-        return True
+        return FakeActionDetail()
 
     def run_task(
         self,

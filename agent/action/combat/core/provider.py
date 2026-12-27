@@ -31,8 +31,9 @@ import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
+from maa.define import ColorMatchResult
 from action.combat.core.notify import notify
 from action.combat.core.role import resolve_cls_label
 from action.combat.core.switch import detect_visible_team_colors
@@ -124,23 +125,18 @@ def parse_hp_pair(text: str) -> tuple[int | None, int | None]:
 
 
 def _match_count(context: Context, node: str, image: Any) -> int:
-    """ColorMatch 命中的像素数；未命中或结果不带 count 时返回 0。"""
+    """ColorMatch 命中的像素数；未命中返回 0。"""
     result = context.run_recognition(node, image)
-    if not (result and result.hit):
+    if result is None or not result.hit:
         return 0
-    best = getattr(result, "best_result", None)
-    return int(getattr(best, "count", 0) or 0)
+    return cast(ColorMatchResult, result.best_result).count
 
 
 def _hp_text(result: Any) -> str | None:
-    """取识别结果里的 OCR 文本；未命中或没有文本时返回 None。"""
-    if not (result and getattr(result, "hit", False)):
+    """取识别结果里的 OCR 文本；未命中或文本为空时返回 None。"""
+    if result is None or not result.hit:
         return None
-    best = getattr(result, "best_result", None)
-    text = getattr(best, "text", None) if best is not None else None
-    if not text:
-        return None
-    return str(text)
+    return result.best_result.text or None
 
 
 class BaseCombatCheck(ABC):
