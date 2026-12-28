@@ -547,16 +547,13 @@
     },
     "转场_矩阵循生": {
         "recognition": {
-            "type": "OCR",
+            "type": "Or",
             "param": {
-                "roi": [
-                    1015,
-                    656,
-                    134,
-                    40
-                ],
-                "expected": "Chapter",
-                "only_rec": true
+                "any_of": [
+                    "章节名识别_矩阵循生",
+                    "Chapter转场1_矩阵循生",
+                    "Chapter转场2_矩阵循生"
+                ]
             }
         },
         "action": {
@@ -569,6 +566,52 @@
             }
         },
         "post_delay": 1000
+    },
+    "章节名识别_矩阵循生": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    450,
+                    274,
+                    367,
+                    195
+                ],
+                "expected": [
+                    "摇曳之梦"
+                ]
+            }
+        }
+    },
+    "Chapter转场1_矩阵循生": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1015,
+                    656,
+                    134,
+                    40
+                ],
+                "expected": "Chapter",
+                "only_rec": true
+            }
+        }
+    },
+    "Chapter转场2_矩阵循生": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    989,
+                    667,
+                    81,
+                    18
+                ],
+                "expected": "Chapter",
+                "only_rec": true
+            }
+        }
     },
     "链路崩溃_文字": {
         "recognition": {
