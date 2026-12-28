@@ -1,10 +1,39 @@
 {
     "任务": {
         "next": [
-            "[JumpBack]前往任务",
             "每周任务",
             "[JumpBack]打开任务",
             "[JumpBack]意外点击_主界面"
+        ]
+    },
+    "逐浪拾光": {
+        "max_hit": 1,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    33,
+                    275,
+                    342
+                ],
+                "expected": "逐浪拾光"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                1019,
+                153,
+                143,
+                120
+            ]
+        },
+        "next": [
+            "前往任务"
         ]
     },
     "前往任务": {
@@ -44,7 +73,28 @@
             "type": "Click"
         },
         "next": [
+            "[JumpBack]领取_逐浪拾光",
             "返回主菜单"
+        ]
+    },
+    "领取_逐浪拾光": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    880,
+                    122,
+                    400,
+                    483
+                ],
+                "expected": "^受取$"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "关闭奖励"
         ]
     },
     "每日任务": {
@@ -53,63 +103,89 @@
             "param": {
                 "roi": [
                     7,
-                     80,
+                    80,
                     264,
                     406
                 ],
-                "expected": [
-                    "デイリー"
-                ]
+                "expected": "デイリー"
             }
         },
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
             "一键领取_任务",
-            "领取活跃0-19",
-            "领取活跃20-39",
-            "领取活跃40-59",
-            "领取活跃60-79",
-            "领取活跃80-99",
             "领取活跃100",
-            "返回主菜单",
+            "领取活跃80-99",
+            "领取活跃60-79",
+            "领取活跃40-59",
+            "领取活跃20-39",
+            "领取活跃0-19",
             "[JumpBack]关闭奖励"
         ]
+    },
+    "今日活跃度": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    150,
+                    539,
+                    247,
+                    173
+                ],
+                "expected": "本日の活躍度"
+            }
+        }
     },
     "领取活跃0-19": {
+        "timeout": 3000,
         "recognition": {
-            "type": "OCR",
+            "type": "And",
             "param": {
-                "roi": [
-                    270,
-                    620,
-                    140,
-                    50
-                ],
-                "expected": "^(0?[0-9]|1[0-9])$",
-                "only_rec": true
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃0-19"
+                ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
     },
-    "领取活跃20-39": {
+    "识别活跃0-19": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                  270,
-                    620,
-                    140,
-                    50
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
                 ],
-                "expected": "^(2[0-9]|3[0-9])$",
+                "expected": "^(0?[0-9]|1[0-9])/",
                 "only_rec": true
+            }
+        }
+    },
+    "领取活跃20-39": {
+        "timeout": 3000,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃20-39"
+                ]
             }
         },
         "action": {
@@ -121,24 +197,40 @@
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
     },
-    "领取活跃40-59": {
+    "识别活跃20-39": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                    270,
-                    620,
-                    140,
-                    50
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
                 ],
-                "expected": "^(4[0-9]|5[0-9])$",
+                "expected": "^(2[0-9]|3[0-9])/",
                 "only_rec": true
+            }
+        }
+    },
+    "领取活跃40-59": {
+        "timeout": 3000,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃40-59"
+                ]
             }
         },
         "action": {
@@ -150,24 +242,40 @@
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
     },
-    "领取活跃60-79": {
+    "识别活跃40-59": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                    270,
-                    620,
-                    140,
-                    50
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
                 ],
-                "expected": "^(6[0-9]|7[0-9])$",
+                "expected": "^(4[0-9]|5[0-9])/",
                 "only_rec": true
+            }
+        }
+    },
+    "领取活跃60-79": {
+        "timeout": 3000,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃60-79"
+                ]
             }
         },
         "action": {
@@ -179,24 +287,40 @@
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
     },
-    "领取活跃80-99": {
+    "识别活跃60-79": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                   270,
-                    620,
-                    140,
-                    50
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
                 ],
-                "expected": "^(8[0-9]|9[0-9])$",
+                "expected": "^(6[0-9]|7[0-9])/",
                 "only_rec": true
+            }
+        }
+    },
+    "领取活跃80-99": {
+        "timeout": 3000,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃80-99"
+                ]
             }
         },
         "action": {
@@ -208,24 +332,40 @@
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
     },
-    "领取活跃100": {
+    "识别活跃80-99": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                    270,
-                    620,
-                    140,
-                    50
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
                 ],
-                "expected": "^(1([0-9]{2})|200)$",
+                "expected": "^(8[0-9]|9[0-9])/",
                 "only_rec": true
+            }
+        }
+    },
+    "领取活跃100": {
+        "timeout": 3000,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "今日活跃度",
+                    "识别活跃100"
+                ]
             }
         },
         "action": {
@@ -237,11 +377,30 @@
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
+            "逐浪拾光",
             "返回主菜单",
             "[JumpBack]关闭奖励"
         ]
+    },
+    "识别活跃100": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "今日活跃度",
+                "roi_offset": [
+                    46,
+                    38,
+                    20,
+                    35
+                ],
+                "expected": "^(1[0-9]{2}|200)/",
+                "only_rec": true
+            }
+        }
     },
     "每周任务": {
         "recognition": {
@@ -262,14 +421,49 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
             "[JumpBack]一键领取_定期",
             "[JumpBack]领取补签卡1",
             "[JumpBack]领取补签卡2",
             "勤务任务",
-            "[JumpBack]关闭奖励"
+            "[JumpBack]关闭奖励",
+            "[JumpBack]滚动任务"
         ]
+    },
+    "滚动任务": {
+        "max_hit": 2,
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    115,
+                    384,
+                    282
+                ],
+                "expected": [
+                    "初心者",
+                    "入門",
+                    "目標"
+                ]
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    100,
+                    500
+                ],
+                "end": [
+                    100,
+                    250
+                ]
+            }
+        }
     },
     "领取补签卡1": {
         "max_hit": 1,
@@ -284,11 +478,11 @@
                 ],
                 "only_rec": true,
                 "expected": [
-                    "0",
-                    "1",
-                    "2",
-                    "3",
-                    "4"
+                    "5",
+                    "6",
+                    "7",
+                    "8",
+                    "9"
                 ]
             }
         },
@@ -318,11 +512,6 @@
                 ],
                 "only_rec": true,
                 "expected": [
-                    "5",
-                    "6",
-                    "7",
-                    "8",
-                    "9",
                     "10",
                     "11",
                     "12"
@@ -352,15 +541,15 @@
                     237,
                     355
                 ],
-                "expected": [
-                    "勤仕"
-                ]
+                "expected": "勤仕"
             }
         },
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
             "一键领取_勤务",
             "每日任务"
@@ -400,9 +589,12 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
-            "关闭奖励"
+            "关闭奖励",
+            "一键领取_定期"
         ]
     },
     "一键领取_勤务": {
@@ -421,9 +613,12 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
-            "关闭奖励_勤务"
+            "关闭奖励_勤务",
+            "一键领取_勤务"
         ]
     },
     "一键领取_任务": {
@@ -442,9 +637,12 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
-            "关闭奖励_任务"
+            "关闭奖励_任务",
+            "一键领取_任务"
         ]
     },
     "关闭奖励_勤务": {
@@ -457,21 +655,21 @@
                     491,
                     150
                 ],
-                "expected": [
-                    "報酬"
-                ]
+                "expected": "報酬"
             }
         },
         "action": {
             "type": "Click",
             "param": {
                 "target": [
-                    446,
-                    30
+                    593,
+                    12
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
             "每日任务",
             "[JumpBack]关闭奖励"
@@ -487,27 +685,24 @@
                     491,
                     150
                 ],
-                "expected": [
-                    "報酬"
-                ]
+                "expected": "報酬"
             }
         },
         "action": {
             "type": "Click",
             "param": {
                 "target": [
-                    446,
-                    30
+                    593,
+                    12
                 ]
             }
         },
-        "post_delay": 1000,
+        "post_wait_freezes": {
+            "time": 800
+        },
         "next": [
             "每日任务",
             "[JumpBack]关闭奖励"
-        ],
-        "on_error": [
-            "每日任务"
         ]
     }
 }
