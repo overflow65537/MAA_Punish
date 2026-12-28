@@ -5,7 +5,6 @@
         "角色缓存更新频率",
         "角色缓存刷新时间",
         "自定义键位",
-        "启动超时",
         "战斗换人"
     ],
     "option": {
@@ -816,27 +815,6 @@
                             "key": "{辅助机.primary}"
                         }
                     }
-                }
-            }
-        },
-        "启动超时": {
-            "label": "$option.启动超时.label",
-            "description": "$option.启动超时.description",
-            "type": "input",
-            "inputs": [
-                {
-                    "name": "超时时间",
-                    "label": "$input.启动超时.超时时间.label",
-                    "description": "$input.启动超时.超时时间.description",
-                    "default": "60000",
-                    "pipeline_type": "int",
-                    "verify": "^\\d+$",
-                    "pattern_msg": "$input.启动超时.超时时间.pattern_msg"
-                }
-            ],
-            "pipeline_override": {
-                "启动": {
-                    "timeout": "{超时时间}"
                 }
             }
         },
