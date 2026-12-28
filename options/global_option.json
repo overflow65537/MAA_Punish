@@ -5,7 +5,7 @@
         "角色缓存更新频率",
         "角色缓存刷新时间",
         "自定义键位",
-        "启动重试次数",
+        "启动超时",
         "战斗换人"
     ],
     "option": {
@@ -819,24 +819,24 @@
                 }
             }
         },
-        "启动重试次数": {
-            "label": "$option.启动重试次数.label",
-            "description": "$option.启动重试次数.description",
+        "启动超时": {
+            "label": "$option.启动超时.label",
+            "description": "$option.启动超时.description",
             "type": "input",
             "inputs": [
                 {
-                    "name": "最大重试次数",
-                    "label": "$input.启动重试次数.最大重试次数.label",
-                    "description": "$input.启动重试次数.最大重试次数.description",
-                    "default": "60",
+                    "name": "超时时间",
+                    "label": "$input.启动超时.超时时间.label",
+                    "description": "$input.启动超时.超时时间.description",
+                    "default": "60000",
                     "pipeline_type": "int",
                     "verify": "^\\d+$",
-                    "pattern_msg": "$input.启动重试次数.最大重试次数.pattern_msg"
+                    "pattern_msg": "$input.启动超时.超时时间.pattern_msg"
                 }
             ],
             "pipeline_override": {
-                "计数器": {
-                    "max_hit": "{最大重试次数}"
+                "启动": {
+                    "timeout": "{超时时间}"
                 }
             }
         },
