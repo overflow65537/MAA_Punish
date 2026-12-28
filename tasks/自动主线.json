@@ -7,6 +7,7 @@
             ],
             "entry": "自动主线",
             "option": [
+                "是否使用体力_自动主线",
                 "作战编队_自动主线",
                 "章节选择_自动主线"
             ],
@@ -21,9 +22,6 @@
                         "跳过剧情",
                         "速通滑动"
                     ]
-                },
-                "使用体力": {
-                    "enabled": false
                 }
             },
             "description": "$task.自动主线.description",
@@ -31,6 +29,32 @@
         }
     ],
     "option": {
+        "是否使用体力_自动主线": {
+            "label": "$option.是否使用体力.label",
+            "type": "switch",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "使用体力": {
+                            "enabled": true
+                        },
+                        "不使用体力": {
+                            "enabled": false
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "使用体力": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
         "作战编队_自动主线": {
             "label": "$option.作战编队_自动主线.label",
             "description": "$option.作战编队_自动主线.description",

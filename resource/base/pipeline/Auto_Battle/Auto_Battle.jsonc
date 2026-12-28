@@ -37,6 +37,7 @@
         "post_delay": 1500
     },
     "使用体力": {
+        // 体力不足会弹「是否使用」：有血清药（注射血清）才点确定，黑卡换血清页直接停任务。
         "recognition": {
             "type": "And",
             "param": {
@@ -47,6 +48,25 @@
             }
         },
         "action": {
+            "type": "DoNothing"
+        },
+        "next": [
+            "使用体力_可使用",
+            "使用体力_黑卡页"
+        ]
+    },
+    "使用体力_可使用": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "使用体力_确定",
+                    "使用补给包"
+                ],
+                "box_index": 0
+            }
+        },
+        "action": {
             "type": "Click"
         },
         "post_delay": 2000,
@@ -54,6 +74,22 @@
             "体力取消",
             "[JumpBack]关闭奖励"
         ]
+    },
+    "使用体力_黑卡页": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "补给包不足"
+                ]
+            }
+        },
+        "action": {
+            "type": "StopTask"
+        },
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.不使用体力"
+        }
     },
     "使用体力_确定": {
         "recognition": {

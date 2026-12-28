@@ -1767,9 +1767,39 @@
             "[JumpBack]点击作战开始_速通",
             "[JumpBack]主线_选关点击生效",
             "[JumpBack]退出战斗",
-            "18_关卡_18-19"
+            "18_关卡_18-19",
+            "[JumpBack]18_关卡_18-18_哨兵_滑动"
         ],
         "timeout": 60000
+    },
+    "18_关卡_18-18_哨兵_滑动": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": [
+                    "^18-17(?!\\d)",
+                    "^18-18(?!\\d)"
+                ]
+            }
+        },
+        "action": {
+            "type": "Swipe",
+            "param": {
+                "begin": [
+                    1000,
+                    500
+                ],
+                "end": [
+                    500,
+                    500
+                ],
+                "duration": 500,
+                "end_hold": 200
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "18_关卡_18-19": {
         "post_wait_freezes": {
