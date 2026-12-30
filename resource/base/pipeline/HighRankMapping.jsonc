@@ -453,17 +453,102 @@
         "action": {
             "type": "Click"
         },
+        // 积分页和奖励页都有主菜单入口，切页时先等领取状态或本地化的领取按钮。
+        "timeout": 8000,
         "next": [
-            "[JumpBack]领取历战奖励",
-            "[JumpBack]关闭奖励",
-            "返回主菜单"
+            "历战_有可领奖励",
+            "历战_奖励已领",
+            "领取历战奖励"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.识别历战分数"
         }
     },
+    "历战_可领文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    273,
+                    354,
+                    928,
+                    87
+                ],
+                "expected": "^可领取$"
+            }
+        }
+    },
+    "历战_可领蓝点": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    221,
+                    292,
+                    32,
+                    34
+                ],
+                "method": 40,
+                "lower": [
+                    85,
+                    130,
+                    160
+                ],
+                "upper": [
+                    130,
+                    255,
+                    255
+                ],
+                "count": 30
+            }
+        }
+    },
+    "历战_有可领奖励": {
+        // 不同档位可能同时出现可领取和已领取，先看是否仍有可领档位。
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "历战_可领文字",
+                    "历战_可领蓝点"
+                ]
+            }
+        },
+        "timeout": 6000,
+        "next": [
+            "领取历战奖励"
+        ]
+    },
+    "历战_已领文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    273,
+                    354,
+                    928,
+                    87
+                ],
+                "expected": "^已领取$"
+            }
+        }
+    },
+    "历战_奖励已领": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "领取历战奖励",
+                    "历战_已领文字"
+                ]
+            }
+        },
+        "next": [
+            "返回主菜单"
+        ]
+    },
     "领取历战奖励": {
-        "max_hit": 2,
+        "max_hit": 1,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -478,6 +563,43 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "timeout": 6000,
+        "next": [
+            "[JumpBack]关闭奖励",
+            "历战_返回领奖页"
+        ]
+    },
+    "历战_返回领奖页": {
+        // 领奖后的过渡帧可能没有可领提示，先确认已回到奖励页。
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "领取历战奖励"
+                ]
+            }
+        },
+        "timeout": 6000,
+        "next": [
+            "[JumpBack]关闭奖励",
+            "历战_可领提示消失"
+        ]
+    },
+    "历战_可领提示消失": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "历战_有可领奖励"
+                ]
+            }
+        },
+        "inverse": true,
+        "timeout": 6000,
+        "next": [
+            "[JumpBack]关闭奖励",
+            "返回主菜单"
+        ]
     }
 }
