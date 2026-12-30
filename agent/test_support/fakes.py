@@ -11,6 +11,7 @@ class FakeBestResult:
     box: tuple[int, int, int, int]
     text: str = ""
     score: float = 0.0
+    cls_index: int = -1
 
 
 @dataclass
@@ -197,6 +198,18 @@ def make_hit(
 ) -> FakeRecognitionResult:
     best = FakeBestResult(box=box, score=score)
     return FakeRecognitionResult(hit=True, best_result=best, filtered_results=[best])
+
+
+def make_qte_hit(
+    *detections: tuple[int, tuple[int, int, int, int]],
+) -> FakeRecognitionResult:
+    matches = [
+        FakeBestResult(box=box, score=0.9, cls_index=index)
+        for index, box in detections
+    ]
+    return FakeRecognitionResult(
+        hit=True, best_result=matches[0], filtered_results=matches, all_results=matches
+    )
 
 
 def make_miss() -> FakeRecognitionResult:

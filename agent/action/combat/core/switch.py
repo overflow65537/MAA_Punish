@@ -31,45 +31,17 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
-from maa.define import NeuralNetworkResult, Rect
 from action.combat.core.role_detect import (
     attack_templates_for_cls,
     is_switch_arrived,
 )
+from action.combat.qte import QteFrame, detect_qte
+from maa.define import Rect
 
 if TYPE_CHECKING:
     from maa.context import Context
 
 logger = logging.getLogger(__name__)
-
-# QTE.onnx 标签：
-#   0 red_qte / 1 red_qte_ready   —— 换人 vs 放 QTE 技能
-#   2 yellow_qte / 3 yellow_qte_ready
-#   4 blue_qte / 5 blue_qte_ready
-# 切人只匹配 *_qte；*_qte_ready 用于释放 QTE 技能。
-COLOR_TO_SWITCH_CLASS: dict[str, int] = {
-    "R": 0,
-    "Y": 2,
-    "B": 4,
-}
-
-COLOR_TO_SKILL_CLASS: dict[str, int] = {
-    "R": 1,
-    "Y": 3,
-    "B": 5,
-}
-
-COLOR_TO_QTE_NODE: dict[str, str] = {
-    "R": "切换红色QTE",
-    "B": "切换蓝色QTE",
-    "Y": "切换黄色QTE",
-}
-
-COLOR_TO_LOWCODE_NODE: dict[str, str] = {
-    "R": "切换红",
-    "Y": "切换黄",
-    "B": "切换蓝",
-}
 
 _DEFAULT_VERIFY_TIMEOUT = 12.0
 _DEFAULT_VERIFY_POLL = 0.05
@@ -101,13 +73,15 @@ def search_action_tick(
         context.run_action("攻击")
 
 
-def _qte_node(context: Context, image: Any, result: Any) -> str | None:
+def _qte_node(context: Context, frame: QteFrame, color: str) -> str | None:
     """同一帧有两人时按上下顺序选键，单人时参考布局中的换人区。"""
-    target = result.best_result
+    target = frame.switch_target(color)
+    if target is None:
+        return None
     top, height = target.box[1], target.box[3]
     # all_results 里还保留了另一名队友的普通或已就绪头像，复用本次检测。
     positions = set()
-    for other in result.all_results:
+    for other in frame.all_results:
         if other.score < 0.5 or other.cls_index // 2 == target.cls_index // 2:
             continue
         if other.box[1] >= top + height:
@@ -117,7 +91,7 @@ def _qte_node(context: Context, image: Any, result: Any) -> str | None:
     if len(positions) == 1:
         return positions.pop()
 
-    zone = context.run_recognition("换人区位置", image)
+    zone = context.run_recognition("换人区位置", frame.image)
     if not zone or not zone.hit:
         return None
     zone_box = cast(Rect, zone.box)
@@ -125,16 +99,6 @@ def _qte_node(context: Context, image: Any, result: Any) -> str | None:
         return None
     center = zone_box[1] + zone_box[3] / 2
     return "qte1" if top + height / 2 < center else "qte2"
-
-
-def _recognize_qte(context: Context, color: str, image: Any) -> Any | None:
-    node = COLOR_TO_QTE_NODE.get(color.upper())
-    if not node:
-        return None
-    result = context.run_recognition(node, image)
-    if result is not None and result.hit:
-        return result
-    return None
 
 
 def detect_visible_team_colors(
@@ -146,16 +110,7 @@ def detect_visible_team_colors(
     if image is None:
         image = context.tasker.controller.post_screencap().wait().get()
 
-    candidates: list[tuple[float, str]] = []
-    for color, node in COLOR_TO_QTE_NODE.items():
-        result = context.run_recognition(node, image)
-        if result is not None and result.hit:
-            box = cast(NeuralNetworkResult, result.best_result).box
-            center_y = box[1] + box[3] / 2
-            candidates.append((center_y, color))
-
-    candidates.sort(key=lambda item: item[0])
-    return [color for _, color in candidates]
+    return detect_qte(context, image).visible_colors()
 
 
 def click_qte_by_color(
@@ -164,11 +119,7 @@ def click_qte_by_color(
     """按色位持续点击 QTE 换人区（QTE.onnx），默认可连点 burst 次。"""
     if image is None:
         image = context.tasker.controller.post_screencap().wait().get()
-    result = _recognize_qte(context, color, image)
-    if not result:
-        return False
-
-    node = _qte_node(context, image, result)
+    node = _qte_node(context, detect_qte(context, image), color)
     if not node:
         return False
     for _ in range(max(1, burst)):
@@ -209,7 +160,7 @@ def _switch_generic_target(
             clicks += 1
             next_click_at = now + _GENERIC_RECLICK_INTERVAL
         image = context.tasker.controller.post_screencap().wait().get()
-        if _recognize_qte(context, color, image) is None:
+        if detect_qte(context, image).switch_target(color) is None:
             logger.debug(
                 "切人到位(泛用目标): 色位=%s QTE 已消失 clicks=%d", color, clicks
             )
@@ -231,6 +182,7 @@ def attempt_switch_to_color(
     target_cls: str,
     *,
     selection_frame: Any = None,
+    selection_qte: QteFrame | None = None,
     attacker_callback: Callable[[], Any] | None = None,
     verify_timeout: float = _DEFAULT_VERIFY_TIMEOUT,
     poll_interval: float = _DEFAULT_VERIFY_POLL,
@@ -263,13 +215,10 @@ def attempt_switch_to_color(
         logger.debug("切人到位: %s (%s)", target, target_cls)
         return True
 
-    qte_result = _recognize_qte(context, target, image)
-    if not qte_result:
-        logger.debug("切人失败: 色位=%s 未识别到 QTE", target)
-        return False
-
-    node = _qte_node(context, image, qte_result)
+    qte = detect_qte(context, image, selection_qte)
+    node = _qte_node(context, qte, target)
     if not node:
+        logger.debug("切人失败: 色位=%s 未定位到 QTE", target)
         return False
     logger.debug("切人 QTE 已识别: 色位=%s 节点=%s", target, node)
 

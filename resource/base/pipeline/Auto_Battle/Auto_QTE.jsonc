@@ -7,129 +7,15 @@
             }
         }
     },
-    "切换红色QTE": {
+    // 普通头像和技能就绪头像共用一次检测，按类别分别取结果。
+    "识别QTE": {
         "recognition": {
             "type": "NeuralNetworkDetect",
             "param": {
-                
                 "model": "QTE.onnx",
-                "expected": 0,
+                "expected": [0, 1, 2, 3, 4, 5],
                 "threshold": 0.5
             }
-        },
-        "rate_limit": 0
-    },
-    "切换蓝色QTE": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 4,
-                "threshold": 0.5
-            }
-        },
-        "rate_limit": 0
-    },
-    "切换黄色QTE": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 2,
-                "threshold": 0.5
-            }
-        },
-        "rate_limit": 0
-    },
-    "释放红色QTE": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 1,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "rate_limit": 0
-    },
-    "释放黄色QTE": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 3,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "rate_limit": 0
-    },
-    "释放蓝色QTE": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 5,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "rate_limit": 0
-    },
-    "切换红": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 0,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "rate_limit": 0
-    },
-    "切换黄": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 2,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "rate_limit": 0
-    },
-    "切换蓝": {
-        "recognition": {
-            "type": "NeuralNetworkDetect",
-            "param": {
-                
-                "model": "QTE.onnx",
-                "expected": 4,
-                "threshold": 0.5
-            }
-        },
-        "action": {
-            "type": "Click"
         },
         "rate_limit": 0
     },

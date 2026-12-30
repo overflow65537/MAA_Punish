@@ -95,5 +95,7 @@ def test_without_fix_the_same_roster_marks_red_dead(monkeypatch):
     combat.frame = b"img"
     assert combat.load_team() is True
     _sample(combat, (100, 13512))
+    assert _sample(combat, (100, 14158)) is False
+    assert combat.field.dead_colors == set()
     _sample(combat, (100, 14158))
     assert "R" in combat.field.dead_colors

@@ -33,10 +33,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from maa.define import ColorMatchResult
 from action.combat.core.notify import notify
 from action.combat.core.role import resolve_cls_label
-from action.combat.core.switch import detect_visible_team_colors
 from action.combat.core.team import (
     ROSTER_SOURCE_FIELD,
     TEAM_COLORS,
@@ -47,6 +45,8 @@ from action.combat.core.team import (
     load_team_names_from_context,
     load_team_roster_from_context,
 )
+from action.combat.qte import detect_qte
+from maa.define import ColorMatchResult
 
 if TYPE_CHECKING:
     from action.combat.core.session import CombatTask
@@ -202,13 +202,13 @@ class BaseCombatCheck(ABC):
         if combat.team is None or combat.team.is_solo():
             return []
         image = self._get_frame(context, combat)
-        visible = set(detect_visible_team_colors(context, image))
+        combat.qte_frame = detect_qte(context, image, combat.qte_frame)
         filled = set(combat.team.filled_colors())
         cur = combat.team.current.upper()
         return [
             c
             for c in TEAM_COLORS
-            if c != cur and c in filled and c in visible
+            if c != cur and c in filled and combat.qte_frame.switch_target(c) is not None
         ]
 
     def combat_end_condition(self, context: Context, combat: CombatTask) -> bool:

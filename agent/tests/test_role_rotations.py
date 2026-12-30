@@ -4,13 +4,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.core.provider import CombatCheck
 from action.combat.core.session import CombatTask
-from action.combat.core.team import TEAM_ROSTER_NODE, publish_team_roster, role_display_name_to_cls
-from test_support.fakes import FakeContext, make_hit, make_miss
-
+from action.combat.core.team import (
+    TEAM_ROSTER_NODE,
+    publish_team_roster,
+    role_display_name_to_cls,
+)
+from test_support.fakes import FakeContext, make_hit, make_miss, make_qte_hit
 
 NAMES = {"21号·森息": "Feral", "万事·明晰梦": "LucidDreamer"}
 COLORS = {"r": "red", "b": "blue", "y": "yellow", "-": None}
@@ -440,8 +442,9 @@ def test_rotation_switches_through_combat_task(monkeypatch, outgoing, incoming):
     combat.combat_ui_visible = True
     combat.frame = battle_frame()
     ctx.tasker.controller.image = battle_frame()
-    ctx.recognition_map["切换蓝色QTE"] = make_hit((1200, 170, 24, 26))
-    ctx.recognition_map["切换黄色QTE"] = make_hit((1200, 280, 24, 26))
+    ctx.recognition_map["识别QTE"] = make_qte_hit(
+        (4, (1200, 170, 24, 26)), (2, (1200, 280, 24, 26))
+    )
     ctx.recognition_map["换人区位置"] = SimpleNamespace(hit=True, box=(1171, 136, 84, 184))
     combat.field.mark_dead("B")
     monkeypatch.setattr("action.combat.core.role_detect._role_nodes_available", True)
@@ -465,17 +468,38 @@ def test_rotation_switches_through_combat_task(monkeypatch, outgoing, incoming):
     assert not ctx.tasker.controller.clicks
     assert not ctx.result_seq[target]
     # 选人和定位共享当前帧，两次点击后的到位检查都要读取新帧。
+    qte_frames = [call.args[1] for call in recognize.call_args_list if call.args[0] == "识别QTE"]
+    assert len(qte_frames) == 1 and qte_frames[0] is selected
     frames = [call.args[1] for call in recognize.call_args_list if call.args[0] == target]
     assert frames[0] is selected
     assert len(frames) == 3
     assert all(image is ctx.tasker.controller.image for image in frames[1:])
 
 
+def test_qte_cache_includes_misses_and_expires_on_new_frame():
+    combat = make_role("21号·森息").combat
+    ctx = combat.context
+    ctx.result_seq["识别QTE"] = [
+        make_miss(),
+        make_qte_hit((4, (1200, 170, 24, 26))),
+    ]
+    combat.frame = battle_frame()
+    combat._refresh_snapshot()
+    assert combat.snapshot.qte_colors == ()
+    assert combat.combat_check.detect_qte_colors(ctx, combat) == []
+    combat.frame = combat.frame.copy()
+    assert combat.combat_check.detect_qte_colors(ctx, combat) == ["B"]
+    assert combat.combat_check.detect_qte_colors(ctx, combat) == ["B"]
+    assert sum(c["entry"] == "识别QTE" for c in ctx.recognition_calls) == 2
+    combat.combat_end()
+    assert combat.qte_frame is None
+
+
 def test_rotation_respects_switch_gate_and_cooldown():
     role = make_role("21号·森息")
     combat = role.combat
     ctx = combat.context
-    ctx.recognition_map["切换蓝色QTE"] = make_hit()
+    ctx.recognition_map["识别QTE"] = make_qte_hit((4, (1200, 170, 24, 26)))
     ctx.node_data["换人开关"] = {"enabled": False}
     role.finish()
     tick(role)

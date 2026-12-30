@@ -29,11 +29,11 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any, cast
 
-from maa.define import CustomRecognitionResult
 from action.combat.actions.battle_snapshot import BattleSnapshot
 from action.combat.config.LoadSetting import ROLE_ACTIONS
 from action.combat.core.field import FieldTracker
 from action.combat.core.notify import notify
+from action.combat.core.opening_switch import keep_main_only, opening_switch_to_red
 from action.combat.core.provider import COMBAT_ENEMY_BAR_NODE, BaseCombatCheck
 from action.combat.core.role import (
     BaseRole,
@@ -43,13 +43,14 @@ from action.combat.core.role import (
 )
 from action.combat.core.role_detect import is_dodge_button_visible
 from action.combat.core.role_factory import create_role
-from action.combat.core.opening_switch import keep_main_only, opening_switch_to_red
 from action.combat.core.switch import attempt_switch_to_color
 from action.combat.core.team import TEAM_COLORS, TeamSnapshot
+from action.combat.qte import QteFrame
 from action.combat.search import EnemySearcher
 from action.combat.telemetry import CombatTelemetry
 from action.combat.timing import active_delay
 from logger_component import LoggerComponent
+from maa.define import CustomRecognitionResult
 
 if TYPE_CHECKING:
     from maa.context import Context
@@ -199,6 +200,7 @@ class CombatTask:
         self._searching = False
         self._opening_switched: bool | None = None
         self.frame: Any | None = None
+        self.qte_frame: QteFrame | None = None
         self.snapshot: BattleSnapshot | None = None
 
         self.team: TeamSnapshot | None = None
@@ -638,6 +640,7 @@ class CombatTask:
             target,
             target_cls,
             selection_frame=selection_frame,
+            selection_qte=self.qte_frame if selection_frame is not None else None,
             attacker_callback=attacker_cb,
             verify_timeout=verify_timeout,
             poll_interval=self.SWITCH_VERIFY_POLL,
@@ -688,6 +691,7 @@ class CombatTask:
         self._in_combat = False
         self.combat_ui_visible = False
         self.frame = None
+        self.qte_frame = None
         self.team = None
         self.roles = {}
         self.field.reset()

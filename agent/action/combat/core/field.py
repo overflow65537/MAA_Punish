@@ -33,8 +33,8 @@ MAA_Punish 战斗内「场上是谁」的追踪
   **上限不变就绝不调模板**。
 - **上限就是身份**：上限表是打的过程中学出来的（每个色位一张）。上限一变先查表，
   命中就零成本跟随；只有表里没有时才在存活候选里扫编队内模板。
-- **只由游戏触发的换人 = 角色死亡**：非预期的上限变化一律按「上一角色阵亡、游戏自动
-  换人」处理：把旧色位标死，再去认新上来的是谁。框架自己永远不因为死亡主动换人。
+- **阵亡防抖**：有其他存活队友时，非预期的新上限需在 3 秒内读到两次，再标记旧色位
+  阵亡并跟随游戏自动换上的角色。框架自己永远不因为死亡主动换人。
 """
 
 from __future__ import annotations
@@ -60,6 +60,8 @@ if TYPE_CHECKING:
 class FieldTracker:
     """场上是谁：血量上限表、存活色位、认不出时的通用兜底。"""
 
+    DEATH_CONFIRM_WINDOW = 3.0
+
     def __init__(self, combat: CombatTask):
         self.combat = combat
         self.logger = LoggerComponent(__name__).logger
@@ -69,6 +71,8 @@ class FieldTracker:
         self._hp_current: int | None = None
         self._hp_max_seen: int | None = None
         self._hp_max: int | None = None
+        # 首次读到的非预期上限和采样时间。确认前不改基线，也不扫角色模板。
+        self._pending_death: tuple[int, float] | None = None
         # 每个色位学到过的血量上限。只当「相等即同一人」用，不做数值比较。
         self._hp_max_by_color: dict[str, int] = {}
         # 已经确认认不出的上限：同一个上限不重复扫模板。
@@ -122,6 +126,7 @@ class FieldTracker:
         self._hp_current = None
         self._hp_max_seen = None
         self._hp_max = None
+        self._pending_death = None
         self._hp_max_by_color = {}
         self._unknown_hp_max = set()
         self._expect_color = None
@@ -129,6 +134,7 @@ class FieldTracker:
 
     def expect_switch_to(self, color: str) -> None:
         """刚由我们自己切成 color：下一次上限变化是预期内的。"""
+        self._pending_death = None
         self._expect_color = color.upper()
 
     def mark_dead(self, color: str) -> None:
@@ -159,9 +165,9 @@ class FieldTracker:
         1. 第一次采样 → 记基线（当前色位 / 认不出集合）；
         2. 上限没变 → 什么都不做（绝大多数 tick）；
         3. 自己发起的换人 → 记到目标色位并做到位校验（已知上限不等 = 切人失败）；
-        4. 非预期变化 → 上一角色阵亡 + 游戏自动换人 → 标死旧色位，认新角色。
+        4. 非预期变化 → 有存活队友且两次有效采样一致时，标死旧色位，认新角色。
         """
-        max_hp = self._hp_max_seen
+        max_hp, self._hp_max_seen = self._hp_max_seen, None
         if max_hp is None:
             return False
 
@@ -177,12 +183,13 @@ class FieldTracker:
             return False
 
         if max_hp == self._hp_max:
+            self._pending_death = None
             return False
 
-        previous, self._hp_max = self._hp_max, max_hp
-
+        previous = self._hp_max
         expected = self._expect_color
         if expected is not None:
+            self._hp_max = max_hp
             self._expect_color = None
             if self._expected_switch_ok(expected, previous, max_hp):
                 return False
@@ -201,6 +208,8 @@ class FieldTracker:
         ):
             # 编队里没有别的存活角色（如单人上场），游戏无人可换：
             # 是同一个人的上限变了（战斗中加上限的增益等），不是阵亡。
+            self._pending_death = None
+            self._hp_max = max_hp
             self._remember(previous_color, max_hp)
             self.logger.debug(
                 "血量上限 %s -> %s：编队里没有别的存活角色，按 %s 位上限变化处理",
@@ -210,6 +219,16 @@ class FieldTracker:
             )
             return False
         if previous_color:
+            now = time.monotonic()
+            pending = self._pending_death
+            if (
+                pending is None
+                or pending[0] != max_hp
+                or now - pending[1] > self.DEATH_CONFIRM_WINDOW
+            ):
+                self._pending_death = (max_hp, now)
+                return False
+            self._pending_death = None
             self.mark_dead(previous_color)
             self.logger.debug(
                 "角色 %s 阵亡（游戏自动换人）：血量上限 %s -> %s",
@@ -217,6 +236,7 @@ class FieldTracker:
                 previous,
                 max_hp,
             )
+        self._hp_max = max_hp
         return self._identify_field_color(max_hp)
 
     # ── 绑定场上策略 ─────────────────────────────────────────────
@@ -227,6 +247,7 @@ class FieldTracker:
         key = (color or "").upper()
         if team is None or key not in TEAM_COLORS:
             return False
+        self._pending_death = None
         team.current = key
         # 站场防抖归 CombatTask 管，这里只对齐时间戳
         self.combat.current_field_since = time.monotonic()

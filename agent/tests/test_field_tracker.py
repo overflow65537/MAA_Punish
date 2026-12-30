@@ -3,7 +3,7 @@
 语义（2026-12 重构）：
 
 - 每 tick 只采样一次 (当前, 上限)；上限不变就绝不认人；
-- 上限变了：自己发起的换人 → 记账 + 到位校验；非预期变化 → 上一角色阵亡（游戏自动
+- 上限变了：自己发起的换人 → 记账 + 到位校验；非预期变化连续确认 → 上一角色阵亡（游戏自动
   换人）→ 标死旧色位 → 查上限表跟随（命中零识别）→ 唯一存活候选 → 编队内模板 → 通用。
 """
 
@@ -13,10 +13,9 @@ from dataclasses import dataclass
 
 from action.combat.core import field as field_mod
 from action.combat.core.provider import BaseCombatCheck
+from action.combat.core.role_factory import create_role
 from action.combat.core.session import CombatTask
 from action.combat.core.team import GENERIC_CLS_NAME, TeamSnapshot
-from action.combat.core.role_factory import create_role
-
 from test_support.fakes import FakeContext
 
 R_CLS, B_CLS, Y_CLS = "InverseCrown", "Spectre", "Aeternion"
@@ -125,6 +124,65 @@ class TestExpectedSwitch:
         assert combat.field.hp_max_by_color["B"] == 3000
 
 
+class TestDeathDebounce:
+    def test_transient_changes_do_not_commit_or_scan(self, monkeypatch):
+        combat = _combat(_snapshot(R_CLS, B_CLS, Y_CLS))
+        _sample(combat, (100, 1000))
+        calls = _no_scan(monkeypatch)
+
+        for max_hp in (2000, 1000, 2000, 3000, 2000):
+            assert _sample(combat, (50, max_hp)) is False
+            assert combat.field.process() is False  # 同一次采样不能确认两次
+            assert combat.field.hp_current == 50
+            assert combat.field.dead_colors == set()
+            assert combat.field.hp_max_by_color == {"R": 1000}
+            assert combat.get_current_role() is combat.roles["R"]
+        assert calls == []
+
+    def test_unreadable_sample_does_not_count_or_cancel(self, monkeypatch):
+        combat = _combat(_snapshot(R_CLS, B_CLS))
+        _sample(combat, (100, 1000))
+        now = 10.0
+        monkeypatch.setattr(field_mod.time, "monotonic", lambda: now)
+        assert _sample(combat, (100, 2000)) is False
+        assert _sample(combat, (None, None)) is False
+        assert combat.field.dead_colors == set()
+        now += 3.0
+        assert _sample(combat, (90, 2000)) is True
+        assert combat.field.dead_colors == {"R"}
+
+    def test_expired_candidate_requires_another_sample(self, monkeypatch):
+        combat = _combat(_snapshot(R_CLS, B_CLS))
+        _sample(combat, (100, 1000))
+        now = 10.0
+        monkeypatch.setattr(field_mod.time, "monotonic", lambda: now)
+        assert _sample(combat, (100, 2000)) is False
+        now += 3.1
+        assert _sample(combat, (90, 2000)) is False
+        assert combat.field.dead_colors == set()
+        assert _sample(combat, (80, 2000)) is True
+
+    def test_expected_switch_discards_pending_death(self):
+        combat = _combat(_snapshot(R_CLS, B_CLS))
+        _sample(combat, (100, 1000))
+        assert _sample(combat, (100, 2000)) is False
+        combat.field.adopt_color("B")
+        combat.field.expect_switch_to("B")
+        assert _sample(combat, (100, 3000)) is False
+        assert combat.field.hp_max_by_color == {"R": 1000, "B": 3000}
+        assert _sample(combat, (100, 2000)) is False
+        assert combat.field.dead_colors == set()
+
+    def test_new_battle_discards_pending_death(self):
+        combat = _combat(_snapshot(R_CLS, B_CLS))
+        _sample(combat, (100, 1000))
+        assert _sample(combat, (100, 2000)) is False
+        combat.field.reset()
+        _sample(combat, (100, 1000))
+        assert _sample(combat, (100, 2000)) is False
+        assert combat.field.dead_colors == set()
+
+
 class TestDeathFollow:
     def test_unexpected_change_marks_previous_dead_and_follows_table(self):
         combat = _combat(_snapshot(R_CLS, B_CLS, Y_CLS))
@@ -138,6 +196,7 @@ class TestDeathFollow:
         _sample(combat, (100, 1000))
 
         # R 阵亡，游戏自动切回 Y
+        assert _sample(combat, (100, 2000)) is False
         handled = _sample(combat, (100, 2000))
 
         assert handled is True
@@ -177,6 +236,7 @@ class TestDeathFollow:
         _sample(combat, (100, 1000))
         calls = _no_scan(monkeypatch)
 
+        assert _sample(combat, (100, 2000)) is False
         handled = _sample(combat, (100, 2000))
 
         assert handled is True
@@ -197,6 +257,7 @@ class TestDeathFollow:
 
         monkeypatch.setattr(field_mod, "detect_current_role", fake_detect)
 
+        assert _sample(combat, (100, 2000)) is False
         handled = _sample(combat, (100, 2000))
 
         assert handled is True
@@ -213,6 +274,7 @@ class TestDeathFollow:
         )
         _sample(combat, (100, 1000))
 
+        assert _sample(combat, (100, 2000)) is False
         handled = _sample(combat, (100, 2000))
 
         assert handled is True
@@ -232,14 +294,17 @@ class TestDeathFollow:
 
         monkeypatch.setattr(field_mod, "detect_current_role", fake_detect)
 
+        assert _sample(combat, (100, 2000)) is False
         assert _sample(combat, (100, 2000)) is True  # 不认识的 A
         assert len(calls) == 1
         assert 2000 in combat.field._unknown_hp_max
 
+        assert _sample(combat, (100, 3000)) is False
         assert _sample(combat, (100, 3000)) is True  # 不认识的 B
         assert len(calls) == 2
 
         # 变回 A：上限已记忆，不再扫模板
+        assert _sample(combat, (100, 2000)) is False
         assert _sample(combat, (100, 2000)) is False
         assert len(calls) == 2
 
@@ -282,6 +347,7 @@ class TestDeadColors:
         combat.field._hp_max_by_color.update({"Y": 2000, "B": 3000})
         combat.field.mark_dead("Y")
 
+        assert _sample(combat, (100, 2000)) is False
         handled = _sample(combat, (100, 2000))
 
         assert handled is True
