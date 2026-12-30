@@ -173,6 +173,7 @@ Characters with their own combat logic so far:
 | 不落日 | Aeternion | `agent/action/combat/roles/aeternion.py` |
 | 安魂 | Lacrimosa | `agent/action/combat/roles/lacrimosa.py` |
 | 烬航 | Effulgence | `agent/action/combat/roles/effulgence.py` |
+| 卡俄斯 | Chaos | `agent/action/combat/roles/chaos.py` |
 | General | GeneralFight | `agent/action/combat/roles/general_fight.py` |
 
 Characters without their own logic use the **GeneralFight** logic once the battle starts. PRs adding more are welcome; for development questions, ask in the QQ group **965061066**.

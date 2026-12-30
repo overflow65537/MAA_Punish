@@ -1,0 +1,102 @@
+{
+    "卡俄斯_兆示球亮起": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [1178, 484, 56, 38],
+                "lower": [188, 188, 188], "upper": [255, 255, 255],
+                "connected": false, "count": 390
+            }
+        }
+    },
+    "卡俄斯_白球库存": {
+        // 六翼期间，1 号球上方从右往左排列剩余的白色花形标记。
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [1188, 437, 40, 32],
+                "lower": [188, 188, 188], "upper": [255, 255, 255],
+                "connected": false, "count": 75
+            }
+        }
+    },
+    "卡俄斯_圣胤": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [1113, 556, 138, 142],
+                "template": ["自定义战斗/卡俄斯/卡俄斯/卡俄斯_圣胤.png"],
+                "threshold": 0.8
+            }
+        }
+    },
+    "卡俄斯_颂荣就绪": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [655, 611, 34, 31],
+                                "lower": [155, 15, 40], "upper": [255, 120, 160],
+                                "count": 300
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [702, 620, 34, 18],
+                                "lower": [155, 15, 40], "upper": [255, 120, 160],
+                                "count": 115
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "卡俄斯_祈言就绪": {
+        // 右侧尾端、星标和中央红眼同时命中，排除白色特效和长普后的灰眼。
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [698, 627, 11, 6],
+                                "lower": [192, 194, 203], "upper": [250, 250, 255],
+                                "connected": false, "count": 17
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [684, 627, 9, 7],
+                                "lower": [206, 209, 219], "upper": [255, 255, 255],
+                                "connected": false, "count": 44
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "ColorMatch",
+                            "param": {
+                                "roi": [631, 621, 22, 18],
+                                "lower": [210, 72, 102], "upper": [255, 179, 199],
+                                "connected": false, "count": 26
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}
