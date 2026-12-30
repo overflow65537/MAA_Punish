@@ -434,18 +434,58 @@
             "timeout": 2000
         }
     },
-    "识别历战分数": {
+    "历战分数_蓝圈": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    30,
+                    290,
+                    400,
+                    300
+                ],
+                "method": 40,
+                "lower": [
+                    100,
+                    130,
+                    235
+                ],
+                "upper": [
+                    106,
+                    230,
+                    255
+                ],
+                "count": 2000,
+                "connected": true
+            }
+        }
+    },
+    "历战分数_当前积分": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [
-                    166,
-                    419,
-                    79,
-                    38
+                // 只读蓝圈中间的当前积分，避开下方固定的 /1500。
+                "roi": "历战分数_蓝圈",
+                "roi_offset": [
+                    44,
+                    67,
+                    -80,
+                    -134
                 ],
                 "expected": "^1500$",
                 "only_rec": true
+            }
+        }
+    },
+    "识别历战分数": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "历战分数_蓝圈",
+                    "历战分数_当前积分"
+                ],
+                "box_index": 1
             }
         },
         "action": {
