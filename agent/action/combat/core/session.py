@@ -231,6 +231,11 @@ class CombatTask:
             return 0.0
         return max(0.0, time.monotonic() - self._last_in_combat_time)
 
+    @property
+    def dodge_button_missing(self) -> bool:
+        """本场见过闪避键，但主循环最近一帧未见。"""
+        return self._dodge_missing_ticks > 0
+
     def combat_once(self) -> None:
         """执行一次完整战斗流程。"""
         self.logger.info("战斗会话启动，等待进入战斗...")

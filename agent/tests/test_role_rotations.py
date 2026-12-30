@@ -415,6 +415,57 @@ def test_no_switch_when_disabled():
     assert role.phase == "idle"
 
 
+def begin_ult_cutscene(role):
+    combat = role.combat
+    combat.frame = battle_frame("检查闪避")
+    combat._check_dodge_watchdog()
+    role.finish()
+    # 演出保留暂停键，但隐藏了闪避键和技能栏。
+    combat.frame = battle_frame()
+    combat._check_dodge_watchdog()
+
+
+@pytest.mark.parametrize("solo", [True, False])
+def test_ult_waits_for_dodge_to_return_when_staying_on_field(solo, monkeypatch):
+    role = make_role("阿德莱德·破渊", solo=solo)
+    combat = role.combat
+    if not solo:
+        combat.context.node_data["换人开关"] = {"enabled": False}
+    begin_ult_cutscene(role)
+    recognize = Mock(wraps=combat.context.run_recognition)
+    monkeypatch.setattr(combat.context, "run_recognition", recognize)
+    for image in (battle_frame(), torch_image(3, 0), torch_image(0, 3)):
+        assert tick(role, image=image) == []
+        assert role.phase == "confirm"
+    recognize.assert_not_called()
+    assert not combat.telemetry.switch_requests
+
+    combat.frame = battle_frame("检查闪避")
+    combat._check_dodge_watchdog()
+    assert tick(role, image=combat.frame) == []
+    assert role.phase == "idle"
+
+
+def test_missing_dodge_does_not_delay_ult_switch():
+    role = make_role("阿德莱德·破渊")
+    begin_ult_cutscene(role)
+    tick(role)
+    assert role.combat.telemetry.switch_requests == 1
+
+
+def test_ult_wait_for_dodge_keeps_original_timeout(monkeypatch):
+    role = make_role("21号·森息", solo=True)
+    clock = Mock(return_value=10)
+    monkeypatch.setattr("action.combat.core.rotation.time.monotonic", clock)
+    begin_ult_cutscene(role)
+    clock.return_value = 16.9
+    assert tick(role, ready=True) == []
+    assert role.phase == "confirm"
+    clock.return_value = 17.0
+    assert tick(role) == []
+    assert role.phase == "idle"
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_lost_triples_can_still_finish(name):
     role = make_role(name)

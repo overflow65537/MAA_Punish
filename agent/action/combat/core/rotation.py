@@ -61,14 +61,18 @@ class Rotation(BaseRole):
             self.action.attack()
             return
         if self.phase == "confirm":
-            # 必杀演出会暂时遮住操作栏，等按钮重新出现再判断是否切人。
-            if time.monotonic() < self._wait_hud_until and not self.hit(
-                "轮切_操作栏可见", self.combat.frame
-            ):
-                return
+            team = self.combat.team
+            will_switch = (
+                team is not None and not team.is_solo() and not self.combat.is_switch_disabled()
+            )
+            if time.monotonic() < self._wait_hud_until:
+                # 演出可能保留暂停键。继续站场时等闪避键恢复，切人仍按原时机尝试。
+                if not will_switch and self.combat.dodge_button_missing:
+                    return
+                if not self.hit("轮切_操作栏可见", self.combat.frame):
+                    return
             if not self.skill_ready():
-                team = self.combat.team
-                if team and not team.is_solo() and not self.combat.is_switch_disabled():
+                if will_switch:
                     self.switch_next()
                 else:
                     self.reset_state()
