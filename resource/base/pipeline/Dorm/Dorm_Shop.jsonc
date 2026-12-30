@@ -223,8 +223,9 @@
             }
         }
     },
+    // 宿舍币商店被挤出列表时，从可见的黑卡商店行下拉。滑动后由 JumpBack 重新判断店铺。
     "意外进入其他商店": {
-        "max_hit": 1,
+        "max_hit": 2,
         "recognition": {
             "type": "OCR",
             "param": {
@@ -240,35 +241,17 @@
         "action": {
             "type": "Swipe",
             "param": {
-                "begin": [
-                    140,
-                    220
-                ],
+                "begin": true,
                 "end": [
-                    140,
-                    520
-                ]
-            }
-        },
-        "next": [
-            "意外进入其他商店_点击宿舍币商店"
-        ]
-    },
-    "意外进入其他商店_点击宿舍币商店": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    0,
-                    87,
-                    295,
-                    569
+                    110,
+                    560
                 ],
-                "expected": "宿舍币商店"
+                "duration": 400
             }
         },
-        "action": {
-            "type": "Click"
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
         }
     },
     "在宿舍币商店中": {
@@ -429,6 +412,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
         }
     },
     "选择宿舍币商店": {
