@@ -125,46 +125,17 @@
             }
         }
     },
-    "主界面_战斗颜色": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": [
-                    860,
-                    250,
-                    420,
-                    75
-                ],
-                "method": 6,
-                "lower": [
-                    250
-                ],
-                "upper": [
-                    255
-                ],
-                "count": 100
-            }
-        }
-    },
-    "主界面_战斗": {
+    "主界面_战斗节点": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "主界面_战斗颜色",
-                "expected": "战斗",
-                "only_rec": true
-            }
-        }
-    },
-    "主界面_战斗节点": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "主界面_战斗颜色",
-                    "主界面_战斗"
+                "roi": [
+                    773,
+                    179,
+                    465,
+                    218
                 ],
-                "box_index": 1
+                "expected": "^战斗$"
             }
         }
     },
