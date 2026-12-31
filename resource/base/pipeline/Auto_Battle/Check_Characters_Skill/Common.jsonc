@@ -17,6 +17,23 @@
         "post_delay": 0,
         "rate_limit": 0
     },
+    "识别大招就绪": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                // 大招按钮中心区域的蓝色占比至少 25%，校准时由 skill_zone 平移。
+                "roi": [885, 604, 60, 60],
+                "method": 40,
+                "lower": [90, 50, 80],
+                "upper": [130, 255, 255],
+                "count": 900,
+                "connected": false
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
     "技能_能量条": {
         "recognition": {
             "type": "ColorMatch",

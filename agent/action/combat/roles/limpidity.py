@@ -50,7 +50,6 @@ from action.combat.actions.limpidity_vision import (
     FORM_P1,
     FORM_P2,
     detect_form,
-    ult2_energy_ready,
     white_ball_count,
 )
 from action.combat.core.role import BaseRole
@@ -417,6 +416,13 @@ class Limpidity(BaseRole):
         self._settle_deadline = time.monotonic() + _ULT2_SETTLE_SEC
         self.phase = "p2_settle"
 
+    def _ult2_ready(self) -> bool:
+        """潜梦的左上能量条不再刷新，首次命中后隔 150 毫秒复核大招按钮。"""
+        if not self.action.is_ultimate_ready(fresh=True):
+            return False
+        time.sleep(0.15)
+        return bool(self.action.is_ultimate_ready(fresh=True))
+
     def _phase_p2_energy(self) -> None:
         """只攒必杀能量：玲珑心已满（威力已到位），不必重跑镜刃球+长按。"""
         snapshot, form = self._sense()
@@ -425,17 +431,10 @@ class Limpidity(BaseRole):
             return
         # 攒能量期间能量随时可能够 → **够就立刻放**（别只顾攒不放）。
         # 不检查 _longatk_done：玲珑心满 12 层已证明「长按过且威力到位」。
-        # 判据用 ult2_energy_ready 与 _phase_p2_ult 一致（评审 M1 残留：
-        # 同帧连拍两张意义有限，改为先判一次、命中后隔一拍再复核）
-        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
-            time.sleep(0.15)
-            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
-        else:
-            energy_ok = False
         if (
-            energy_ok
-            and self._linglong >= _LINGLONG_MAX
+            self._linglong >= _LINGLONG_MAX
             and not self._ult2_done
+            and self._ult2_ready()
         ):
             self._cast_ult2(snapshot)
             return
@@ -474,18 +473,12 @@ class Limpidity(BaseRole):
         white = self._white_balls()
         # 二段大前置（官方描述，**满威力优先**）：
         #   ① 玲珑心满 12 层 —— 白球 4 颗(+6) + 满流影值长按普攻(+6) = 满增伤
-        #   ② 必杀能量 ≥100（左上血条下那条就是必杀能量条）
+        #   ② 必杀能量 ≥100（大招按钮亮起）
         #   ③ 镜刃球满 4 段（流影值 100%，长按才出两段）
-        # 图标判据抗抖动（评审 M1 残留）：先判一次，命中后隔一拍复核，
-        # 不在同一时刻连拍两张（意义有限且每 tick 多一次截屏）
-        energy_ok = False
-        if ult2_energy_ready(self.action.vision_frame(fresh=True)):
-            time.sleep(0.15)
-            energy_ok = ult2_energy_ready(self.action.vision_frame(fresh=True))
         # _mirror_taps 在 _phase_p2_mirror 里恒定写满 4（白球读数滞后不可靠），
         # 不是独立守卫；真正的前置是「长按过（_longatk_done）+ 玲珑心满」。
         flow_ready = self._longatk_done and self._linglong >= _LINGLONG_MAX
-        if energy_ok and flow_ready and not self._ult2_done:
+        if flow_ready and not self._ult2_done and self._ult2_ready():
             self._cast_ult2(snapshot)
             return
         # 资源不足 → 回资源循环（玲珑心未叠满时二段大放不出）

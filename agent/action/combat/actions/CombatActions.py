@@ -514,6 +514,18 @@ class CombatActions:
             return result
         return False
 
+    def is_ultimate_ready(
+        self, *, image: Any = None, fresh: bool = False
+    ) -> bool | None:
+        """检测大招按钮蓝底。识别未执行时返回 None，避免误判为大招已消耗。"""
+        if image is None:
+            image = self._get_image(fresh=fresh)
+        if image is None:
+            return None
+        node = "识别大招就绪"
+        result = self._run_recognition(node, node, image)
+        return bool(result.hit) if result is not None else None
+
     def check_Skill_energy_bar(self, *, image: Any = None, fresh: bool = False) -> bool:
         """
         检查技能能量条

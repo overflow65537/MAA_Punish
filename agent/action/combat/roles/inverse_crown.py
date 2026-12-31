@@ -26,12 +26,10 @@ import time
 
 from action.combat.core.role import BaseRole
 
-_ENERGY_FULL_NODE = "检查逆冕能量即将满"
-_ENERGY_EMPTY_NODE = "检查逆冕能量空"
 _SPECIAL_BALL_NODE = "检查逆冕特殊球"
 _SPECIAL_ATK_TIMEOUT = 5.0
 _SKILL_CHARGE_TIMEOUT = 10.0
-_SKILL_CAST_MAX = 20
+_SKILL_MISSES_TO_FINISH = 2
 _FARM_MAX_TICKS = 20
 _FULL_BALL_THRESHOLD = 16
 _SPECIAL_BALL_MIN = 7
@@ -43,20 +41,18 @@ class InverseCrown(BaseRole):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._special_atk_deadline = 0.0
-        self._skill_charge_deadline = 0.0
-        self._skill_cast_ticks = 0
-        self._skill_sub = ""
-        self._skill_switch_after = False
+        self._skill_cast_deadline = 0.0
+        self._skill_misses = 0
+        self._skill_cage = False
         self._farm_ticks = 0
         self._post_ult_qte_used = False
 
     def reset_state(self) -> None:
         super().reset_state()
         self._special_atk_deadline = 0.0
-        self._skill_charge_deadline = 0.0
-        self._skill_cast_ticks = 0
-        self._skill_sub = ""
-        self._skill_switch_after = False
+        self._skill_cast_deadline = 0.0
+        self._skill_misses = 0
+        self._skill_cage = False
         self._farm_ticks = 0
         self._post_ult_qte_used = False
 
@@ -80,9 +76,6 @@ class InverseCrown(BaseRole):
             self.phase = "idle"
             self._phase_idle()
 
-    def _energy_almost_full(self) -> bool:
-        return bool(self.action.check_status(_ENERGY_FULL_NODE))
-
     def _special_ball_ready(self) -> bool:
         return bool(self.action.check_status(_SPECIAL_BALL_NODE))
 
@@ -96,17 +89,19 @@ class InverseCrown(BaseRole):
             return False
         return bool(attach.get("cage", False))
 
-    def _enter_skill(self, *, switch_after: bool) -> None:
-        self._skill_switch_after = switch_after
-        if self._is_cage_mode():
-            self.action.logger.info("cage: True")
-            self._skill_sub = "cage"
+    def _try_start_skill(self) -> bool:
+        if not self.action.is_ultimate_ready():
+            return False
+        self._skill_cage = self._is_cage_mode()
+        self._skill_misses = 0
+        self.action.logger.info("逆冕: 大招就绪，囚笼=%s", self._skill_cage)
+        if self._skill_cage:
+            self.action.long_press_skill(2000)
         else:
-            self.action.logger.info("cage: False")
-            self._skill_sub = "charge"
-            self._skill_charge_deadline = time.monotonic() + _SKILL_CHARGE_TIMEOUT
-            self._skill_cast_ticks = 0
+            self.action.use_skill()
+        self._skill_cast_deadline = time.monotonic() + self.action.SKILL_BURST_TIMEOUT
         self.phase = "skill"
+        return True
 
     def _finish_skill(self) -> None:
         # QTE 已停用（避免意外换人），此 guard 现在只防辅助机重复释放
@@ -114,16 +109,13 @@ class InverseCrown(BaseRole):
             self.action.auxiliary_machine()
             # self.action.use_qte()  # 停用：QTE 可能意外换人
             self._post_ult_qte_used = True
-        self._skill_sub = ""
-        self.phase = "switch" if self._skill_switch_after else "idle"
+        self.phase = "switch"
 
     def _phase_idle(self) -> None:
         self.action.lens_lock()
         self.action.attack()
 
-        if self._energy_almost_full():
-            self.action.logger.info("大招")
-            self._enter_skill(switch_after=True)
+        if self._try_start_skill():
             return
 
         ball_count = self.action.count_signal_balls()
@@ -151,43 +143,40 @@ class InverseCrown(BaseRole):
             pipeline_override={"长按1号球": {"duration": 5500}},
         )
         self.action.logger.info("特殊球按下完成")
+        # 普通模式原有的特殊攻击和攒能阶段都只需普攻至按钮亮起。
         self._special_atk_deadline = time.monotonic() + _SPECIAL_ATK_TIMEOUT
+        if not self._is_cage_mode():
+            self._special_atk_deadline += _SKILL_CHARGE_TIMEOUT
         self.phase = "special_attack"
 
     def _phase_special_attack(self) -> None:
-        if self._energy_almost_full() or time.monotonic() >= self._special_atk_deadline:
-            self._enter_skill(switch_after=True)
+        if self._try_start_skill():
+            return
+        if time.monotonic() >= self._special_atk_deadline:
+            self.phase = "idle"
             return
         self.action.attack()
 
     def _phase_skill(self) -> None:
-        if self._skill_sub == "cage":
-            self.action.long_press_skill(2000)
-            self._finish_skill()
-        elif self._skill_sub == "charge":
-            if (
-                self._energy_almost_full()
-                or time.monotonic() >= self._skill_charge_deadline
-            ):
-                self._skill_sub = "cast"
-                self._skill_cast_ticks = 0
-            else:
-                self.action.attack()
-        elif self._skill_sub == "cast":
-            self.action.use_skill()
-            self._skill_cast_ticks += 1
-            if (
-                self.action.check_status(_ENERGY_EMPTY_NODE)
-                or self._skill_cast_ticks >= _SKILL_CAST_MAX
-            ):
-                self._skill_sub = "finish"
-        elif self._skill_sub == "finish":
-            #self.action.long_press_attack(4000)
-            self._finish_skill()
-        else:
+        # 每轮先看新帧。流光会短暂遮住按钮，连续两轮未亮才确认消耗。
+        ready = self.action.is_ultimate_ready()
+        if ready is False:
+            self._skill_misses += 1
+            if self._skill_misses >= _SKILL_MISSES_TO_FINISH:
+                self._finish_skill()
+            return
+
+        self._skill_misses = 0
+        if time.monotonic() >= self._skill_cast_deadline:
+            self.action.logger.warning("逆冕: 大招释放未确认，恢复普通循环")
             self.phase = "idle"
+            return
+        if ready and not self._skill_cage:
+            self.action.use_skill()
 
     def _phase_farm(self) -> None:
+        if self._try_start_skill():
+            return
         self.action.attack()
         if self._special_ball_ready():
             self.action.logger.info("特殊球就绪")
