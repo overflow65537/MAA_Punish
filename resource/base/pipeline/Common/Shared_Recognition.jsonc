@@ -139,6 +139,18 @@
             }
         }
     },
+    // 主界面右侧的菜单箭头会随异形屏适配水平移动，设置和邮件共用。
+    "主界面_菜单箭头": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [1060, 400, 220, 120],
+                "template": "界面/主界面菜单箭头.png",
+                "threshold": 0.68,
+                "order_by": "Score"
+            }
+        }
+    },
     "下一步_颜色": {
         "recognition": {
             "type": "ColorMatch",
