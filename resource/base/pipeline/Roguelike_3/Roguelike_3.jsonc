@@ -1985,8 +1985,16 @@
             }
         },
         "pre_delay": 1000,
+        // OCR 可能把左边的效应名称和「队伍调整」合成一框，靠右点以避开「选择效应」。
         "action": {
-            "type": "Click"
+            "type": "Custom",
+            "param": {
+                "custom_action": "ClickAnchor",
+                "custom_action_param": {
+                    "position": "right",
+                    "x": -20
+                }
+            }
         },
         // 点完「队伍调整」是一层页面切换，之前直接进读编队（实测点完 0.5s 就读），
         // 页面还在动画里时三行头像一个都对不上（2026-12-11 日志：0.23~0.61 分）。
