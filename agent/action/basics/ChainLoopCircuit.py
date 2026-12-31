@@ -29,8 +29,11 @@ from maa.define import RecognitionDetail
 
 from maa.context import Context
 from maa.custom_action import CustomAction
+import logging
 import random
 import time
+
+logger = logging.getLogger(__name__)
 
 
 class ChainLoopCircuit(CustomAction):
@@ -93,8 +96,9 @@ class ChainLoopCircuit(CustomAction):
         result = self.find_max_elimination(matrix)
         if result:
             (start_i, start_j), (end_i, end_j), count = result
-            print(
-                f"最佳移动: 从({start_i}, {start_j})移动到({end_i}, {end_j})，可消除{count}个球"
+            logger.debug(
+                "最佳移动: 从(%d, %d)移动到(%d, %d)，可消除%d个球",
+                start_i, start_j, end_i, end_j, count,
             )
             begin_x, begin_y = self.get_click_position(start_i, start_j)
             end_x, end_y = self.get_click_position(end_i, end_j)
@@ -102,7 +106,7 @@ class ChainLoopCircuit(CustomAction):
                 begin_x, begin_y, end_x, end_y, 1000
             ).wait()
         else:
-            print("没有找到有效移动")
+            logger.debug("没有找到有效移动")
         return CustomAction.RunResult(success=True)
 
     def parse_puzzle_layout(self, recognition_data, matrix, fill_value=-1):

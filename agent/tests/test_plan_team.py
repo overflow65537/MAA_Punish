@@ -13,6 +13,7 @@ from action.basics.selection import plan_team as plan_team_module
 from action.basics.selection.cache import BoxCache
 from action.basics.selection.plan_team import plan_team
 from action.basics.selection.types import Card, LevelCondition, TeamPlan
+from logger_component import LoggerComponent
 
 
 def role(role_type: str, **metadata: int) -> dict:
@@ -306,6 +307,27 @@ def _full_team() -> tuple[BoxCache, dict]:
         ("ice", "进攻", 1, 3), ("ice", "装甲", 2, 3), ("ice", "辅助", 3, 3)
     )
     return cache, roles
+
+
+def test_only_final_team_is_sent_to_host(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    component = LoggerComponent(logging.Logger("action"))
+    monkeypatch.setattr(plan_team_module, "logger", component.logger)
+    cache, roles = _full_team()
+    try:
+        plan_team(cache, LevelCondition(element="ice", size=2), roles)
+        plan_team(BoxCache(), LevelCondition(), roles)
+        component.logger.error("测试错误")
+    finally:
+        component.close()
+
+    assert capsys.readouterr() == ("队伍：进攻 / 装甲\n", "")
+    log = next((tmp_path / "debug").glob("custom_*.log")).read_text(encoding="utf-8")
+    assert "DEBUG - PlanTeam: 候选" in log
+    assert "INFO - PlanTeam: 人数上限" in log
+    assert "INFO - 队伍：进攻 / 装甲" in log
+    assert "WARNING - PlanTeam: 没有可用的 R 位" in log
+    assert "ERROR - 测试错误" in log
 
 
 class TestSize:

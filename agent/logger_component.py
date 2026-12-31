@@ -33,6 +33,10 @@ def _is_owned(handler: logging.Handler) -> bool:
     return getattr(handler, _OWNED_ATTR, False)
 
 
+def _is_team_plan(record: logging.LogRecord) -> bool:
+    return record.levelno == logging.INFO and getattr(record, "team_plan", False)
+
+
 def _drop_owned_handlers(logger: logging.Logger) -> None:
     """摘掉本组件自己挂的 handler，保留同名 logger 上其它使用者的 handler。"""
     for handler in logger.handlers[:]:
@@ -48,8 +52,8 @@ def _drop_owned_handlers(logger: logging.Logger) -> None:
 class LoggerComponent:
     """提供统一的自定义日志记录器配置与过期日志清理功能。
 
-    handler 挂在 ``logging.getLogger(f"agent.{name}")`` 这个**全局共享**的 logger 上，
-    同名模块的所有实例共用。因此：
+    传入模块名时使用 ``agent.{name}``，也可直接配置已有的 logger。
+    同名模块的所有实例共用 handler。因此：
 
     - 已为当天配置好就直接复用，不再每次新建实例都摘掉重挂；跨天时换成当天的文件；
     - 不在 ``__del__`` 里摘 handler：每场战斗都会新建 CombatTask / CombatActions 等
@@ -58,25 +62,16 @@ class LoggerComponent:
       重建与 :meth:`close` 都不得动它们。需要释放文件时显式调用 :meth:`close`，
       它也只释放本组件的。
 
-    日志的去处（本项目约定）：
-
-    - ``debug/custom_YYYYMMDD.log``：本组件的 FileHandler 全量收，DEBUG 也收；
-    - stdout：本组件的 StreamHandler，控制台，以及 subprocess 模式下宿主的 agent 管道
-      （宿主只转发带 ``| INFO |`` 这类标记的行，Python 日志形如
-      ``2026-12-08 22:22:07,815 - INFO - ...``，因此不会进 UI）；
-    - CFA/MFW 的 UI 日志面板：只有嵌入式模式会桥接，且只认**模块级** ``logger`` / ``log``
-      上 INFO 及以上的记录，挂在实例上（``self.logger``）的不在桥接范围。
-
-    所以「只留本地、不上 UI」的细节写 ``logger.debug(...)``，要给人看的写
-    ``logger.info(...)``。
+    ``debug/custom_YYYYMMDD.log`` 收录 DEBUG 及以上的日志。
+    标准 Agent 的输出会逐行显示在宿主中，只转发编队计算器标记的最终名单。
     """
 
-    def __init__(self, name: str):
-        self.logger = self._setup_logger(name)
+    def __init__(self, name: str | logging.Logger):
+        logger = logging.getLogger(f"agent.{name}") if isinstance(name, str) else name
+        self.logger = self._setup_logger(logger)
         self._clear_old_logs()
 
-    def _setup_logger(self, name: str) -> logging.Logger:
-        logger = logging.getLogger(f"agent.{name}")
+    def _setup_logger(self, logger: logging.Logger) -> logging.Logger:
         logger.setLevel(logging.DEBUG)
         logger.propagate = False
 
@@ -105,20 +100,19 @@ class LoggerComponent:
         _drop_owned_handlers(logger)
 
         stream_handler = logging.StreamHandler(stream=stream_target)
-        stream_handler.setLevel(logging.DEBUG)
-        stream_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        stream_handler.setLevel(logging.INFO)
+        stream_handler.addFilter(_is_team_plan)
         setattr(stream_handler, _OWNED_ATTR, True)
         logger.addHandler(stream_handler)
 
-        # 日志文件只是附加产物：目录不可建、文件被其它进程占用（Windows 上很常见）、
-        # 只读挂载等情况下退化成 console-only，不能让日志初始化把任务或单测打挂。
+        # 文件不可写时仍只转发编队名单，不能因日志初始化失败而中断任务。
         try:
             os.makedirs(LOG_DIR, exist_ok=True)
             file_handler = logging.FileHandler(
                 log_file_path, mode="a", encoding="utf-8"
             )
         except OSError as exc:
-            logger.warning("无法写入日志文件，退化为仅控制台输出: %s", exc)
+            logger.warning("无法写入日志文件: %s", exc)
             return logger
 
         file_handler.setLevel(logging.DEBUG)

@@ -1,7 +1,6 @@
 """统一日志出口：走项目的 ``LoggerComponent``，才能写进 ``debug/custom_YYYYMMDD.log``。
 
-背景：项目里只有 ``LoggerComponent`` 会给 logger 挂文件 + stdout 两个 handler，
-直接 ``logging.getLogger(__name__)`` 拿到的 logger 没有任何 handler，日志会被丢掉。
+标准 Agent 启动时也会为 ``action.*`` 配置日志，只有编队计算结果会转发给宿主。
 
 两个细节：
 

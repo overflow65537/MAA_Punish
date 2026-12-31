@@ -9,11 +9,14 @@ from typing import cast
 from maa.context import Context
 from maa.define import Rect
 import json
+import logging
 
 from action.basics.InterfaceZone.roi_zone_controller import (
     offset_path,
     zones_for,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def capture_roi_zones(context: Context, controller: str) -> bool:
@@ -35,7 +38,7 @@ def capture_roi_zones(context: Context, controller: str) -> bool:
                 "offset": offset,
                 "hit": True,
             }
-            print(f"{key} recognized={recognized} offset={offset}")
+            logger.debug("%s recognized=%s offset=%s", key, recognized, offset)
         else:
             result[key] = {
                 "default": default,
@@ -52,7 +55,7 @@ def capture_roi_zones(context: Context, controller: str) -> bool:
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4, ensure_ascii=False)
 
-    print(f"capture_roi_zones controller={controller} saved to {output_path}")
+    logger.debug("capture_roi_zones controller=%s saved to %s", controller, output_path)
     return not failed
 
 

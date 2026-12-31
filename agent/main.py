@@ -1,20 +1,26 @@
+import logging
 import sys
 import os
 
 # 添加父目录为sys.path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-print(sys.path)
 
 from maa.agent.agent_server import AgentServer
-from maa.toolkit import Toolkit
+from maa.define import LoggingLevelEnum
+from maa.tasker import Tasker
 
-from agent_file import *
-
-from action.combat.config.validate_config import validate_role_actions
+from logger_component import LOG_DIR, LoggerComponent
 
 
 def main():
-    Toolkit.init_option("./")
+    # 注册组件前配置日志，避免普通 action.* logger 的警告回退到 stderr。
+    LoggerComponent(logging.getLogger("action"))
+    Tasker.set_stdout_level(LoggingLevelEnum.Off)
+    Tasker.set_log_dir(LOG_DIR)
+
+    import agent_file  # noqa: F401 - 导入时向 AgentServer 注册组件
+    from action.combat.config.validate_config import validate_role_actions
+
     validate_role_actions()
     if len(sys.argv) > 1:
         socket_id = sys.argv[-1]

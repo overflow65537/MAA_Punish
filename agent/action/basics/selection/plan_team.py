@@ -98,8 +98,11 @@ def plan_team(
         B=_name_of(picked["B"]),
     )
     if plan.is_valid():
-        # 这条会直接弹到 MAA 的通知里，只留角色名，别带英文和人数
-        logger.info("队伍：%s", " / ".join(n for n in (plan.R, plan.Y, plan.B) if n))
+        logger.info(
+            "队伍：%s",
+            " / ".join(n for n in (plan.R, plan.Y, plan.B) if n),
+            extra={"team_plan": True},
+        )
     else:
         logger.warning("PlanTeam: 没有可用的 R 位，计划无效")
     return plan

@@ -9,8 +9,11 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 import json
+import logging
 import time
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 兑换码列表 / 填码动作所在的节点
 CODE_NODE = "可以输入兑换码"
@@ -61,10 +64,9 @@ class RedeemCode(CustomAction):
             else:
                 context.run_task("点击兑换码")
                 time.sleep(0.1)
-                print(code)
 
                 self.send_msg(context, f"开始兑换 {code}")
-                print(f"输入兑换码 {code}")
+                logger.debug("输入兑换码 %s", code)
                 context.tasker.controller.post_input_text(str(code))
                 time.sleep(0.1)
                 context.run_task("确认兑换")
@@ -107,19 +109,19 @@ class CheckRedeemCode(CustomRecognition):
     ) -> CustomRecognition.AnalyzeResult | None:
         codes = load_codes(context)
         if codes is None:
-            print(f"{CODE_NODE} 节点不存在，跳过兑换")
+            logger.debug("%s 节点不存在，跳过兑换", CODE_NODE)
             return None
 
         inv_code = load_redeemed_codes()
         for code in codes:
             if code in inv_code:
                 continue
-            print(f"兑换码 {code} 未兑换")
+            logger.debug("兑换码 %s 未兑换", code)
             # 只是用来决定要不要进兑换流程，不需要点击，box 给个空值就行
             return CustomRecognition.AnalyzeResult(
                 box=(0, 0, 0, 0),
                 detail={"status": "need_redeem", "code": code},
             )
 
-        print("所有兑换码均已兑换")
+        logger.debug("所有兑换码均已兑换")
         return None
