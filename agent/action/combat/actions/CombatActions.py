@@ -517,6 +517,16 @@ class CombatActions:
             return result
         return False
 
+    def count_template_matches(self, node: str) -> int | None:
+        """数当前帧中通过阈值的模板。未能执行识别和成功识别到零个要区分。"""
+        image = self._get_image()
+        if image is None:
+            return None
+        result = self._run_recognition(node, node, image)
+        if result is None:
+            return None
+        return len(result.filtered_results) if result.hit else 0
+
     def is_ultimate_ready(
         self, *, image: Any = None, fresh: bool = False
     ) -> bool | None:
@@ -681,24 +691,32 @@ class CombatActions:
         """取当前画面（供角色专属视觉判据复用，避免重复截屏逻辑）。"""
         return self._get_image(fresh=fresh)
 
+    def signal_ball_sequence(self, image: Any | None = None) -> tuple[str | None, ...]:
+        """只读球色，供形态判断和消球决策共用，不额外识别球数和能量。"""
+        if image is None:
+            image = self._get_image()
+        return tuple(self._observations(image))
+
+    def read_energy_value(self, image: Any | None = None) -> int:
+        """读取当前帧的必杀能量值。"""
+        if image is None:
+            image = self._get_image()
+        result = self._run_recognition(ENERGY_BAR_NODE, ENERGY_BAR_NODE, image)
+        return energy_bar_value(result)
+
     def build_snapshot(self, image: Any | None = None) -> BattleSnapshot:
         """从同一帧组装完整感知快照；策略后续只读该快照，不再重复截屏。"""
         if image is None:
             image = self._get_image(fresh=True)
 
         role = self._role
-        # 识别源统一走 _observations()（按角色 vision 决定 HSV/模板），
-        # 与 plan_signal_ball_elimination 共用同一策略点
-        sequence = self._observations(image)
-
-        energy_result = self._run_recognition(
-            ENERGY_BAR_NODE, ENERGY_BAR_NODE, image
-        )
+        sequence = self.signal_ball_sequence(image)
+        energy = self.read_energy_value(image)
         return BattleSnapshot(
-            ball_sequence=tuple(sequence),
+            ball_sequence=sequence,
             ball_count=self.count_signal_balls(image),
             energy_ready=self.check_Skill_energy_bar(image=image),
-            energy_value=energy_bar_value(energy_result),
+            energy_value=energy,
             current_color=role.color if role is not None else "R",
             current_cls=role.cls_name if role is not None else "",
         )
