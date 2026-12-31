@@ -29,28 +29,41 @@ def _remaining(text: str) -> int | None:
     return limit - used if used <= limit else None
 
 
+def _child(result: RecognitionDetail, name: str) -> RecognitionDetail | None:
+    return next(
+        (item for item in result.best_result.sub_results if item.hit and item.name == name), None
+    )
+
+
 def _read_board(results: list[RecognitionDetail]) -> tuple[list[str], int] | None:
     board = []
     position = None
-    for result in results:
-        if result.name != "维系者_事件":
-            continue
+    for index, result in enumerate(results):
+        if (
+            result.name != f"维系者_格{index:02d}"
+            or not result.hit
+            or not result.best_result.sub_results
+        ):
+            return None
+        prefix = result.name + "_"
         # Or 在第一次命中后结束，只读取本格命中的分支。
         event = result.best_result.sub_results[-1]
-        if event.name == "维系者_当前位置":
+        if event.name == prefix + "当前位置":
             if position is not None:
                 return None
-            position = len(board)
-            event = event.best_result.sub_results[-1]  # 棋子下方的格名
-        if event.name in ("维系者_格名", "维系者_脚下格名"):
+            position = index
+            event = _child(event, prefix + "脚下格名")
+            if not event:
+                return None
+        if event.name in (prefix + "格名", prefix + "脚下格名"):
             name = event.best_result.text.translate(_TRADITIONAL).strip("[]【】「」 ")
             name = name.replace("−", "-").replace("＋", "+")
             if name not in KNOWN_EVENTS and not SHIFT.fullmatch(name):
                 return None
-        elif event.name == "维系者_未探索":
+        elif event.name == prefix + "未探索":
             name = UNKNOWN if board else START
         else:
-            name = event.name.removeprefix("维系者_")
+            name = event.name.removeprefix(prefix)
             if name not in (BATTLE, WAREHOUSE, CRATE):
                 return None
         board.append(name)
@@ -75,7 +88,7 @@ class GuardianMove(CustomRecognition):
         title_text = title.best_result.text
         if "戦闘任務" in title_text or "Battle Mission" in title_text:
             # 日服和国际服继续使用原来的首牌策略。
-            left = recognize("维系者_左牌")
+            left = recognize("维系者_左牌心")
             return self.AnalyzeResult(box=left.box, detail={"mode": "first"}) if left else None
         if BATTLE not in title_text.translate(_TRADITIONAL):
             return None
@@ -96,12 +109,16 @@ class GuardianMove(CustomRecognition):
         hand = recognize("维系者_手牌")
         if not hand:
             return None
-        cards = hand.best_result.sub_results
-        boxes = [item.box for item in cards if item.name == "维系者_牌心"]
-        digits = [item.best_result.text for item in cards if item.name == "维系者_步数"]
-        if len(boxes) != 3 or len(digits) != 3 or any(not re.fullmatch("[1-6]", d) for d in digits):
-            return None
-        steps = list(map(int, digits))
+        boxes, steps = [], []
+        for name in ("维系者_左牌", "维系者_中牌", "维系者_右牌"):
+            card = _child(hand, name)
+            if not card or card.box is None:
+                return None
+            digit = _child(card, name + "步数")
+            if not digit or not re.fullmatch("[1-6]", digit.best_result.text):
+                return None
+            boxes.append(card.box)
+            steps.append(int(digit.best_result.text))
 
         grid = recognize("维系者_棋盘")
         state = _read_board(grid.best_result.sub_results) if grid else None

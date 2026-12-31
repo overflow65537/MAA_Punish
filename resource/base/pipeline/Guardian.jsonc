@@ -314,45 +314,6 @@
             }
         }
     },
-    "维系者_左牌": {
-        "recognition": {
-            "type": "DirectHit",
-            "param": {
-                "roi": [
-                    960,
-                    610,
-                    1,
-                    1
-                ]
-            }
-        }
-    },
-    "维系者_中牌": {
-        "recognition": {
-            "type": "DirectHit",
-            "param": {
-                "roi": [
-                    1070,
-                    610,
-                    1,
-                    1
-                ]
-            }
-        }
-    },
-    "维系者_右牌": {
-        "recognition": {
-            "type": "DirectHit",
-            "param": {
-                "roi": [
-                    1180,
-                    610,
-                    1,
-                    1
-                ]
-            }
-        }
-    },
     "维系者_正在预览": {
         "recognition": {
             "type": "ColorMatch",
@@ -415,7 +376,7 @@
             }
         }
     },
-    // 牌心用于点击，读取数字的范围同时覆盖普通牌和抬起的预览牌。
+    // 每张牌用第一个子节点的牌心作为点击位置，亮度和数字区域同时覆盖普通牌和抬起的预览牌。
     "维系者_手牌": {
         "recognition": {
             "type": "And",
@@ -423,42 +384,46 @@
                 "all_of": [
                     "维系者_左牌",
                     "维系者_中牌",
-                    "维系者_右牌",
-                    {
-                        "sub_name": "维系者_牌心",
-                        "recognition": "DirectHit",
-                        "roi": "维系者_左牌"
-                    },
-                    "维系者_牌面亮起",
-                    "维系者_步数",
-                    {
-                        "sub_name": "维系者_牌心",
-                        "recognition": "DirectHit",
-                        "roi": "维系者_中牌"
-                    },
-                    "维系者_牌面亮起",
-                    "维系者_步数",
-                    {
-                        "sub_name": "维系者_牌心",
-                        "recognition": "DirectHit",
-                        "roi": "维系者_右牌"
-                    },
-                    "维系者_牌面亮起",
-                    "维系者_步数"
+                    "维系者_右牌"
                 ]
             }
         }
     },
-    "维系者_牌面亮起": {
+    "维系者_左牌": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "维系者_左牌心",
+                    "维系者_左牌亮起",
+                    "维系者_左牌步数"
+                ],
+                "box_index": 0
+            }
+        }
+    },
+    "维系者_左牌心": {
+        "recognition": {
+            "type": "DirectHit",
+            "param": {
+                "roi": [
+                    960,
+                    610,
+                    1,
+                    1
+                ]
+            }
+        }
+    },
+    "维系者_左牌亮起": {
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "roi": "维系者_牌心",
-                "roi_offset": [
-                    -30,
-                    -47,
-                    59,
-                    76
+                "roi": [
+                    930,
+                    563,
+                    60,
+                    77
                 ],
                 "lower": [
                     175,
@@ -474,16 +439,15 @@
             }
         }
     },
-    "维系者_步数": {
+    "维系者_左牌步数": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "维系者_牌心",
-                "roi_offset": [
-                    -30,
-                    -47,
-                    59,
-                    76
+                "roi": [
+                    930,
+                    563,
+                    60,
+                    77
                 ],
                 "only_rec": true,
                 "threshold": 0.75,
@@ -491,412 +455,135 @@
             }
         }
     },
-    // 从起点顺时针读取，每个格位先标出底座中心，再复用同一组事件识别。
-    "维系者_棋盘": {
+    "维系者_中牌": {
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            690,
-                            233,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            821,
-                            266,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            959,
-                            300,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            1102,
-                            338,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            1153,
-                            417,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            1043,
-                            461,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            890,
-                            421,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            773,
-                            465,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            650,
-                            510,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            501,
-                            467,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            361,
-                            423,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            232,
-                            383,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            230,
-                            306,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            347,
-                            267,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            458,
-                            233,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件",
-                    {
-                        "sub_name": "维系者_格位",
-                        "recognition": "DirectHit",
-                        "roi": [
-                            566,
-                            201,
-                            1,
-                            1
-                        ]
-                    },
-                    "维系者_事件"
-                ]
-            }
-        }
-    },
-    "维系者_事件": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "维系者_当前位置",
-                    "维系者_战斗任务",
-                    "维系者_废弃仓库",
-                    "维系者_支援箱",
-                    "维系者_未探索",
-                    "维系者_格名"
-                ]
-            }
-        }
-    },
-    "维系者_当前位置": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "维系者_棋子外圈",
-                    "维系者_棋子就位",
-                    "维系者_脚下格名"
-                ]
-            }
-        }
-    },
-    "维系者_棋子外圈": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -47,
-                    -94,
-                    94,
-                    94
+                    "维系者_中牌心",
+                    "维系者_中牌亮起",
+                    "维系者_中牌步数"
                 ],
-                "template": "维系者行动/棋子外圈.png",
-                "green_mask": true,
-                "threshold": 0.68
+                "box_index": 0
             }
         }
     },
-    // 预览时蓝圈移到预计落点，其他时候蓝圈和棋子分离说明仍在移动。
-    "维系者_棋子就位": {
+    "维系者_中牌心": {
         "recognition": {
-            "type": "Or",
+            "type": "DirectHit",
             "param": {
-                "any_of": [
-                    "维系者_底座高亮",
-                    "维系者_正在预览"
+                "roi": [
+                    1070,
+                    610,
+                    1,
+                    1
                 ]
             }
         }
     },
-    "维系者_底座高亮": {
+    "维系者_中牌亮起": {
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -56,
-                    -15,
-                    111,
-                    29
+                "roi": [
+                    1040,
+                    563,
+                    60,
+                    77
                 ],
                 "lower": [
-                    0,
-                    90,
-                    144
-                ],
-                "upper": [
-                    159,
-                    255,
-                    255
-                ],
-                "count": 300
-            }
-        }
-    },
-    "维系者_战斗任务": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -34,
-                    -58,
-                    67,
-                    67
-                ],
-                "template": "维系者行动/战斗任务.png",
-                "threshold": 0.78
-            }
-        }
-    },
-    "维系者_废弃仓库": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -34,
-                    -58,
-                    67,
-                    67
-                ],
-                "template": "维系者行动/废弃仓库.png",
-                "threshold": 0.78
-            }
-        }
-    },
-    "维系者_支援箱": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -34,
-                    -58,
-                    67,
-                    67
-                ],
-                "template": "维系者行动/支援箱.png",
-                "threshold": 0.78
-            }
-        }
-    },
-    // 只有底座可见且上方无标记才算未探索，OCR 失败不算。
-    "维系者_未探索": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "维系者_格名空白",
-                    "维系者_底座可见"
-                ]
-            }
-        }
-    },
-    "维系者_格名空白": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -39,
-                    -46,
-                    77,
-                    25
-                ],
-                "lower": [
-                    0,
-                    0,
-                    0
-                ],
-                "upper": [
-                    105,
-                    255,
-                    255
-                ],
-                "count": 2004
-            }
-        }
-    },
-    "维系者_底座可见": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -42,
-                    8,
-                    83,
-                    13
-                ],
-                "lower": [
-                    41,
-                    41,
-                    41
+                    175,
+                    175,
+                    175
                 ],
                 "upper": [
                     255,
                     255,
                     255
                 ],
-                "count": 45
+                "count": 200
             }
         }
     },
-    "维系者_格名": {
+    "维系者_中牌步数": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -39,
-                    -46,
-                    77,
-                    25
+                "roi": [
+                    1040,
+                    563,
+                    60,
+                    77
                 ],
                 "only_rec": true,
-                "threshold": 0.75
+                "threshold": 0.75,
+                "expected": "^[1-6]$"
             }
         }
     },
-    "维系者_脚下格名": {
+    "维系者_右牌": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "维系者_右牌心",
+                    "维系者_右牌亮起",
+                    "维系者_右牌步数"
+                ],
+                "box_index": 0
+            }
+        }
+    },
+    "维系者_右牌心": {
+        "recognition": {
+            "type": "DirectHit",
+            "param": {
+                "roi": [
+                    1180,
+                    610,
+                    1,
+                    1
+                ]
+            }
+        }
+    },
+    "维系者_右牌亮起": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    1150,
+                    563,
+                    60,
+                    77
+                ],
+                "lower": [
+                    175,
+                    175,
+                    175
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
+                "count": 200
+            }
+        }
+    },
+    "维系者_右牌步数": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": "维系者_格位",
-                "roi_offset": [
-                    -39,
-                    -13,
-                    77,
-                    25
+                "roi": [
+                    1150,
+                    563,
+                    60,
+                    77
                 ],
                 "only_rec": true,
-                "threshold": 0.75
+                "threshold": 0.75,
+                "expected": "^[1-6]$"
             }
         }
     },
