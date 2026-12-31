@@ -74,6 +74,9 @@ class BaseRole:
 
     SWITCH_PHASE = "switch"
 
+    # 只按需识别的角色可跳过每轮预先计算的球序、能量和 QTE 快照。
+    needs_snapshot = True
+
     # 非 None 时覆盖 CombatTask.SWITCH_VERIFY_TIMEOUT（单次切人 QTE 尝试窗口）
     switch_verify_timeout: float | None = None
 

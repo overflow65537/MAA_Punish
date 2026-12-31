@@ -30,6 +30,8 @@ _SPECIAL_BALL_NODE = "检查逆冕特殊球"
 _SPECIAL_ATK_TIMEOUT = 5.0
 _SKILL_CHARGE_TIMEOUT = 10.0
 _SKILL_MISSES_TO_FINISH = 2
+_ATTACK_BURST = 3
+_ATTACK_INTERVAL_MS = 50
 _FARM_MAX_TICKS = 20
 _FULL_BALL_THRESHOLD = 16
 _SPECIAL_BALL_MIN = 7
@@ -37,6 +39,8 @@ _SPECIAL_BALL_MIN = 7
 
 class InverseCrown(BaseRole):
     """逆冕：特殊球 → 大招 → 切人。"""
+
+    needs_snapshot = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -79,6 +83,10 @@ class InverseCrown(BaseRole):
     def _special_ball_ready(self) -> bool:
         return bool(self.action.check_status(_SPECIAL_BALL_NODE))
 
+    def _attack_burst(self) -> bool:
+        # 一组只检查一次闪避，短连打后交还战斗循环检查大招和退战。
+        return self.action.attack_burst(_ATTACK_BURST, _ATTACK_INTERVAL_MS)
+
     def _is_cage_mode(self) -> bool:
         # 囚笼的 cage 开关写在选人节点上（区域节点 Override → 选人_R/Y/B.attach）
         node = self.combat.context.get_node_data("选人_R")
@@ -113,31 +121,39 @@ class InverseCrown(BaseRole):
 
     def _phase_idle(self) -> None:
         self.action.lens_lock()
-        self.action.attack()
+        self._farm_ticks = 0
+        self._phase_farm()
 
+    def _phase_farm(self) -> None:
         if self._try_start_skill():
             return
-
-        ball_count = self.action.count_signal_balls()
-        if ball_count >= _FULL_BALL_THRESHOLD:
-            self.action.logger.info("球数满足条件，进行球消")
-            self.phase = "ball_dump"
+        if not self._attack_burst():
             return
 
-        if ball_count > _SPECIAL_BALL_MIN and self._special_ball_ready():
-            self.action.logger.info("特殊球就绪")
-            self.phase = "special_press"
-            return
+        # 连打后用同一张新截图核对特殊球和球数，避免再绕回开场多打一组。
+        self._farm_ticks += 1
+        special_ready = self._special_ball_ready()
+        if self._farm_ticks == 1 or special_ready:
+            ball_count = self.action.count_signal_balls()
+            if ball_count >= _FULL_BALL_THRESHOLD:
+                self.action.logger.info("球数满足条件，进行球消")
+                self.phase = "ball_dump"
+                return
+            if special_ready and ball_count > _SPECIAL_BALL_MIN:
+                self.action.logger.info("特殊球就绪")
+                self.phase = "special_press"
+                return
 
-        self.action.logger.info("特殊球未就绪")
-        self._farm_ticks = 0
-        self.phase = "farm"
+        self.phase = "farm" if self._farm_ticks < _FARM_MAX_TICKS else "idle"
 
     def _phase_ball_dump(self) -> None:
         self.action.ball_elimination_target()
         self.phase = "idle"
 
     def _phase_special_press(self) -> None:
+        # 上一组普攻可能已攒满大招，长按特殊球前再确认一次。
+        if self._try_start_skill():
+            return
         self.combat.context.run_action(
             "长按1号球",
             pipeline_override={"长按1号球": {"duration": 5500}},
@@ -155,7 +171,7 @@ class InverseCrown(BaseRole):
         if time.monotonic() >= self._special_atk_deadline:
             self.phase = "idle"
             return
-        self.action.attack()
+        self._attack_burst()
 
     def _phase_skill(self) -> None:
         # 每轮先看新帧。流光会短暂遮住按钮，连续两轮未亮才确认消耗。
@@ -173,15 +189,3 @@ class InverseCrown(BaseRole):
             return
         if ready and not self._skill_cage:
             self.action.use_skill()
-
-    def _phase_farm(self) -> None:
-        if self._try_start_skill():
-            return
-        self.action.attack()
-        if self._special_ball_ready():
-            self.action.logger.info("特殊球就绪")
-            self.phase = "idle"
-            return
-        self._farm_ticks += 1
-        if self._farm_ticks >= _FARM_MAX_TICKS:
-            self.phase = "idle"

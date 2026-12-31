@@ -335,7 +335,7 @@ class CombatTask:
     def _refresh_snapshot(self) -> None:
         """用本 tick 已截的帧组装感知快照；策略只读快照，不重复截屏。"""
         role = self.get_current_role()
-        if role is None or self.frame is None:
+        if role is None or self.frame is None or not role.needs_snapshot:
             self.snapshot = None
             return
         snapshot = role.action.build_snapshot(self.frame)

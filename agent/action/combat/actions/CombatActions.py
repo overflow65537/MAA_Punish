@@ -212,7 +212,7 @@ class CombatActions:
         用于把连打间隔压到最小。
         :param count: 攻击次数，默认5
         :param interval: 每次攻击间隔（毫秒），默认0（尽可能短）
-        :return: True
+        :return: 战斗界面消失或中途收到停止请求时返回 False
         """
         image = self._get_image()
         if not self.skip_combat_gate:
@@ -221,6 +221,9 @@ class CombatActions:
                 return False
         self._auto_dodge(image)
         for _ in range(max(1, count)):
+            if self.context.tasker.stopping:
+                self._invalidate_frame()
+                return False
             self.context.run_action("攻击")
             if interval > 0:
                 time.sleep(interval / 1000)
