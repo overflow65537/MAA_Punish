@@ -227,7 +227,12 @@
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [1080, 673, 140, 44],
+                "roi": [
+                    1080,
+                    673,
+                    140,
+                    44
+                ],
                 "expected": "(?:^|[^0-9])([1-9][0-9]?)\\s*/\\s*\\1$"
             }
         }
@@ -248,49 +253,128 @@
     "维系者_战斗任务进度": {
         "recognition": {
             "type": "OCR",
-            "param": { "roi": [226, 603, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+            "param": {
+                "roi": [
+                    226,
+                    603,
+                    68,
+                    27
+                ],
+                "only_rec": true,
+                "threshold": 0.75,
+                "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$"
+            }
         }
     },
     "维系者_废弃仓库进度": {
         "recognition": {
             "type": "OCR",
-            "param": { "roi": [226, 654, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+            "param": {
+                "roi": [
+                    226,
+                    654,
+                    68,
+                    27
+                ],
+                "only_rec": true,
+                "threshold": 0.75,
+                "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$"
+            }
         }
     },
     "维系者_支援箱进度": {
         "recognition": {
             "type": "OCR",
-            "param": { "roi": [452, 603, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+            "param": {
+                "roi": [
+                    452,
+                    603,
+                    68,
+                    27
+                ],
+                "only_rec": true,
+                "threshold": 0.75,
+                "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$"
+            }
         }
     },
     "维系者_每日行动次数": {
         "recognition": {
             "type": "OCR",
-            "param": { "roi": [1094, 676, 80, 32], "only_rec": true, "threshold": 0.75, "expected": "^[0-9]{1,2}/[1-9][0-9]?$" }
+            "param": {
+                "roi": [
+                    1094,
+                    676,
+                    80,
+                    32
+                ],
+                "only_rec": true,
+                "threshold": 0.75,
+                "expected": "^[0-9]{1,2}/[1-9][0-9]?$"
+            }
         }
     },
     "维系者_左牌": {
         "recognition": {
             "type": "DirectHit",
-            "param": { "roi": [960, 610, 1, 1] }
+            "param": {
+                "roi": [
+                    960,
+                    610,
+                    1,
+                    1
+                ]
+            }
         }
     },
     "维系者_中牌": {
         "recognition": {
             "type": "DirectHit",
-            "param": { "roi": [1070, 610, 1, 1] }
+            "param": {
+                "roi": [
+                    1070,
+                    610,
+                    1,
+                    1
+                ]
+            }
         }
     },
     "维系者_右牌": {
         "recognition": {
             "type": "DirectHit",
-            "param": { "roi": [1180, 610, 1, 1] }
+            "param": {
+                "roi": [
+                    1180,
+                    610,
+                    1,
+                    1
+                ]
+            }
         }
     },
     "维系者_正在预览": {
         "recognition": {
             "type": "ColorMatch",
-            "param": { "roi": [916, 562, 308, 84], "lower": [0, 64, 135], "upper": [79, 255, 255], "count": 3000 }
+            "param": {
+                "roi": [
+                    916,
+                    562,
+                    308,
+                    84
+                ],
+                "lower": [
+                    0,
+                    64,
+                    135
+                ],
+                "upper": [
+                    79,
+                    255,
+                    255
+                ],
+                "count": 3000
+            }
         }
     },
     "维系者_可行动": {
@@ -311,9 +395,22 @@
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "roi": [480, 342, 320, 38],
-                "lower": [11, 0, 0],
-                "upper": [44, 255, 255],
+                "roi": [
+                    480,
+                    342,
+                    320,
+                    38
+                ],
+                "lower": [
+                    11,
+                    0,
+                    0
+                ],
+                "upper": [
+                    44,
+                    255,
+                    255
+                ],
                 "count": 9500
             }
         }
@@ -324,13 +421,30 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    "维系者_左牌", "维系者_中牌", "维系者_右牌",
-                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_左牌" },
-                    "维系者_牌面亮起", "维系者_步数",
-                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_中牌" },
-                    "维系者_牌面亮起", "维系者_步数",
-                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_右牌" },
-                    "维系者_牌面亮起", "维系者_步数"
+                    "维系者_左牌",
+                    "维系者_中牌",
+                    "维系者_右牌",
+                    {
+                        "sub_name": "维系者_牌心",
+                        "recognition": "DirectHit",
+                        "roi": "维系者_左牌"
+                    },
+                    "维系者_牌面亮起",
+                    "维系者_步数",
+                    {
+                        "sub_name": "维系者_牌心",
+                        "recognition": "DirectHit",
+                        "roi": "维系者_中牌"
+                    },
+                    "维系者_牌面亮起",
+                    "维系者_步数",
+                    {
+                        "sub_name": "维系者_牌心",
+                        "recognition": "DirectHit",
+                        "roi": "维系者_右牌"
+                    },
+                    "维系者_牌面亮起",
+                    "维系者_步数"
                 ]
             }
         }
@@ -340,9 +454,22 @@
             "type": "ColorMatch",
             "param": {
                 "roi": "维系者_牌心",
-                "roi_offset": [-30, -47, 59, 76],
-                "lower": [175, 175, 175],
-                "upper": [255, 255, 255],
+                "roi_offset": [
+                    -30,
+                    -47,
+                    59,
+                    76
+                ],
+                "lower": [
+                    175,
+                    175,
+                    175
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
                 "count": 200
             }
         }
@@ -352,7 +479,12 @@
             "type": "OCR",
             "param": {
                 "roi": "维系者_牌心",
-                "roi_offset": [-30, -47, 59, 76],
+                "roi_offset": [
+                    -30,
+                    -47,
+                    59,
+                    76
+                ],
                 "only_rec": true,
                 "threshold": 0.75,
                 "expected": "^[1-6]$"
@@ -365,22 +497,182 @@
             "type": "And",
             "param": {
                 "all_of": [
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [690, 233, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [821, 266, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [959, 300, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1102, 338, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1153, 417, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1043, 461, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [890, 421, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [773, 465, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [650, 510, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [501, 467, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [361, 423, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [232, 383, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [230, 306, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [347, 267, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [458, 233, 1, 1] }, "维系者_事件",
-                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [566, 201, 1, 1] }, "维系者_事件"
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            690,
+                            233,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            821,
+                            266,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            959,
+                            300,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            1102,
+                            338,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            1153,
+                            417,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            1043,
+                            461,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            890,
+                            421,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            773,
+                            465,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            650,
+                            510,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            501,
+                            467,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            361,
+                            423,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            232,
+                            383,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            230,
+                            306,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            347,
+                            267,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            458,
+                            233,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件",
+                    {
+                        "sub_name": "维系者_格位",
+                        "recognition": "DirectHit",
+                        "roi": [
+                            566,
+                            201,
+                            1,
+                            1
+                        ]
+                    },
+                    "维系者_事件"
                 ]
             }
         }
@@ -404,7 +696,11 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["维系者_棋子外圈", "维系者_棋子就位", "维系者_脚下格名"]
+                "all_of": [
+                    "维系者_棋子外圈",
+                    "维系者_棋子就位",
+                    "维系者_脚下格名"
+                ]
             }
         }
     },
@@ -413,7 +709,12 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-47, -94, 94, 94],
+                "roi_offset": [
+                    -47,
+                    -94,
+                    94,
+                    94
+                ],
                 "template": "维系者行动/棋子外圈.png",
                 "green_mask": true,
                 "threshold": 0.68
@@ -425,7 +726,10 @@
         "recognition": {
             "type": "Or",
             "param": {
-                "any_of": ["维系者_底座高亮", "维系者_正在预览"]
+                "any_of": [
+                    "维系者_底座高亮",
+                    "维系者_正在预览"
+                ]
             }
         }
     },
@@ -434,9 +738,22 @@
             "type": "ColorMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-56, -15, 111, 29],
-                "lower": [0, 90, 144],
-                "upper": [159, 255, 255],
+                "roi_offset": [
+                    -56,
+                    -15,
+                    111,
+                    29
+                ],
+                "lower": [
+                    0,
+                    90,
+                    144
+                ],
+                "upper": [
+                    159,
+                    255,
+                    255
+                ],
                 "count": 300
             }
         }
@@ -446,7 +763,12 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-34, -58, 67, 67],
+                "roi_offset": [
+                    -34,
+                    -58,
+                    67,
+                    67
+                ],
                 "template": "维系者行动/战斗任务.png",
                 "threshold": 0.78
             }
@@ -457,7 +779,12 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-34, -58, 67, 67],
+                "roi_offset": [
+                    -34,
+                    -58,
+                    67,
+                    67
+                ],
                 "template": "维系者行动/废弃仓库.png",
                 "threshold": 0.78
             }
@@ -468,7 +795,12 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-34, -58, 67, 67],
+                "roi_offset": [
+                    -34,
+                    -58,
+                    67,
+                    67
+                ],
                 "template": "维系者行动/支援箱.png",
                 "threshold": 0.78
             }
@@ -479,7 +811,10 @@
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["维系者_格名空白", "维系者_底座可见"]
+                "all_of": [
+                    "维系者_格名空白",
+                    "维系者_底座可见"
+                ]
             }
         }
     },
@@ -488,9 +823,22 @@
             "type": "ColorMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-39, -46, 77, 25],
-                "lower": [0, 0, 0],
-                "upper": [105, 255, 255],
+                "roi_offset": [
+                    -39,
+                    -46,
+                    77,
+                    25
+                ],
+                "lower": [
+                    0,
+                    0,
+                    0
+                ],
+                "upper": [
+                    105,
+                    255,
+                    255
+                ],
                 "count": 2004
             }
         }
@@ -500,9 +848,22 @@
             "type": "ColorMatch",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-42, 8, 83, 13],
-                "lower": [41, 41, 41],
-                "upper": [255, 255, 255],
+                "roi_offset": [
+                    -42,
+                    8,
+                    83,
+                    13
+                ],
+                "lower": [
+                    41,
+                    41,
+                    41
+                ],
+                "upper": [
+                    255,
+                    255,
+                    255
+                ],
                 "count": 45
             }
         }
@@ -512,7 +873,12 @@
             "type": "OCR",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-39, -46, 77, 25],
+                "roi_offset": [
+                    -39,
+                    -46,
+                    77,
+                    25
+                ],
                 "only_rec": true,
                 "threshold": 0.75
             }
@@ -523,7 +889,12 @@
             "type": "OCR",
             "param": {
                 "roi": "维系者_格位",
-                "roi_offset": [-39, -13, 77, 25],
+                "roi_offset": [
+                    -39,
+                    -13,
+                    77,
+                    25
+                ],
                 "only_rec": true,
                 "threshold": 0.75
             }
