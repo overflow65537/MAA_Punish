@@ -125,7 +125,7 @@
         },
         "post_delay": 1000
     },
-    "退出血清界面_err": {
+    "取消血清弹窗": {
         "recognition": {
             "type": "And",
             "param": {
@@ -195,72 +195,237 @@
         },
         "post_delay": 1000
     },
-    "返回主菜单_err": {
+    // 日常任务只在首次导航前定位一次。打开子页面后即使还在转场，也不能再走通用返回。
+    "任务入口_定位主界面": {
+        "max_hit": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
-            "检查主界面2",
-            "点击频率过快",
-            "检查主界面",
-            "[JumpBack]从战斗中返回",
-            "[JumpBack]退出血清界面_err",
-            "返回主菜单",
-            "[JumpBack]从选人界面返回_厄愿潮声",
-            "[JumpBack]退出_寒境曙光",
-            "[JumpBack]选择宝箱奖励_厄愿潮声",
-            "[JumpBack]点击继续",
-            "[JumpBack]关闭奖励",
-            "[JumpBack]等级提升",
-            "[JumpBack]关闭升级提示",
-            "[JumpBack]返回",
-            "[JumpBack]下一步",
-            "[JumpBack]退出_厄愿潮声"
-        ],
-        "on_error": [
-            "重启游戏"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.返回主菜单_err"
-        }
+            "[JumpBack]任务入口_收起主页面菜单",
+            "[JumpBack]意外点击_主界面",
+            "主界面_战斗节点",
+            "[JumpBack]任务入口_返回"
+        ]
     },
-    "从战斗中返回": {
+    // 一次只退一层，交回调用方确认是否已到主界面。未识别的画面等待正常超时。
+    "任务入口_返回": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "roi": [
-                    930,
-                    567,
-                    191,
-                    131
-                ],
-                "template": [
-                    "战斗/闪避.png"
+                "any_of": [
+                    "返回主菜单_reco",
+                    "返回",
+                    "任务入口_收起主页面菜单",
+                    "任务入口_确认撤退",
+                    "任务入口_撤退",
+                    "从战斗中返回",
+                    "任务入口_退出特殊界面",
+                    "关闭首次说明弹窗",
+                    "关闭体力界面",
+                    "关闭奖励",
+                    "点击空白处关闭",
+                    "等级提升",
+                    "关闭升级提示",
+                    "点击频率过快"
                 ]
+            }
+        },
+        // 防止目标入口不可用时，在主界面和同一个子菜单之间反复跳转。
+        "max_hit": 8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "关闭首次说明弹窗",
+            "关闭体力界面",
+            "关闭奖励",
+            "点击空白处关闭",
+            "等级提升",
+            "关闭升级提示",
+            "点击频率过快",
+            "任务入口_收起主页面菜单",
+            // 只点主界面按钮，不进入会被肉鸽任务覆盖的「检查主界面2」。
+            "返回主菜单_reco",
+            "任务入口_确认撤退",
+            "任务入口_撤退",
+            "从战斗中返回",
+            "任务入口_退出特殊界面",
+            "返回",
+            // 两帧之间画面已变化，直接回到调用方，不能按上一帧的位置点击。
+            "空任务"
+        ]
+    },
+    "任务入口_收起主页面菜单": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["打开设置", "打开邮件"]
             }
         },
         "action": {
             "type": "Click",
             "param": {
-                "target": [
-                    1217,
-                    47
+                "target": [1204, 459]
+            }
+        },
+        "post_delay": 800
+    },
+    "从战斗中返回": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["检查闪避", "任务入口_暂停键"],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 800
+    },
+    "任务入口_暂停键": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["战斗中", "战斗中_布局错误"]
+            }
+        }
+    },
+    "任务入口_撤退": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["撤退_宣叙妄响", "任务入口_暂停菜单"]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_delay": 800
+    },
+    "任务入口_暂停菜单": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [575, 620, 350, 100],
+                "expected": ["重新开始", "重新開始"]
+            }
+        }
+    },
+    "任务入口_退出战斗提示": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [300, 230, 680, 134],
+                "expected": ["是否退出本次战斗", "是否退出本次戰鬥"]
+            }
+        }
+    },
+    "任务入口_确认撤退": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["任务入口_退出战斗提示", "确定_文字"],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 700,
+            "timeout": 2700,
+            "rate_limit": 125,
+            "target": [
+                310,
+                210,
+                640,
+                362
+            ]
+        },
+        "post_delay": 1750
+    },
+    "任务入口_退出特殊界面": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    // 结算页的退出按钮和重新开始并列，只点「退出」。
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": ["手动战斗_作战失败", "退出_文字"],
+                                "box_index": 1
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": ["收起布局菜单", "退出布局菜单"],
+                                "box_index": 1
+                            }
+                        }
+                    },
+                    // 链合回路暂停时仍看得到棋盘，先判断暂停弹窗，避免再次点击右上角。
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": ["任务过程", "继续_链合回路", "退出战斗"],
+                                "box_index": 2
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "And",
+                            "param": {
+                                "all_of": [
+                                    "任务过程",
+                                    {
+                                        "recognition": {
+                                            "type": "ColorMatch",
+                                            "param": {
+                                                "roi": [-178, 55, 54, 56],
+                                                "lower": [[225, 225, 225]],
+                                                "upper": [[255, 255, 255]],
+                                                "count": 70,
+                                                "connected": true
+                                            }
+                                        }
+                                    }
+                                ],
+                                "box_index": 1
+                            }
+                        }
+                    },
+                    "退出_寒境曙光",
+                    "寒境曙光_退出挑战",
+                    "退出_厄愿潮声",
+                    "返回_图标",
+                    "错误点击_商品",
+                    "点击继续",
+                    "下一步"
                 ]
             }
         },
-        "next": [
-            "返回主菜单",
-            "[JumpBack]退出_肉鸽",
-            "[JumpBack]暂离_寒境曙光",
-            "[JumpBack]关闭奖励",
-            "[JumpBack]驻扎点报警_寒境曙光",
-            "[JumpBack]支援等级提升_寒境曙光",
-            "[JumpBack]选择军事支援_寒境曙光",
-            "[JumpBack]选择经济支援_寒境曙光",
-            "[JumpBack]选择基建支援_寒境曙光",
-            "[JumpBack]关闭奖励_寒境曙光",
-            "[JumpBack]下一页",
-            "[JumpBack]确定",
-            "[JumpBack]撤退_宣叙妄响",
-            "[JumpBack]放弃战斗_矩阵循生"
-        ]
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2300,
+            "rate_limit": 125,
+            "target": [
+                798,
+                562,
+                385,
+                125
+            ]
+        },
+        "post_delay": 1000
     },
     "重启游戏": {
         "action": {
@@ -359,25 +524,8 @@
         },
         "post_delay": 1000,
         "next": [
-            "点击频率过快_确认",
-            "点击频率过快",
-            "返回主菜单_err"
-        ]
-    },
-    "点击频率过快_确认": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "确定_文字"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "返回主菜单_err"
+            "确定",
+            "空任务"
         ]
     },
     "识别体力": {

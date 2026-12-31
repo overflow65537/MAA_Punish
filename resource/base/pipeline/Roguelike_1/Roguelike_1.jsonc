@@ -1,9 +1,37 @@
 {
     "宣叙妄响": {
+        "anchor": {
+            "时宇漫纪目标": "肉鸽_打开多维演绎",
+            "多维演绎目标": "打开宣叙妄响",
+            "肉鸽目标玩法": "宣叙妄响_玩法内"
+        },
+        "next": [
+            "宣叙妄响_玩法内",
+            "导航去肉鸽"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.宣叙妄响"
+        }
+    },
+    "宣叙妄响_玩法内": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "未完待续_宣叙妄响",
+                    "揭开帷幕_宣叙妄响",
+                    "宣叙妄响内部",
+                    "选择人物_宣叙妄响",
+                    "跳过剧情_宣叙妄响",
+                    "选择难度_宣叙妄响"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
-            "[JumpBack]覆盖布局菜单",
             "宣叙妄响内部",
             "[JumpBack]选择人物_宣叙妄响",
             "[JumpBack]确认跳过",
@@ -11,19 +39,8 @@
             "[JumpBack]确定",
             "[JumpBack]选择难度_宣叙妄响",
             "[JumpBack]揭开帷幕_宣叙妄响",
-            "[JumpBack]未完待续_宣叙妄响",
-            "[JumpBack]打开宣叙妄响",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开时宇漫纪",
-            "[JumpBack]打开空中花园",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]意外点击_限定活动",
-            "[JumpBack]意外点击_主界面"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.宣叙妄响"
-        }
+            "[JumpBack]未完待续_宣叙妄响"
+        ]
     },
     "宣叙妄响内部_文字": {
         "recognition": {
@@ -1567,6 +1584,22 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                830,
+                570,
+                425,
+                142
+            ],
+            "rate_limit": 100,
+            "timeout": 2200
+        },
+        "post_delay": 450,
+        "next": [
+            "[Anchor]肉鸽入口后续",
+            "空任务"
+        ]
     }
 }

@@ -1,8 +1,5 @@
 {
     "历战映射": {
-        "on_error": [
-            "返回主菜单"
-        ],
         "next": [
             // UID 是基础能力：入口 next 首位接一下，读完 JumpBack 回来继续跑本任务
             "[JumpBack]检查UID",
@@ -24,6 +21,7 @@
             "[JumpBack]成员整备",
             "识别历战分数",
             "开始挑战",
+            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]前往作战",
             "[JumpBack]打开历战映射",
             "[JumpBack]打开挑战",
@@ -426,9 +424,17 @@
             "type": "Click"
         },
         "post_wait_freezes": {
-            "time": 500,
-            "timeout": 2000
-        }
+            "time": 650,
+            "timeout": 2400,
+            "rate_limit": 100,
+            "target": [
+                860,
+                545,
+                410,
+                175
+            ]
+        },
+        "post_delay": 1150
     },
     "打开历战映射": {
         "recognition": {

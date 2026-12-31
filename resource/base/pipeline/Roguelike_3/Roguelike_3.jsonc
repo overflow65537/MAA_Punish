@@ -25,10 +25,58 @@
                 }
             }
         },
+        "anchor": {
+            "时宇漫纪目标": "肉鸽_打开多维演绎",
+            "多维演绎目标": "打开矩阵循生",
+            "肉鸽目标玩法": "矩阵循生_玩法内"
+        },
+        "next": [
+            "矩阵循生_玩法内",
+            "导航去肉鸽"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "$focus.矩阵循生"
+        }
+    },
+    "矩阵循生_玩法内": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    70,
+                                    221,
+                                    355,
+                                    243
+                                ],
+                                "expected": [
+                                    "妄影留册",
+                                    "真伪命途",
+                                    "妄影留冊",
+                                    "真偽命途",
+                                    "UNCERTAIN.*DESTINY"
+                                ]
+                            }
+                        }
+                    },
+                    "肉鸽内部",
+                    "迭变投影_矩阵循生",
+                    "转场_矩阵循生",
+                    "迭变藏品_矩阵循生",
+                    "选择装备_矩阵循生",
+                    "编队完成_矩阵循生"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
-            "[JumpBack]覆盖布局菜单",
             "肉鸽内部",
             "迭变投影_矩阵循生",
             "[JumpBack]转场_矩阵循生",
@@ -43,19 +91,9 @@
             "[JumpBack]点击继续",
             "[JumpBack]确认结束购物_矩阵循生",
             "[JumpBack]终止_矩阵循生",
-            "[JumpBack]打开矩阵循生",
-            "[JumpBack]打开多维演绎",
-            "[JumpBack]打开时宇漫纪",
-            "[JumpBack]打开空中花园",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
             "[JumpBack]确认装备_矩阵循生",
-            "[JumpBack]选择装备_矩阵循生",
-            "[JumpBack]意外点击_限定活动"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "$focus.矩阵循生"
-        }
+            "[JumpBack]选择装备_矩阵循生"
+        ]
     },
     "返回_矩阵循生": {
         "recognition": {
@@ -449,7 +487,22 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                80,
+                220,
+                348,
+                250
+            ],
+            "rate_limit": 100,
+            "timeout": 2200
+        },
+        "post_delay": 450,
+        "next": [
+            "[Anchor]肉鸽入口后续",
+            "空任务"
+        ]
     },
     "打开多维演绎": {
         "recognition": {
@@ -466,7 +519,19 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 1800,
+            "rate_limit": 100,
+            "target": [
+                350,
+                439,
+                825,
+                86
+            ]
+        },
+        "post_delay": 350
     },
     "打开挑战": {
         "recognition": {
@@ -483,7 +548,19 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 550,
+            "rate_limit": 100,
+            "timeout": 1800,
+            "target": [
+                55,
+                380,
+                195,
+                260
+            ]
+        },
+        "post_delay": 450
     },
     "启程_矩阵循生": {
         "recognition": {

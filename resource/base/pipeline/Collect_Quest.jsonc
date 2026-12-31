@@ -4,6 +4,7 @@
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "每周任务",
+            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]打开任务",
             "[JumpBack]意外点击_主界面"
         ]
@@ -709,7 +710,18 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 2000
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "rate_limit": 100,
+            "target": [
+                15,
+                195,
+                250,
+                445
+            ]
+        },
+        "post_delay": 350
     },
     "一键领取_定期": {
         "recognition": {

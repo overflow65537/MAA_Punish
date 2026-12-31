@@ -1,5 +1,33 @@
 {
     "神寂启示录": {
+        "anchor": {
+            "时宇漫纪目标": "打开神寂启示录",
+            "时宇漫纪翻页": "时宇漫纪_滑动",
+            "肉鸽目标玩法": "神寂启示录_玩法内"
+        },
+        "next": [
+            "神寂启示录_玩法内",
+            "导航去肉鸽"
+        ]
+    },
+    "神寂启示录_玩法内": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "主界面_神寂启示录",
+                    "打开启示之路",
+                    "终止_神寂启示录",
+                    "神寂启示录内部",
+                    "选择成员",
+                    "情报分析_神寂启示录",
+                    "继续情报分析_神寂启示录",
+                    "进入战斗_启示之路"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
         "next": [
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
@@ -18,12 +46,6 @@
             "[JumpBack]跳过",
             "[JumpBack]选择成员",
             "[JumpBack]打开启示之路",
-            "[JumpBack]打开神寂启示录",
-            "[JumpBack]时宇漫纪_滑动",
-            "[JumpBack]打开时宇漫纪",
-            "[JumpBack]打开空中花园",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
             "[JumpBack]继续_神寂启示录"
         ]
     },
@@ -211,6 +233,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 1800
         }
     },
     "打开时宇漫纪": {
@@ -238,7 +264,19 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "rate_limit": 100,
+            "timeout": 2000,
+            "target": [
+                44,
+                314,
+                228,
+                240
+            ]
+        },
+        "post_delay": 350
     },
     "继续情报分析_神寂启示录": {
         "recognition": {
@@ -740,7 +778,18 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                856,
+                538,
+                400,
+                172
+            ],
+            "rate_limit": 100,
+            "timeout": 2200
+        },
+        "post_delay": 450
     },
     "进入战斗_启示之路": {
         "recognition": {
@@ -804,6 +853,22 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "target": [
+                30,
+                565,
+                465,
+                130
+            ],
+            "rate_limit": 100,
+            "timeout": 2200
+        },
+        "post_delay": 450,
+        "next": [
+            "[Anchor]肉鸽入口后续",
+            "空任务"
+        ]
     }
 }
