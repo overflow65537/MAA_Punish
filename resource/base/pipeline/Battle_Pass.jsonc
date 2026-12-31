@@ -6,6 +6,7 @@
             "[JumpBack]通行证-意外处理-点击确认",
             "通行证内部",
             "[JumpBack]关闭奖励",
+            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]打开通行证",
             "[JumpBack]打开通行证_图片",
             "[JumpBack]意外点击_主界面"
@@ -124,7 +125,18 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 4000
+        "post_wait_freezes": {
+            "time": 550,
+            "timeout": 2000,
+            "rate_limit": 100,
+            "target": [
+                850,
+                105,
+                340,
+                160
+            ]
+        },
+        "post_delay": 400
     },
     "打开通行证": {
         "recognition": {
@@ -142,6 +154,17 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 4000
+        "post_wait_freezes": {
+            "time": 550,
+            "timeout": 2000,
+            "rate_limit": 100,
+            "target": [
+                850,
+                105,
+                340,
+                160
+            ]
+        },
+        "post_delay": 400
     }
 }

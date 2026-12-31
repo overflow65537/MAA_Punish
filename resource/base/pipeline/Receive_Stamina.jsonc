@@ -3,6 +3,7 @@
         "next": [
             "补给包售罄",
             "[JumpBack]关闭奖励",
+            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]领取",
             "[JumpBack]检查限购",
             "[JumpBack]点击日常补给包",
@@ -46,7 +47,30 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2100,
+            "rate_limit": 100,
+            "target": [
+                15,
+                155,
+                285,
+                510
+            ]
+        },
+        "pre_wait_freezes": {
+            "time": 500,
+            "rate_limit": 100,
+            "timeout": 1600,
+            "target": [
+                218,
+                145,
+                846,
+                459
+            ]
+        },
+        "post_delay": 400
     },
     "点击日常补给包": {
         "recognition": {
@@ -63,6 +87,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
         }
     },
     "意外点击_皮肤卡池": {

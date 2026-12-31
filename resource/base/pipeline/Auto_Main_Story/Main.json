@@ -12,7 +12,7 @@
             "[JumpBack]检查UID",
             "[JumpBack]覆盖布局菜单",
             "自动主线_主界面",
-            "[JumpBack]返回主菜单"
+            "[JumpBack]任务入口_返回"
         ]
     },
     "自动主线_主界面": {
@@ -54,11 +54,20 @@
             }
         },
         "post_wait_freezes": {
-            "time": 800
+            "time": 800,
+            "timeout": 2450,
+            "rate_limit": 100,
+            "target": [
+                734,
+                418,
+                523,
+                216
+            ]
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "post_delay": 650
     },
     "点击新版主线": {
         "recognition": {
@@ -77,6 +86,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
         }
     },
     "已经进入主线": {

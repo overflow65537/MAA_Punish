@@ -6,7 +6,8 @@
             "碎片售罄",
             "检查碎片",
             "[JumpBack]滑动",
-            "[JumpBack]打开商店",
+            "[JumpBack]任务入口_定位主界面",
+            "[JumpBack]购买物品_主界面",
             "[JumpBack]错误点击_商品",
             "[JumpBack]意外点击_主界面"
         ]
@@ -87,6 +88,21 @@
         },
         "post_delay": 1000
     },
+    // 主界面底栏的「商店」字很小，和商品列表一起做整屏 OCR 会漏掉。
+    // 确认在主界面后，单独识别原来的商店按钮，点击后回到购买物品重扫。
+    "购买物品_主界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["主界面_战斗节点"]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "打开商店"
+        ]
+    },
     "打开商店": {
         "recognition": {
             "type": "OCR",
@@ -102,6 +118,10 @@
         },
         "action": {
             "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
         }
     },
     "兑换确定按钮": {

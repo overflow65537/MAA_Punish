@@ -4,6 +4,7 @@
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "领取全部",
+            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]打开主页面菜单",
             "[JumpBack]打开邮件",
             "[JumpBack]意外点击_主界面"
@@ -46,7 +47,18 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 1000
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000,
+            "rate_limit": 100,
+            "target": [
+                182,
+                579,
+                340,
+                113
+            ]
+        },
+        "post_delay": 350
     },
     "打开主页面菜单": {
         "recognition": {
