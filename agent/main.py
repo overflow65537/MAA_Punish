@@ -16,7 +16,8 @@ def main():
     # 注册组件前配置日志，避免普通 action.* logger 的警告回退到 stderr。
     LoggerComponent(logging.getLogger("action"))
     Tasker.set_stdout_level(LoggingLevelEnum.Off)
-    Tasker.set_log_dir(LOG_DIR)
+    # 避免 Agent 和主程序同时写入、轮转同一个 maafw.log。
+    Tasker.set_log_dir(os.path.join(LOG_DIR, "agent"))
 
     import agent_file  # noqa: F401 - 导入时向 AgentServer 注册组件
     from action.combat.config.validate_config import validate_role_actions
