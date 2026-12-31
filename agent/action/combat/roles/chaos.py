@@ -11,6 +11,7 @@ class Chaos(rotation.Rotation):
     def reset_state(self) -> None:
         super().reset_state()
         self._opening_attempts = 0
+        self._final_hold_attempts = 0
         self._last_hold = None
         self._white_presses = 0
         self._wing_start = 0.0
@@ -80,10 +81,6 @@ class Chaos(rotation.Rotation):
             self.action.logger.info("卡俄斯: %s 长普", form)
 
     def _wings(self, frame: BattleSnapshot) -> None:
-        if time.monotonic() - self._wing_start > 12:
-            self.action.logger.info("卡俄斯: 六翼超时，重新识别形态")
-            self.reset_state()
-            return
         if self.phase == "wings":
             image = self.combat.frame
             lit = self.hit("卡俄斯_兆示球亮起", image)
@@ -93,8 +90,8 @@ class Chaos(rotation.Rotation):
             # 开翼演出会吞键。按库存确认消耗，不能只按发送的按键次数判断。
             if self._saw_stock and self._white_presses >= 4 and not stock and not lit:
                 self.phase = "charged"
-            elif self._white_presses >= 16:
-                self.action.logger.info("卡俄斯: 重新识别形态")
+            elif self._white_presses >= 16 or time.monotonic() - self._wing_start > 12:
+                self.action.logger.info("卡俄斯: 白球未消完，重新识别形态")
                 self.reset_state()
                 return
             else:
@@ -107,4 +104,10 @@ class Chaos(rotation.Rotation):
             self.action.logger.info("卡俄斯: 六翼二段大")
             self.finish()
         elif self._can_hold():
+            # 消完白球后兆示球已熄灭，不能靠重新开翼恢复。长普被打断时原地补按。
+            if self._final_hold_attempts >= 3:
+                self.action.logger.info("卡俄斯: 长普重试后仍未就绪，重新识别形态")
+                self.reset_state()
+                return
+            self._final_hold_attempts += 1
             self._hold(1100, "六翼")

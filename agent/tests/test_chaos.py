@@ -153,13 +153,52 @@ def test_chaos_waits_for_white_stock_and_retries_missed_press():
     assert tick(role, ready=True) == ["技能"]
 
 
-def test_chaos_interrupted_final_hold_rechecks_form():
+def test_chaos_wing_timeout_without_white_stock_rechecks_form():
+    role = make_role()
+    assert tick(role, nodes=("卡俄斯_圣胤", *WINGS)) == ["消球1"]
+    role._wing_start -= 13
+    assert tick(role, ready=True) == []
+    assert role.phase == "idle"
+
+
+def consume_white_balls():
     role = make_role()
     assert tick(role, nodes=("卡俄斯_圣胤", *WINGS)) == ["消球1"]
     for _ in range(4):
         assert tick(role, nodes=STOCK) == ["消球1"]
+    return role
+
+
+def test_chaos_late_stock_confirmation_still_requires_final_hold():
+    role = consume_white_balls()
+    role._wing_start -= 13
+    assert tick(role, ready=True) == ["长按攻击"]
+    assert tick(role, ready=True) == ["技能"]
+
+
+def test_chaos_second_ult_ready_after_wing_timeout():
+    role = consume_white_balls()
     assert tick(role) == ["长按攻击"]
     role._wing_start -= 13
+    assert tick(role, ready=True) == ["技能"]
+    assert role.phase == "confirm"
+
+
+def test_chaos_interrupted_final_hold_retries_after_wing_timeout():
+    role = consume_white_balls()
+    assert tick(role) == ["长按攻击"]
+    role._wing_start -= 13
+    assert tick(role, skill=True) == []
+    role._last_hold -= 3
+    assert tick(role, ready=True, skill=False) == ["长按攻击"]
+    assert tick(role, ready=True) == ["技能"]
+
+
+def test_chaos_repeatedly_interrupted_final_hold_rechecks_form():
+    role = consume_white_balls()
+    for _ in range(3):
+        assert tick(role) == ["长按攻击"]
+        role._last_hold -= 3
     assert tick(role) == []
     assert role.phase == "idle"
     assert tick(role) == ["锁定视角"]
