@@ -1,0 +1,124 @@
+"""维系者行动。读取同一帧的 Pipeline 结果，向 Click 返回选中牌的命中框。"""
+
+import re
+
+from maa.custom_recognition import CustomRecognition
+from maa.define import RecognitionDetail
+
+from .guardian_solver import (
+    BATTLE,
+    CRATE,
+    KNOWN_EVENTS,
+    SHIFT,
+    START,
+    UNKNOWN,
+    WAREHOUSE,
+    choose_card,
+)
+
+_TRADITIONAL = str.maketrans("戰鬥務廢棄倉庫額動確遙調點", "战斗务废弃仓库额动确遥调点")
+
+
+def _remaining(text: str) -> int | None:
+    if text == "已完成":
+        return 0
+    match = re.fullmatch(r"([0-9]{1,2})/([1-9][0-9]?)", text)
+    if not match:
+        return None
+    used, limit = map(int, match.groups())
+    return limit - used if used <= limit else None
+
+
+def _read_board(results: list[RecognitionDetail]) -> tuple[list[str], int] | None:
+    board = []
+    position = None
+    for result in results:
+        if result.name != "维系者_事件":
+            continue
+        # Or 在第一次命中后结束，只读取本格命中的分支。
+        event = result.best_result.sub_results[-1]
+        if event.name == "维系者_当前位置":
+            if position is not None:
+                return None
+            position = len(board)
+            event = event.best_result.sub_results[-1]  # 棋子下方的格名
+        if event.name in ("维系者_格名", "维系者_脚下格名"):
+            name = event.best_result.text.translate(_TRADITIONAL).strip("[]【】「」 ")
+            name = name.replace("−", "-").replace("＋", "+")
+            if name not in KNOWN_EVENTS and not SHIFT.fullmatch(name):
+                return None
+        elif event.name == "维系者_未探索":
+            name = UNKNOWN if board else START
+        else:
+            name = event.name.removeprefix("维系者_")
+            if name not in (BATTLE, WAREHOUSE, CRATE):
+                return None
+        board.append(name)
+    if len(board) != 16 or position is None or board[0] != START or board.count(START) != 1:
+        return None
+    if SHIFT.fullmatch(board[position]):  # 调动动画尚未结束
+        return None
+    return board, position
+
+
+class GuardianMove(CustomRecognition):
+    def analyze(
+        self, context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        def recognize(node: str) -> RecognitionDetail | None:
+            result = context.run_recognition(node, argv.image)
+            return result if result and result.hit else None
+
+        title = recognize("开始行动")
+        if not title:
+            return None
+        title_text = title.best_result.text
+        if "戦闘任務" in title_text or "Battle Mission" in title_text:
+            # 日服和国际服继续使用原来的首牌策略。
+            left = recognize("维系者_左牌")
+            return self.AnalyzeResult(box=left.box, detail={"mode": "first"}) if left else None
+        if BATTLE not in title_text.translate(_TRADITIONAL):
+            return None
+
+        progress = recognize("维系者_可行动")
+        if not progress:
+            return None
+        counts = {
+            item.name: _remaining(item.best_result.text)
+            for item in progress.best_result.sub_results
+            if item.name.endswith(("进度", "次数"))
+        }
+        actions = counts.get("维系者_每日行动次数")
+        remaining = {task: counts.get(f"维系者_{task}进度") for task in (BATTLE, WAREHOUSE, CRATE)}
+        if not actions or None in remaining.values() or not any(remaining.values()):
+            return None
+
+        hand = recognize("维系者_手牌")
+        if not hand:
+            return None
+        cards = hand.best_result.sub_results
+        boxes = [item.box for item in cards if item.name == "维系者_牌心"]
+        digits = [item.best_result.text for item in cards if item.name == "维系者_步数"]
+        if len(boxes) != 3 or len(digits) != 3 or any(not re.fullmatch("[1-6]", d) for d in digits):
+            return None
+        steps = list(map(int, digits))
+
+        grid = recognize("维系者_棋盘")
+        state = _read_board(grid.best_result.sub_results) if grid else None
+        if not state:
+            return None
+        board, position = state
+        index = choose_card(board, position, steps, remaining, actions)
+        if index is None:
+            return None
+        return self.AnalyzeResult(
+            box=boxes[index],
+            detail={
+                "board": board,
+                "position": position,
+                "remaining": remaining,
+                "actions": actions,
+                "steps": steps,
+                "index": index,
+            },
+        )

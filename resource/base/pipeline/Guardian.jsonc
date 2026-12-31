@@ -6,7 +6,8 @@
             "行动上限",
             "无需任务",
             "[JumpBack]避开战斗",
-            "[JumpBack]开始行动",
+            "维系者_行动用尽",
+            "[JumpBack]维系者_选择步数",
             "[JumpBack]任务入口_定位主界面",
             "[JumpBack]打开维系者行动",
             "[JumpBack]打开任务",
@@ -206,17 +207,327 @@
                 ],
                 "expected": "战斗任务"
             }
-        },
-        "action": {
-            "type": "Click",
+        }
+    },
+    "维系者_行动用尽": {
+        "recognition": {
+            "type": "And",
             "param": {
-                "target": [
-                    960,
-                    640
+                "all_of": [
+                    "开始行动",
+                    "维系者_次数已满"
                 ]
             }
         },
+        "next": [
+            "返回主菜单"
+        ]
+    },
+    "维系者_次数已满": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [1080, 673, 140, 44],
+                "expected": "(?:^|[^0-9])([1-9][0-9]?)\\s*/\\s*\\1$"
+            }
+        }
+    },
+    "维系者_选择步数": {
+        "recognition": {
+            "type": "Custom",
+            "param": {
+                "custom_recognition": "GuardianMove"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
         "post_delay": 1000
+    },
+    // 任务区与牌面随安全区移动，PC 只覆盖这些节点的 ROI。
+    "维系者_战斗任务进度": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [226, 603, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+        }
+    },
+    "维系者_废弃仓库进度": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [226, 654, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+        }
+    },
+    "维系者_支援箱进度": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [452, 603, 68, 27], "only_rec": true, "threshold": 0.75, "expected": "^(已完成|[0-9]{1,2}/[1-9][0-9]?)$" }
+        }
+    },
+    "维系者_每日行动次数": {
+        "recognition": {
+            "type": "OCR",
+            "param": { "roi": [1094, 676, 80, 32], "only_rec": true, "threshold": 0.75, "expected": "^[0-9]{1,2}/[1-9][0-9]?$" }
+        }
+    },
+    "维系者_左牌": {
+        "recognition": {
+            "type": "DirectHit",
+            "param": { "roi": [960, 610, 1, 1] }
+        }
+    },
+    "维系者_中牌": {
+        "recognition": {
+            "type": "DirectHit",
+            "param": { "roi": [1070, 610, 1, 1] }
+        }
+    },
+    "维系者_右牌": {
+        "recognition": {
+            "type": "DirectHit",
+            "param": { "roi": [1180, 610, 1, 1] }
+        }
+    },
+    "维系者_正在预览": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": { "roi": [916, 562, 308, 84], "lower": [0, 64, 135], "upper": [79, 255, 255], "count": 3000 }
+        }
+    },
+    "维系者_可行动": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "维系者_棋盘无遮挡",
+                    "维系者_每日行动次数",
+                    "维系者_战斗任务进度",
+                    "维系者_废弃仓库进度",
+                    "维系者_支援箱进度"
+                ]
+            }
+        }
+    },
+    "维系者_棋盘无遮挡": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [480, 342, 320, 38],
+                "lower": [11, 0, 0],
+                "upper": [44, 255, 255],
+                "count": 9500
+            }
+        }
+    },
+    // 牌心用于点击，读取数字的范围同时覆盖普通牌和抬起的预览牌。
+    "维系者_手牌": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "维系者_左牌", "维系者_中牌", "维系者_右牌",
+                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_左牌" },
+                    "维系者_牌面亮起", "维系者_步数",
+                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_中牌" },
+                    "维系者_牌面亮起", "维系者_步数",
+                    { "sub_name": "维系者_牌心", "recognition": "DirectHit", "roi": "维系者_右牌" },
+                    "维系者_牌面亮起", "维系者_步数"
+                ]
+            }
+        }
+    },
+    "维系者_牌面亮起": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": "维系者_牌心",
+                "roi_offset": [-30, -47, 59, 76],
+                "lower": [175, 175, 175],
+                "upper": [255, 255, 255],
+                "count": 200
+            }
+        }
+    },
+    "维系者_步数": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "维系者_牌心",
+                "roi_offset": [-30, -47, 59, 76],
+                "only_rec": true,
+                "threshold": 0.75,
+                "expected": "^[1-6]$"
+            }
+        }
+    },
+    // 从起点顺时针读取，每个格位先标出底座中心，再复用同一组事件识别。
+    "维系者_棋盘": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [690, 233, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [821, 266, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [959, 300, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1102, 338, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1153, 417, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [1043, 461, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [890, 421, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [773, 465, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [650, 510, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [501, 467, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [361, 423, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [232, 383, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [230, 306, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [347, 267, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [458, 233, 1, 1] }, "维系者_事件",
+                    { "sub_name": "维系者_格位", "recognition": "DirectHit", "roi": [566, 201, 1, 1] }, "维系者_事件"
+                ]
+            }
+        }
+    },
+    "维系者_事件": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "维系者_当前位置",
+                    "维系者_战斗任务",
+                    "维系者_废弃仓库",
+                    "维系者_支援箱",
+                    "维系者_未探索",
+                    "维系者_格名"
+                ]
+            }
+        }
+    },
+    "维系者_当前位置": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["维系者_棋子外圈", "维系者_棋子就位", "维系者_脚下格名"]
+            }
+        }
+    },
+    "维系者_棋子外圈": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-47, -94, 94, 94],
+                "template": "维系者行动/棋子外圈.png",
+                "green_mask": true,
+                "threshold": 0.68
+            }
+        }
+    },
+    // 预览时蓝圈移到预计落点，其他时候蓝圈和棋子分离说明仍在移动。
+    "维系者_棋子就位": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["维系者_底座高亮", "维系者_正在预览"]
+            }
+        }
+    },
+    "维系者_底座高亮": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-56, -15, 111, 29],
+                "lower": [0, 90, 144],
+                "upper": [159, 255, 255],
+                "count": 300
+            }
+        }
+    },
+    "维系者_战斗任务": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-34, -58, 67, 67],
+                "template": "维系者行动/战斗任务.png",
+                "threshold": 0.78
+            }
+        }
+    },
+    "维系者_废弃仓库": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-34, -58, 67, 67],
+                "template": "维系者行动/废弃仓库.png",
+                "threshold": 0.78
+            }
+        }
+    },
+    "维系者_支援箱": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-34, -58, 67, 67],
+                "template": "维系者行动/支援箱.png",
+                "threshold": 0.78
+            }
+        }
+    },
+    // 只有底座可见且上方无标记才算未探索，OCR 失败不算。
+    "维系者_未探索": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["维系者_格名空白", "维系者_底座可见"]
+            }
+        }
+    },
+    "维系者_格名空白": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-39, -46, 77, 25],
+                "lower": [0, 0, 0],
+                "upper": [105, 255, 255],
+                "count": 2004
+            }
+        }
+    },
+    "维系者_底座可见": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-42, 8, 83, 13],
+                "lower": [41, 41, 41],
+                "upper": [255, 255, 255],
+                "count": 45
+            }
+        }
+    },
+    "维系者_格名": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-39, -46, 77, 25],
+                "only_rec": true,
+                "threshold": 0.75
+            }
+        }
+    },
+    "维系者_脚下格名": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": "维系者_格位",
+                "roi_offset": [-39, -13, 77, 25],
+                "only_rec": true,
+                "threshold": 0.75
+            }
+        }
     },
     "打开维系者行动": {
         "recognition": {

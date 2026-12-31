@@ -27,6 +27,7 @@ from recognition.exclusives.CheckResolution import CheckResolution
 from recognition.exclusives.CheckROIZoneCache import CheckROIZoneCache
 from recognition.exclusives.ClashPrompt import ClashPrompt
 from recognition.exclusives.ExpressionRecognition import ExpressionRecognition
+from recognition.exclusives.GuardianMove import GuardianMove
 from recognition.exclusives.MainStoryLatestLevel import MainStoryLatestLevel
 from recognition.exclusives.MainStoryUnfinishedChapter import (
     MainStoryUnfinishedChapter,
@@ -70,6 +71,11 @@ class Agent_CheckROIZoneCache(CheckROIZoneCache):
 
 @AgentServer.custom_recognition("ClashPrompt")
 class Agent_ClashPrompt(ClashPrompt):
+    pass
+
+
+@AgentServer.custom_recognition("GuardianMove")
+class Agent_GuardianMove(GuardianMove):
     pass
 
 
