@@ -128,7 +128,7 @@
             "param": {
                 "all_of": [
                     "主界面_战斗节点",
-                    "邮件_菜单箭头"
+                    "主界面_菜单箭头"
                 ],
                 "box_index": 1
             }
@@ -140,52 +140,5 @@
             }
         },
         "post_delay": 1000
-    },
-    // 保留原模板优先级。红色主题额外核对轮廓和框内红色外圈，位置跟随菜单移动。
-    "邮件_菜单箭头": {
-        "recognition": {
-            "type": "Or",
-            "param": {
-                "any_of": [
-                    "主界面_菜单箭头",
-                    "邮件_红色菜单箭头"
-                ]
-            }
-        }
-    },
-    "邮件_红色菜单箭头": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "邮件_菜单轮廓",
-                    "邮件_红色外圈"
-                ]
-            }
-        }
-    },
-    "邮件_菜单轮廓": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "roi": [1060, 400, 220, 120],
-                "template": "界面/主界面菜单箭头.png",
-                "method": 3,
-                "threshold": 0.88,
-                "order_by": "Score"
-            }
-        }
-    },
-    "邮件_红色外圈": {
-        "recognition": {
-            "type": "ColorMatch",
-            "param": {
-                "roi": "邮件_菜单轮廓",
-                "lower": [180, 35, 60],
-                "upper": [255, 150, 190],
-                "method": 4,
-                "count": 380
-            }
-        }
     }
 }

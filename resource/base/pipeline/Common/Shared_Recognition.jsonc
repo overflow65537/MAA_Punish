@@ -145,8 +145,12 @@
             "type": "TemplateMatch",
             "param": {
                 "roi": [1060, 400, 220, 120],
-                "template": "界面/主界面菜单箭头.png",
-                "threshold": 0.68,
+                "template": [
+                    "界面/主界面菜单箭头.png",
+                    "界面/主界面菜单箭头_红色.png"
+                ],
+                // 红色主题展开后的反向按钮仍可达 0.88，单独设置阈值。
+                "threshold": [0.68, 0.90],
                 "order_by": "Score"
             }
         }
