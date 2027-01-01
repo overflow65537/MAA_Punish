@@ -1,25 +1,33 @@
 {
     "兑换码": {
+        // 一轮以回到主界面结束，JumpBack 到这里再检查下一个码。
         "next": [
-            // 由识别器 CheckRedeemCode 判断要不要兑换
-            // 命中（还有码没换）就进「检查是否需要运行」自己的 next 走兑换流程
-            // 没命中（没有要换的码）就落到空任务，直接结束
             "[JumpBack]检查是否需要运行",
-            "空任务"
+            "兑换码_结束"
         ]
+    },
+    "兑换码_结束": {
+        "pre_delay": 0,
+        "post_delay": 0
     },
     "检查是否需要运行": {
         "recognition": {
             "type": "Custom",
             "param": {
-                "custom_recognition": "CheckRedeemCode"
+                "custom_recognition": "CheckRedeemCode",
+                "custom_recognition_param": {
+                    // 按顺序选择第一个未消耗的兑换码
+                    "code": [
+                        "GRAYRAVEN1205",
+                        "HAPPY7BIRTHDAY"
+                    ]
+                }
             }
         },
         "next": [
-            "[JumpBack]可以输入兑换码",
             "[JumpBack]任务入口_定位主界面",
-            "[JumpBack]打开个人页面",
-            "[JumpBack]关闭奖励"
+            "[JumpBack]关闭奖励",
+            "打开个人页面"
         ]
     },
     "打开个人页面": {
@@ -48,51 +56,12 @@
         "post_wait_freezes": {
             "time": 600,
             "timeout": 2500
-        }
-    },
-    "可以输入兑换码": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    692,
-                    468,
-                    588,
-                    252
-                ],
-                "expected": "请输入兑换码"
-            }
         },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "RedeemCode",
-                "custom_action_param": {
-                    //兑换码放在这里
-                    "code": [
-                        "GRAYRAVEN1205",
-                        "HAPPY7BIRTHDAY"
-                    ]
-                }
-            }
-        }
-    },
-    "确认兑换": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    998,
-                    395,
-                    282,
-                    325
-                ],
-                "expected": "兑换"
-            }
-        },
-        "action": {
-            "type": "Click"
-        }
+        // 首次点击后可能仍在主界面，优先找输入框，再尝试重新进入。
+        "next": [
+            "点击兑换码",
+            "打开个人页面"
+        ]
     },
     "点击兑换码": {
         "recognition": {
@@ -109,6 +78,56 @@
         },
         "action": {
             "type": "Click"
-        }
+        },
+        "next": [
+            "输入兑换码"
+        ]
+    },
+    "输入兑换码": {
+        "action": {
+            "type": "InputText",
+            "param": {
+                "input_text": ""
+            }
+        },
+        "next": [
+            "标记兑换码已消耗"
+        ]
+    },
+    "标记兑换码已消耗": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "RedeemCode"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "确认兑换"
+        ]
+    },
+    "确认兑换": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    998,
+                    395,
+                    282,
+                    325
+                ],
+                "expected": "兑换"
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "next": [
+            "[JumpBack]关闭奖励",
+            "[JumpBack]点击空白处关闭",
+            "检查主界面2",
+            "返回主菜单"
+        ]
     }
 }
