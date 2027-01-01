@@ -4,79 +4,78 @@ MAA_Punish 通知
 作者:overflow65537
 """
 
+import datetime
+import json
+from typing import Any
+
+from action.basics.selection.logging_util import get_logger
 from maa.context import Context
 from maa.custom_action import CustomAction
-from maa.define import OCRResult
-from typing import cast
-import json
-import datetime
+from maa.resource import Resource
+
+BLACK_CARD_GATE = "记录初始黑卡"
+
+
+def reset_black_card(resource: Resource) -> None:
+    """新一轮任务流重新采样。显式清空初值，防止沿用上次登录的余额。"""
+    if not resource.override_pipeline(
+        {BLACK_CARD_GATE: {"enabled": True, "attach": {"start_black_card": None}}}
+    ):
+        get_logger(__name__).warning("初始黑卡复位失败")
+
+
+def _read_number(context: Context, image: Any, node: str) -> int | None:
+    if image is None:
+        return None
+    result = context.run_recognition(node, image)
+    if not result or not result.hit or not result.best_result:
+        return None
+    text = result.best_result.text.strip()
+    return int(text) if text.isdecimal() else None
 
 
 class Notice(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
-        param: dict = json.loads(argv.custom_action_param)
-        action = param.get("action")
+        action = json.loads(argv.custom_action_param).get("action")
+        image = context.tasker.controller.post_screencap().wait().get()
         if action == "set_black_card":
-            image = context.tasker.controller.post_screencap().wait().get()
-            black_card_reco = context.run_recognition("识别黑卡", image)
-            if black_card_reco and black_card_reco.hit:
-                black_card = cast(OCRResult, black_card_reco.best_result).text
-
-            else:
-                black_card = "0"
-
-            context.tasker.resource.override_pipeline(
-                {"资源变量": {"focus": {"start_black_card": black_card}}}
-            )
-        elif action == "show_black_card":
-            image = context.tasker.controller.post_screencap().wait().get()
-            end_black_card_reco = context.run_recognition("识别黑卡", image)
-
-            if end_black_card_reco and end_black_card_reco.hit:
-                end_black_card = cast(
-                    OCRResult, end_black_card_reco.best_result
-                ).text
-            else:
-                end_black_card = "0"
-
-            energy_reco = context.run_recognition("识别体力", image)
-
-            if energy_reco and energy_reco.hit:
-                energy = cast(OCRResult, energy_reco.best_result).text
-            else:
-                energy = "0"
-
-            resource = context.get_node_object("资源变量")
-            if resource is None:
-                return CustomAction.RunResult(success=True)
-            start_black_card = resource.focus.get("start_black_card")
-
-            # 收益；体力每 6 分钟回 1 点，满体力按 240 计
-            if (
-                start_black_card.isdigit()
-                and end_black_card.isdigit()
-                and energy.isdigit()
+            # 即使 OCR 失败也结束首轮采样，不能把领完奖励后的余额当成起点。
+            start = _read_number(context, image, "识别黑卡")
+            if not context.tasker.resource.override_pipeline(
+                {
+                    BLACK_CARD_GATE: {
+                        "enabled": False,
+                        "attach": {"start_black_card": start},
+                    }
+                }
             ):
-                profit = int(end_black_card) - int(start_black_card)
-                current_energy = int(energy)
-                seconds_to_full = max(0, 240 - current_energy) * 6 * 60
-
-                now_time = datetime.datetime.now()
-                next_time = now_time + datetime.timedelta(seconds=seconds_to_full)
-                self.custom_notify(context, f"当前黑卡:{end_black_card}")
-                self.custom_notify(context, f"收益:{profit}")
+                get_logger(__name__).warning("初始黑卡写入失败")
+        elif action == "show_black_card" and image is not None:
+            node = context.get_node_data(BLACK_CARD_GATE) or {}
+            start = node.get("attach", {}).get("start_black_card")
+            end = _read_number(context, image, "识别黑卡")
+            energy = _read_number(context, image, "识别体力")
+            if end is not None:
+                self.custom_notify(context, image, f"当前黑卡:{end}")
+                if isinstance(start, int):
+                    self.custom_notify(context, image, f"收益:{end - start}")
+            if energy is not None:
+                minutes = max(0, 240 - energy) * 6
+                now = datetime.datetime.now(tz=datetime.UTC)
+                full = (now + datetime.timedelta(minutes=minutes)).astimezone()
                 self.custom_notify(
-                    context,
-                    f"下次体力恢复时间:{next_time.strftime('%Y-%m-%d %H:%M:%S')}",
+                    context, image, f"下次体力恢复时间:{full:%Y-%m-%d %H:%M:%S}"
                 )
 
         return CustomAction.RunResult(success=True)
 
-    def custom_notify(self, context: Context, msg: str):
-        """自定义通知"""
-        context.override_pipeline(
-            {"custom通知": {"focus": {"Node.Recognition.Succeeded": msg}}}
+    @staticmethod
+    def custom_notify(context: Context, image: Any, msg: str) -> None:
+        """复用结算截图触发 focus，不另开子任务。"""
+        context.run_recognition(
+            "custom通知",
+            image,
+            {"custom通知": {"focus": {"Node.Recognition.Succeeded": msg}}},
         )
-        context.run_task("custom通知")

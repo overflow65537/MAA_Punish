@@ -1,27 +1,93 @@
 {
+    // 重启游戏仍需走各玩法对「检查主界面2」的覆盖。普通入口直接回到调用方。
     "启动": {
-        "on_error": [
-            "停止任务"
+        "next": [
+            "[JumpBack]记录初始黑卡",
+            "检查主界面2",
+            "[JumpBack]任务入口_等待主界面"
         ],
+        "on_error": ["停止任务"]
+    },
+    "任务入口_等待主界面": {
+        "pre_delay": 0,
+        "post_delay": 0,
         "timeout": 60000,
         "next": [
             "[JumpBack]MAS联动处理-检查到维护公告_将发送假通知",
+            "[JumpBack]任务入口_收起主页面菜单",
+            "[JumpBack]意外点击_主界面",
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "[JumpBack]关闭点击空白弹窗",
             "[JumpBack]关闭纷争战区通知",
-            "[JumpBack]游戏初始化",
-            "检查主界面",
             "[JumpBack]关闭奖励",
+            "[JumpBack]记录初始黑卡",
+            "主界面_战斗节点",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]点击登录",
             "[JumpBack]进入游戏",
             "[JumpBack]进入游戏_云战双",
-            "[JumpBack]启动_点击确定弹窗",
-            "[JumpBack]更新中",
-            "[JumpBack]关闭公告",
-            "[JumpBack]用户账号登录失败",
-            "[JumpBack]任务入口_返回",
-            "[JumpBack]打开应用"
+            "[JumpBack]任务入口_处理登录",
+            "[JumpBack]任务入口_尝试启动游戏"
+        ],
+        "on_error": ["停止任务"]
+    },
+    // Or 子识别不检查 enabled，按平台切换的登录按钮放在外层 next。
+    "任务入口_处理登录": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "游戏初始化",
+                    "启动_点击确定弹窗",
+                    "更新中",
+                    "用户账号登录失败"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "游戏初始化",
+            "启动_点击确定弹窗",
+            "更新中",
+            "用户账号登录失败",
+            "空任务"
         ]
+    },
+    // 未知画面可能只是转场。等三秒后用新截图复查，已有游戏画面就交回入口。
+    "任务入口_尝试启动游戏": {
+        "max_hit": 1,
+        "pre_delay": 0,
+        "post_delay": 3000,
+        "next": [
+            "MAS联动处理-检查到维护公告_将发送假通知",
+            "任务入口_画面已恢复",
+            "进入游戏",
+            "进入游戏_云战双",
+            "打开应用"
+        ]
+    },
+    "任务入口_画面已恢复": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "主界面_战斗节点",
+                    "任务入口_返回",
+                    "意外点击_主界面",
+                    "跳过首次剧情",
+                    "关闭点击空白弹窗",
+                    "关闭纷争战区通知",
+                    "任务入口_处理登录"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "点击登录": {
+        "enabled": false
     },
     "游戏初始化": {
         "recognition": {
@@ -293,7 +359,12 @@
         "pre_delay": 900,
         "post_delay": 6000
     },
-    "检查主界面": {
+    "记录初始黑卡": {
+        // 首次确认主界面后由 Notice 关闭本节点，任务流复位时再开启。
+        "attach": {
+            "start_black_card": null
+        },
+        "max_hit": 1,
         "recognition": {
             "type": "And",
             "param": {
@@ -302,15 +373,20 @@
                 ]
             }
         },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "Notice",
+                "custom_action_param": {
+                    "action": "set_black_card"
+                }
+            }
+        },
+        // 首次进入时等待延迟弹窗，再交回入口重扫。
         "post_delay": 3000,
         "next": [
-            "[JumpBack]异形屏警告",
-            "[JumpBack]关闭首次说明弹窗",
-            "[JumpBack]跳过首次剧情",
-            "[JumpBack]关闭纷争战区通知",
-            "[JumpBack]关闭点击空白弹窗",
-            "检查主界面2",
-            "启动"
+            "异形屏警告",
+            "空任务"
         ]
     },
     "异形屏警告": {
@@ -369,9 +445,6 @@
         ]
     },
     "服务器错误提示": {
-        "next": [
-            "启动"
-        ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.服务器错误提示"
         }

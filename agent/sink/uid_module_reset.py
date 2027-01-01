@@ -1,13 +1,12 @@
-"""任务流开始时复位 UID 模块：清空数据、重新打开入口。
+"""任务流开始时复位 UID 和初始黑卡：清空数据、重新打开入口。
 
-模块的"这次运行已经读过"状态记在两处：``UID信息`` 的 attach（数据）和
-``检查UID`` 的 ``enabled``（开关）。两者都只跨"本轮任务流"，新一轮任务流
-开始就复位，下次运行重新读 UID，避免把上次的账号带进来。
+UID 使用 ``UID信息`` 的 attach（数据）和 ``检查UID`` 的 enabled（开关）。
+黑卡的初值和开关都在 ``记录初始黑卡``。这些状态只在本轮任务流内保留。
 
 框架只有单个任务的 Tasker.Task.Starting/Succeeded/Failed 事件，没有
 "任务队列开始/结束"事件；正常跑完整轮队列也不会产生 ``MaaTaskerPostStop``
 （那是显式停止才会出现的任务入口）。所以按任务之间的空闲间隔判断任务流边界，
-不依赖任务流第一项是什么（它可以是任意任务，不一定是「进入游戏」）：
+不依赖任务流第一项是什么：
 
 - 任务结束（Succeeded/Failed）时记录结束时间；下一个任务开始时，如果距上一个
   任务结束超过 ``IDLE_RESET_SECONDS``，视为新一轮任务流开始并复位；
@@ -24,6 +23,7 @@ from __future__ import annotations
 
 import time
 
+from action.basics.Notice import reset_black_card
 from action.basics.uid_module import reset
 from logger_component import LoggerComponent
 from maa.event_sink import NotificationType
@@ -39,7 +39,7 @@ IDLE_RESET_SECONDS = 2.0
 
 
 class UidModuleReset(TaskerEventSink):
-    """新一轮任务流开始 / 收到 MaaTaskerPostStop 时复位 UID 模块。"""
+    """新一轮任务流开始 / 收到 MaaTaskerPostStop 时复位跨任务数据。"""
 
     def __init__(self) -> None:
         super().__init__()
@@ -64,17 +64,17 @@ class UidModuleReset(TaskerEventSink):
         if entry == POST_STOP_ENTRY:
             self._last_task_end = None
             reset(tasker.resource)
-            logger.debug(
-                "收到 PostStop，UID 模块已复位（数据清空、入口重新打开）"
-            )
+            reset_black_card(tasker.resource)
+            logger.debug("收到 PostStop，UID 和初始黑卡已复位")
             return
 
         gap = None if self._last_task_end is None else now - self._last_task_end
         if gap is None or gap >= IDLE_RESET_SECONDS:
             reset(tasker.resource)
+            reset_black_card(tasker.resource)
             logger.debug(
                 "新一轮任务流开始（entry=%s，距上一任务结束 %s），"
-                "UID 模块已复位（数据清空、入口重新打开）",
+                "UID 和初始黑卡已复位",
                 entry,
                 "无上一任务" if gap is None else f"{gap:.2f}s",
             )

@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from action.basics.Notice import BLACK_CARD_GATE
 from action.basics.uid_module import UID_DATA_NODE, UID_GATE_NODE
 from maa.event_sink import NotificationType
 from sink import uid_module_reset
@@ -29,8 +30,11 @@ def _ended(
 
 
 def _reset_overrides(tasker: FakeTasker) -> int:
-    """reset() 写两次 override：清 UID信息.attach + 重新打开检查UID。"""
-    return len(tasker.resource.overrides)
+    """两种跨任务数据遵循同一轮次边界。"""
+    overrides = tasker.resource.overrides
+    count = sum(UID_GATE_NODE in patch for patch in overrides)
+    assert sum(BLACK_CARD_GATE in patch for patch in overrides) == count
+    return count
 
 
 @pytest.fixture
@@ -42,6 +46,10 @@ def clock(monkeypatch):
 
 def test_first_task_resets_stale_gate(clock):
     tasker = FakeTasker()
+    tasker.resource.node_data[BLACK_CARD_GATE] = {
+        "enabled": False,
+        "attach": {"start_black_card": 1200},
+    }
     tasker.resource.node_data[UID_GATE_NODE] = {"enabled": False}
     tasker.resource.node_data[UID_DATA_NODE] = {
         "attach": {"cache_prefix": "u_old", "level": 95, "rank": "GRAYRAVEN"}
@@ -50,6 +58,9 @@ def test_first_task_resets_stale_gate(clock):
 
     _started(sink, tasker, "纷争战区")
 
+    gate = tasker.resource.node_data[BLACK_CARD_GATE]
+    assert gate["enabled"] is True
+    assert gate["attach"]["start_black_card"] is None
     assert tasker.resource.node_data[UID_GATE_NODE]["enabled"] is True
     assert tasker.resource.node_data[UID_DATA_NODE]["attach"]["cache_prefix"] == ""
 
@@ -59,7 +70,7 @@ def test_tasks_in_same_flow_do_not_reset(clock):
     sink = UidModuleReset()
     _started(sink, tasker, "纷争战区")
     first = _reset_overrides(tasker)
-    assert first == 2
+    assert first == 1
 
     _ended(sink, tasker)
     clock[0] += 0.05
@@ -77,7 +88,7 @@ def test_idle_gap_starts_new_flow(clock):
     clock[0] += IDLE_RESET_SECONDS + 0.1
     _started(sink, tasker, "幻痛囚笼")
 
-    assert _reset_overrides(tasker) == 4
+    assert _reset_overrides(tasker) == 2
 
 
 def test_gap_resets_regardless_of_next_entry(clock):
@@ -89,7 +100,7 @@ def test_gap_resets_regardless_of_next_entry(clock):
     clock[0] += IDLE_RESET_SECONDS + 0.1
     _started(sink, tasker, "启动")
 
-    assert _reset_overrides(tasker) == 4
+    assert _reset_overrides(tasker) == 2
 
 
 def test_启动_entry_is_not_a_flow_boundary_by_itself(clock):
@@ -101,7 +112,7 @@ def test_启动_entry_is_not_a_flow_boundary_by_itself(clock):
     clock[0] += 0.02
     _started(sink, tasker, "启动")
 
-    assert _reset_overrides(tasker) == 2
+    assert _reset_overrides(tasker) == 1
 
 
 def test_post_stop_resets_even_without_gap(clock):
@@ -113,7 +124,7 @@ def test_post_stop_resets_even_without_gap(clock):
     clock[0] += 0.01
     _started(sink, tasker, "MaaTaskerPostStop")
 
-    assert _reset_overrides(tasker) == 4
+    assert _reset_overrides(tasker) == 2
 
 
 def test_failed_task_also_counts_as_task_end(clock):
@@ -125,4 +136,4 @@ def test_failed_task_also_counts_as_task_end(clock):
     clock[0] += IDLE_RESET_SECONDS + 0.1
     _started(sink, tasker, "纷争战区")
 
-    assert _reset_overrides(tasker) == 4
+    assert _reset_overrides(tasker) == 2
