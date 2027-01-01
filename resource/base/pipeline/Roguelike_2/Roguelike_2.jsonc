@@ -87,12 +87,47 @@
             "肉鸽误触处理": "意外点击_溯渊歧想"
         },
         "next": [
-            "厄愿潮声_玩法内",
-            "导航去肉鸽"
+            "厄愿潮声_入口复位"
         ],
         "focus": {
             "Node.Recognition.Succeeded": "$focus.厄愿潮声"
         }
+    },
+    "厄愿潮声_入口复位": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "进入战斗_厄愿潮声",
+                        "滑动_厄愿潮声",
+                        "反向滑动_厄愿潮声",
+                        "厄愿潮声_恢复宝箱奖励"
+                    ]
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "厄愿潮声_玩法内",
+            "导航去肉鸽"
+        ]
+    },
+    "厄愿潮声_恢复宝箱奖励": {
+        "enabled": false,
+        "max_hit": 3,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["选择宝箱奖励_厄愿潮声"]
+            }
+        },
+        "next": [
+            "选择宝箱奖励_厄愿潮声",
+            "空任务"
+        ]
     },
     "厄愿潮声_玩法内": {
         "recognition": {
@@ -366,7 +401,7 @@
         "pre_delay": 1000,
         "post_delay": 1500,
         "next": [
-            "厄愿潮声"
+            "肉鸽_正常重开"
         ]
     },
     "意外点击_选择人物": {
@@ -558,7 +593,7 @@
             "Node.Recognition.Succeeded": "$focus.结局_潮噬_厄愿潮声"
         },
         "next": [
-            "厄愿潮声"
+            "肉鸽_正常重开"
         ]
     },
     "结局_告别_厄愿潮声": {
@@ -589,7 +624,7 @@
             "Node.Recognition.Succeeded": "$focus.结局_告别_厄愿潮声"
         },
         "next": [
-            "厄愿潮声"
+            "肉鸽_正常重开"
         ]
     },
     "招募次数0_厄愿潮声_颜色": {

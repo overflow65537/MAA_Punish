@@ -6,10 +6,53 @@
             "多维演绎翻页": "进入寒境曙光_滑动",
             "肉鸽目标玩法": "寒境曙光_玩法内"
         },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "沙盘重构_寒境曙光",
+                        "确认进入场景_寒境曙光",
+                        "寒境曙光_恢复领取奖励"
+                    ]
+                }
+            }
+        },
         "next": [
             "寒境曙光_玩法内",
             "导航去肉鸽"
         ]
+    },
+    // 暗色「确定」按钮可能过不了常规颜色筛选。仅恢复时用奖励标题和按钮文字双重确认。
+    "寒境曙光_恢复领取奖励": {
+        "enabled": false,
+        "max_hit": 5,
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "寒境曙光_领取奖励标题",
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [83, 482, 1164, 134],
+                                "expected": ["^确定$", "^確定$"]
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 500,
+            "timeout": 2000
+        }
     },
     "寒境曙光_玩法内": {
         "recognition": {
@@ -152,7 +195,7 @@
         },
         "post_delay": 1500,
         "next": [
-            "寒境曙光"
+            "肉鸽_正常重开"
         ]
     },
     "打开寒境曙光": {
@@ -1630,7 +1673,8 @@
                 "custom_action": "ResetCount",
                 "custom_action_param": {
                     "nodes": [
-                        "沙盘重构_寒境曙光"
+                        "沙盘重构_寒境曙光",
+                        "循环任务_尝试返回主界面"
                     ]
                 }
             }

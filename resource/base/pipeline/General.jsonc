@@ -1,4 +1,82 @@
 {
+    // 仅在 interface 的 task 中绑定恢复流程。空任务可能弹回 JumpBack，限制每次只接管一个异常。
+    "任务异常处理": {
+        "anchor": {
+            "任务异常恢复": "空任务"
+        },
+        "max_hit": 1,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "timeout": 0,
+        "on_error": [],
+        "next": [
+            "[Anchor]任务异常恢复"
+        ]
+    },
+    "循环任务_尝试返回主界面": {
+        "desc": "连续三次恢复仍未取得进展，结束任务。恢复期间不再次处理异常。",
+        "anchor": {
+            "肉鸽入口后续": ""
+        },
+        "max_hit": 3,
+        "on_error": [],
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "任务入口_返回",
+                        "关闭首次说明弹窗",
+                        "跳过首次剧情"
+                    ]
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "循环任务_确认返回主界面",
+            "[JumpBack]寒境曙光_恢复领取奖励",
+            "[JumpBack]厄愿潮声_恢复宝箱奖励",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]跳过首次剧情"
+        ]
+    },
+    "循环任务_确认返回主界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["主界面_战斗节点"]
+            }
+        },
+        "on_error": [],
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": [
+                        "任务异常处理",
+                        "任务入口_返回",
+                        "任务入口_定位主界面"
+                    ]
+                }
+            }
+        },
+        "next": [
+            "循环任务_重开"
+        ]
+    },
+    "循环任务_重开": {
+        "desc": "由 task 的 pipeline_override 指向本任务的 entry。",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "on_error": [],
+        "next": [
+            "空任务"
+        ]
+    },
     "关闭奖励": {
         "recognition": {
             "type": "And",

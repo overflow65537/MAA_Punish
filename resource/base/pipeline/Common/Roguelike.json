@@ -1,4 +1,21 @@
 {
+    "肉鸽_正常重开": {
+        "desc": "正常结算清零连续恢复次数，异常重开保留次数。",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": ["循环任务_尝试返回主界面"]
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "循环任务_重开"
+        ]
+    },
     "导航去肉鸽": {
         "desc": "每退一层重新检查目标玩法。关闭说明后已在目标页时，直接进入玩法。",
         "pre_delay": 0,

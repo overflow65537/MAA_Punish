@@ -9,6 +9,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from action.basics.MainStoryChapterSelect import RECOVERY_NODE, MainStoryChapterSelect
 from recognition.exclusives.MainStoryUnfinishedChapter import (
     PERCENT_EXPECTED,
     PERCENT_OCR_NODE,
@@ -144,6 +145,43 @@ def _base_context() -> FakeContext:
 
 def _percent_result(*items) -> FakeRecognitionResult:
     return FakeRecognitionResult(hit=True, filtered_results=list(items))
+
+
+def test_recovery_resets_only_current_chapter_and_keeps_selection():
+    context = _base_context()
+    context.result_seq[PERCENT_OCR_NODE] = [
+        _percent_result(FakeBestResult(box=(290, 193, 34, 24), text="8%", score=0.99))
+    ]
+    MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
+    selected = context.node_data["自动主线"]["attach"].copy()
+    context.tasker.resource.node_list = [
+        "20_关卡_20-1",
+        "20_隐藏关卡_20-2",
+        "20_关卡_20-1_哨兵",
+        "ER03_关卡_ER03-1",
+        "记录初始黑卡",
+    ]
+    cleared = []
+    context.clear_hit_count = cleared.append
+    context.get_hit_count = lambda name: int(name == RECOVERY_NODE)
+    result = MainStoryChapterSelect().run(context, SimpleNamespace())
+    assert result.success
+    assert cleared == ["滑动_自动主线", "20_关卡_20-1", "20_隐藏关卡_20-2"]
+    assert context.node_data["自动主线"]["attach"] == selected
+
+
+def test_recovery_budget_only_resets_on_new_progress():
+    context = _base_context()
+    cleared = []
+    context.clear_hit_count = cleared.append
+    for percent in (8, 8, 4, 8, 12, 12, 100, 100):
+        context.result_seq[PERCENT_OCR_NODE] = [
+            _percent_result(
+                FakeBestResult(box=(290, 193, 34, 24), text=f"{percent}%", score=0.99)
+            )
+        ]
+        MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
+    assert cleared == [RECOVERY_NODE, RECOVERY_NODE]
 
 
 def test_analyze_picks_20_and_reads_badge_in_card_roi():

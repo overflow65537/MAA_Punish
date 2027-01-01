@@ -29,6 +29,8 @@
 
 from __future__ import annotations
 
+import re
+
 from action.basics.selection.action_guard import guarded
 from action.basics.selection.logging_util import get_logger
 from maa.context import Context
@@ -37,6 +39,41 @@ from maa.custom_action import CustomAction
 SOURCE_NODE = "自动主线"
 TARGET_NODE = "检查需要进入的关卡_章节名"
 LIST_NODE = "检查需要进入的关卡"
+RECOVERY_NODE = "循环任务_尝试返回主界面"
+
+
+def record_chapter_progress(context: Context, chapter: str, percent: int) -> None:
+    """在任务内记录选中的章节。重复进入同一进度不能刷新恢复次数。"""
+    state = (context.get_node_data(LIST_NODE) or {}).get("attach") or {}
+    best = state.get("best_progress", {})
+    previous = best.get(chapter)
+    if percent == 100 and previous is None:
+        return
+    advanced = previous is not None and percent > previous
+    if not advanced and (percent == 100 or state.get("chapter") == chapter):
+        return
+    patch: dict[str, object] = {
+        "best_progress": {**best, chapter: max(previous or 0, percent)}
+    }
+    if percent < 100:
+        patch["chapter"] = chapter
+    if context.override_pipeline({LIST_NODE: {"attach": patch}}) and advanced:
+        context.clear_hit_count(RECOVERY_NODE)
+
+
+def reset_chapter_hits(context: Context) -> None:
+    """异常重进时只复位当前章节，保留其他章节和任务流的一次性计数。"""
+    context.clear_hit_count("滑动_自动主线")
+    state = (context.get_node_data(LIST_NODE) or {}).get("attach") or {}
+    chapter = state.get("chapter")
+    if not chapter:
+        return
+    code = re.escape(chapter.split("_", 1)[0])
+    # 旧版第 12 章直接用 12-1 等编号，其他章节以 09_关卡_9-1 等命名。
+    level = re.compile(rf"(?:{code}_(?:隐藏)?关卡_[^_]+|{code}-\d+)")
+    for name in context.tasker.resource.node_list:
+        if level.fullmatch(name):
+            context.clear_hit_count(name)
 
 
 def chapter_pattern(key: str) -> str:
@@ -83,6 +120,8 @@ class MainStoryChapterSelect(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         log = get_logger(__name__)
 
+        if context.get_hit_count(RECOVERY_NODE):
+            reset_chapter_hits(context)
         attach = (context.get_node_data(SOURCE_NODE) or {}).get("attach") or {}
         enabled = enabled_chapters(attach)
         if not enabled:
