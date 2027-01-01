@@ -21,7 +21,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from action.basics.selection.cage_bar import measure_cage
-from action.basics.selection.page_cards import probe_roles, resolve_cards, xywh
+from action.basics.selection.page_cards import PageCard, probe_roles, resolve_cards, xywh
 from action.basics.selection.power import read_power
 from action.basics.selection.types import (
     ELEMENTS,
@@ -175,23 +175,23 @@ class RolePicker:
         if not request.target:
             self.logger.error("PickRole: target 为空")
             return PickResult(False)
-        if request.target not in (MAX_POWER, WEIGHT_PICK, MASTERY_UNFINISHED) and (
-            base_name(request.target) not in self.roles
-        ):
+        by_name = request.target not in (MAX_POWER, WEIGHT_PICK, MASTERY_UNFINISHED)
+        if by_name and base_name(request.target) not in self.roles:
             self.logger.error("PickRole: 角色表里没有 %s，直接失败", request.target)
             return PickResult(False)
         if request.element:
+            # 矩阵经常在第一页就能看到指定人物，先找卡，找不到再切属性缩小范围。
+            if request.matrix and by_name:
+                result = self._pick_matrix_by_name(self._screencap(), request)
+                if result is not None:
+                    return result
             self._open_element_tab(request.element)
 
         # 按名字找卡失败时回顶再搜一轮：单帧空白（切 tab 卡顿/加载中）或某一页漏检
         # 都会让目标被"滑过去"，只向前滑是回不来的。
         # "挑一张"没有"找某张卡"的语义，第二轮看到的必然是同一份列表，只跑一轮：
         # @max_power / @weight 只看当前页，@mastery_unfinished 扫全表挑一张。
-        rounds = (
-            1
-            if request.target in (MAX_POWER, WEIGHT_PICK, MASTERY_UNFINISHED)
-            else MAX_ROUNDS
-        )
+        rounds = MAX_ROUNDS if by_name else 1
         for attempt in range(rounds):
             result, swipes = self._search_pages(request)
             if result is not None:
@@ -251,6 +251,11 @@ class RolePicker:
                 result = self._pick_by_mastery(
                     image, cards, request.matrix, request.allow_trial
                 )
+            elif request.matrix:
+                picked = self._pick_matrix_by_name(image, request)
+                if picked is not None:
+                    return picked, swipes
+                result = PickResult(False)
             else:
                 result = self._pick_by_name(image, request)
                 if not result.ok:
@@ -477,6 +482,19 @@ class RolePicker:
             )
         return PickResult(False)
 
+    def _pick_matrix_by_name(self, image: Any, request: PickRequest) -> PickResult | None:
+        """本页没找到才继续翻页。矩阵右侧是套装配置，选中要看卡框，不能读详情面板。"""
+        if self._stopping():
+            return PickResult(False)
+        card = self._matrix_card(image, request, base_name(request.target))
+        if card is None:
+            return None
+        if not self._matrix_click(
+            card.box, card.role, card.trial, card.name, require_match=True
+        ):
+            return PickResult(False)
+        return PickResult(True, card.name)
+
     def _matrix_fallback(self, request: PickRequest) -> PickResult:
         """矩阵兜底：从"有矩阵模板的角色"里随机挑一个，按名字找。"""
         candidates = [
@@ -498,10 +516,9 @@ class RolePicker:
             self._open_element_tab(element)
         for _ in range(FALLBACK_PAGES):
             image = self._screencap()
-            card = self._fallback_card(image, request, chosen)
+            card = self._matrix_card(image, request, chosen)
             if card is not None:
-                box, label = card
-                self._matrix_click(box, chosen, label == "试用", chosen)
+                self._matrix_click(card.box, chosen, card.trial, chosen)
                 return PickResult(True, chosen)
             if self._stopping():
                 return PickResult(False)
@@ -509,9 +526,9 @@ class RolePicker:
         self.logger.warning("PickRole: 兜底也没找到 %s", chosen)
         return PickResult(False)
 
-    def _fallback_card(
+    def _matrix_card(
         self, image: Any, request: PickRequest, chosen: str
-    ) -> tuple[Any, str] | None:
+    ) -> PageCard | None:
         """本页 ``chosen`` 的卡里挑战斗参数最高的一张；本页没有返回 ``None``。
 
         本体和试用都算：没练过的本体可能比试用卡弱一截（实测精通 12 的本体 4385，
@@ -536,26 +553,25 @@ class RolePicker:
             recover_trial=False,
             require_pair=False,
         )
-        scored: list[tuple[int, Any, str]] = []
-        for card in cards:
-            if card.trial and not request.allow_trial:
-                continue
-            power = self._read_power(image, card.box)
-            label = "试用" if card.trial else "本体"
-            scored.append((power or 0, card.box, label))
-        if not scored:
+        if not request.allow_trial:
+            cards = [card for card in cards if not card.trial]
+        if TRIAL_SUFFIX in request.target:
+            cards = [card for card in cards if card.trial]
+        if not cards:
             return None
-        power, box, label = max(scored, key=lambda item: item[0])
-        if len(scored) > 1:
-            self.logger.info(
-                "PickRole: 兜底 %s 本页有 %d 张卡（%s），选战斗参数最高的%s卡 %d",
-                chosen,
-                len(scored),
-                "、".join(f"{lab} {pw}" for pw, _, lab in scored),
-                label,
-                power,
-            )
-        return box, label
+        if len(cards) == 1:
+            return cards[0]
+        scored = [(self._read_power(image, card.box) or 0, card) for card in cards]
+        power, best = max(scored, key=lambda item: item[0])
+        self.logger.info(
+            "PickRole: 矩阵 %s 本页有 %d 张卡（%s），选战斗参数最高的 %s %d",
+            chosen,
+            len(scored),
+            "、".join(f"{card.name} {value}" for value, card in scored),
+            best.name,
+            power,
+        )
+        return best
 
     # -- 读屏 ---------------------------------------------------------
 
@@ -722,21 +738,23 @@ class RolePicker:
 
     # -- 动作 ---------------------------------------------------------
 
-    def _matrix_click(self, box: Any, role_key: str, trial: bool, label: str) -> bool:
+    def _matrix_click(
+        self, box: Any, role_key: str, trial: bool, label: str, *, require_match: bool = False
+    ) -> bool:
         """矩阵点卡：点完持续识别选中框，直到它出现在这张卡上。
 
         矩阵右侧没有详情面板可核对；点击没生效时，选中框停在切 tab 后默认的第 1 张卡上，
         上场的就是别人。等满 ``MATRIX_SELECT_POLLS`` 次还没出现，说明这一下没点上
         （列表也可能被带着滑了一段），重新找到这张卡再点。
-        始终没出现只记警告、照旧往下走（读编队会按实际上场的人或通用作战打）。
-        返回是否确认选中。
+        自动模式允许首次沿用原坐标。指定人物时，稳定帧必须仍能识别出目标，
+        且调用方只在确认选中后继续编入。
         """
         for attempt in range(MATRIX_CLICKS):
             image = self._wait_settled()
             found = self._find_same_card(image, role_key, trial, box)
             if found is not None:
                 box = found
-            elif attempt:
+            elif attempt or require_match:
                 self.logger.warning("PickRole: 没确认选中 %s，本页也找不到这张卡了", label)
                 return False
             x, y, w, h = xywh(box)

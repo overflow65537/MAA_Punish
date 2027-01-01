@@ -1042,6 +1042,81 @@ class TestMatrixMode:
         assert result.name == "里·超刻[试用]"
 
 
+class TestMatrixNamedPick:
+    TARGET = "里·超刻"
+
+    def _card(self, box, **kwargs):
+        return _card(
+            self.TARGET, box, template=MATRIX_ROLES[self.TARGET]["template"], **kwargs
+        )
+
+    def _pick(self, context):
+        return RolePicker(context, MATRIX_ROLES).pick(
+            PickRequest(self.TARGET, element="fire", max_pages=2, matrix=True)
+        )
+
+    def test_visible_target_needs_no_element_switch(self):
+        context = _PickContext([self._card(OWNED)], tab_box=(25, 100, 30, 30))
+
+        assert self._pick(context) == PickResult(True, self.TARGET)
+        assert context.tasker.controller.clicks == [(130, 240)]
+        assert context.actions == []
+
+    def test_stop_before_first_page_does_not_click(self):
+        context = _PickContext([self._card(OWNED)])
+        context.tasker.stopping = True
+
+        assert not self._pick(context).ok
+        assert context.tasker.controller.clicks == []
+
+    def test_finds_full_mastery_target_on_next_page(self):
+        other = _card(
+            "露西亚·逆冕",
+            OTHER,
+            template=MATRIX_ROLES["露西亚·逆冕"]["template"],
+            mastery_unfinished=True,
+        )
+        context = _PickContext([], pages=[[other], [self._card(OWNED)]])
+
+        assert self._pick(context) == PickResult(True, self.TARGET)
+        assert context.tasker.controller.clicks == [(130, 240)]
+        assert "打开火属性" in context.recognition_calls
+        assert "矩阵选中框" in context.recognition_calls
+        assert "识别精通数字" not in context.recognition_calls
+        assert "识别详情面板" not in context.recognition_calls
+
+    def test_stronger_trial_of_same_character_is_allowed(self):
+        context = _PickContext(
+            [
+                self._card(OWNED, power=2100),
+                self._card(TRIAL, trial=True, power=6000),
+            ]
+        )
+
+        assert self._pick(context) == PickResult(True, self.TARGET + "[试用]")
+        assert context.tasker.controller.clicks == [(130, 140)]
+
+    def test_weak_template_match_never_selects_a_substitute(self):
+        context = _PickContext([self._card(TRIAL, trial=True, loose=True)])
+
+        assert not self._pick(context).ok
+        assert context.tasker.controller.clicks == []
+
+    def test_target_disappears_before_click(self, monkeypatch):
+        context = _PickContext([self._card(OWNED)])
+        monkeypatch.setattr(RolePicker, "_wait_settled", lambda self: context.cards.clear())
+
+        assert not self._pick(context).ok
+        assert context.tasker.controller.clicks == []
+
+    def test_unconfirmed_selection_fails(self):
+        context = _PickContext([self._card(OWNED)])
+        context.selected_seq = [False] * (MATRIX_CLICKS * MATRIX_SELECT_POLLS)
+
+        assert not self._pick(context).ok
+        assert context.tasker.controller.clicks == [(130, 240)] * MATRIX_CLICKS
+
+
 class TestMatrixFallback:
     """翻完 max_pages 没找到精通未满 → 从有矩阵模板的角色里随机挑一个按名字找。"""
 
