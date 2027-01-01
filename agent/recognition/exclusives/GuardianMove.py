@@ -3,7 +3,7 @@
 import re
 
 from maa.custom_recognition import CustomRecognition
-from maa.define import RecognitionDetail
+from maa.define import OCRResult, RecognitionDetail, RectType
 
 from .guardian_solver import (
     BATTLE,
@@ -33,6 +33,25 @@ def _child(result: RecognitionDetail, name: str) -> RecognitionDetail | None:
     return next(
         (item for item in result.best_result.sub_results if item.hit and item.name == name), None
     )
+
+
+def _center(box: RectType) -> tuple[int, int, int, int]:
+    x, y, w, h = box
+    return x + w // 2, y + h // 2, 1, 1
+
+
+def _read_hand(hand: RecognitionDetail) -> list[OCRResult] | None:
+    digits = _child(hand, "维系者_手牌步数")
+    if not digits or len(digits.filtered_results) != 3:
+        return None
+    cards = sorted(digits.filtered_results, key=lambda item: item.box[0])
+    right = 0
+    for digit in cards:
+        x, _, w, _ = digit.box
+        if x < right or not re.fullmatch("[1-6]", digit.text):
+            return None
+        right = x + w
+    return cards
 
 
 def _read_board(results: list[RecognitionDetail]) -> tuple[list[str], int] | None:
@@ -88,37 +107,34 @@ class GuardianMove(CustomRecognition):
         title_text = title.best_result.text
         if "戦闘任務" in title_text or "Battle Mission" in title_text:
             # 日服和国际服继续使用原来的首牌策略。
-            left = recognize("维系者_左牌心")
-            return self.AnalyzeResult(box=left.box, detail={"mode": "first"}) if left else None
+            digits = recognize("维系者_手牌白色数字")
+            if not digits or len(digits.filtered_results) != 3:
+                return None
+            return self.AnalyzeResult(
+                box=_center(digits.filtered_results[0].box), detail={"mode": "first"}
+            )
         if BATTLE not in title_text.translate(_TRADITIONAL):
             return None
 
         progress = recognize("维系者_可行动")
         if not progress:
             return None
-        counts = {
-            item.name: _remaining(item.best_result.text)
-            for item in progress.best_result.sub_results
-            if item.name.endswith(("进度", "次数"))
-        }
-        actions = counts.get("维系者_每日行动次数")
-        remaining = {task: counts.get(f"维系者_{task}进度") for task in (BATTLE, WAREHOUSE, CRATE)}
+
+        def count(name: str) -> int | None:
+            group = _child(progress, name)
+            value = _child(group, name + "_数值") if group else None
+            return _remaining(value.best_result.text) if value else None
+
+        actions = count("维系者_每日行动次数")
+        remaining = {task: count(f"维系者_{task}进度") for task in (BATTLE, WAREHOUSE, CRATE)}
         if not actions or None in remaining.values() or not any(remaining.values()):
             return None
 
         hand = recognize("维系者_手牌")
-        if not hand:
+        cards = _read_hand(hand) if hand else None
+        if not cards:
             return None
-        boxes, steps = [], []
-        for name in ("维系者_左牌", "维系者_中牌", "维系者_右牌"):
-            card = _child(hand, name)
-            if not card or card.box is None:
-                return None
-            digit = _child(card, name + "步数")
-            if not digit or not re.fullmatch("[1-6]", digit.best_result.text):
-                return None
-            boxes.append(card.box)
-            steps.append(int(digit.best_result.text))
+        steps = [int(card.text) for card in cards]
 
         grid = recognize("维系者_棋盘")
         state = _read_board(grid.best_result.sub_results) if grid else None
@@ -129,7 +145,7 @@ class GuardianMove(CustomRecognition):
         if index is None:
             return None
         return self.AnalyzeResult(
-            box=boxes[index],
+            box=_center(cards[index].box),
             detail={
                 "board": board,
                 "position": position,

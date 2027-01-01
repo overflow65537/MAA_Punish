@@ -85,11 +85,11 @@ def test_progress(text, expected):
     assert _remaining(text) == expected
 
 
-def _node(name, *, text="", box=None, children=()):
+def _node(name, *, text="", children=(), results=()):
     return SimpleNamespace(
         name=name,
         hit=True,
-        box=box,
+        filtered_results=results,
         best_result=SimpleNamespace(text=text, sub_results=children),
     )
 
@@ -116,21 +116,18 @@ def _context(boxes, actions="7/8", digits="123"):
         "废弃仓库进度": "已完成",
         "支援箱进度": "已完成",
     }
-    progress = [_node("维系者_" + name, text=text) for name, text in status.items()]
-    cards = []
-    for side, box, digit in zip("左中右", boxes, digits):
-        card = f"维系者_{side}牌"
-        children = [
-            _node(card + "心", box=box),
-            _node(card + "亮起"),
-            _node(card + "步数", text=digit),
-        ]
-        cards.append(_node(card, box=box, children=children))
+    progress = []
+    for name, text in status.items():
+        group = "维系者_" + name
+        value = _node(group + "_数值", text=text)
+        progress.append(_node(group, children=[_node("标题", text=name), value]))
+    cards = [SimpleNamespace(box=box, text=digit) for box, digit in zip(boxes, digits)]
+    hand = [_node("维系者_手牌白色数字"), _node("维系者_手牌步数", results=cards)]
     return FakeContext(
         recognition_map={
             "开始行动": _node("开始行动", text=BATTLE),
             "维系者_可行动": _node("维系者_可行动", children=progress),
-            "维系者_手牌": _node("维系者_手牌", children=cards),
+            "维系者_手牌": _node("维系者_手牌", children=hand),
             "维系者_棋盘": _grid([START] + [UNKNOWN] * 15),
         }
     )
@@ -153,14 +150,14 @@ def test_each_frame_uses_current_events_and_node_boxes(left):
     move = GuardianMove()
     result = _analyze(move, context)
     assert result.detail["board"] == [START] + [UNKNOWN] * 15
-    assert result.box == boxes[2]
+    assert result.box == (left + 222, 608, 1, 1)
 
     cells = [START, BATTLE, SUPPORT, CRATE] + [UNKNOWN] * 12
     context.recognition_map["维系者_棋盘"] = _grid(cells)
     result = _analyze(move, context)
     assert result.detail["position"] == 0
     assert result.detail["board"] == cells
-    assert result.box == boxes[1]
+    assert result.box == (left + 112, 608, 1, 1)
 
     cells[2] = "无法识别"
     context.recognition_map["维系者_棋盘"] = _grid(cells)
@@ -173,6 +170,10 @@ def test_reject_partial_or_unstable_results():
     assert _analyze(move, _context(boxes, actions="10/10")) is None
     assert _analyze(move, _context(boxes, digits="12")) is None
     assert _analyze(move, _context(boxes, digits="173")) is None
+    assert _analyze(move, _context(boxes + [(3, 12, 1, 1)], digits="1234")) is None
+    context = _context(boxes)
+    context.recognition_map["维系者_可行动"].best_result.sub_results[1].best_result.sub_results.pop()
+    assert _analyze(move, context) is None
     context = _context(boxes)
     for grid in (make_miss(), _grid(board()[:-1]), _grid(board(), position=None)):
         context.recognition_map["维系者_棋盘"] = grid
@@ -186,27 +187,30 @@ def test_reject_partial_or_unstable_results():
 
 
 def test_hand_pairs_steps_with_their_own_click_targets():
-    boxes = [(i, 12, 1, 1) for i in range(3)]
-    context = _context(boxes)
-    cards = context.recognition_map["维系者_手牌"].best_result.sub_results
+    # 预览时第三张牌抬起，按横坐标关联步数和点击位置，保留相同步数的两张牌。
+    boxes = [(968, 574, 50, 68), (1078, 576, 50, 66), (1187, 563, 50, 66)]
+    context = _context(boxes, digits="113")
+    hand = context.recognition_map["维系者_手牌"].best_result.sub_results
+    cards = hand[1].filtered_results
     cards.reverse()
-    cards[0].best_result.sub_results.reverse()
     result = _analyze(GuardianMove(), context)
-    assert result.detail["steps"] == [1, 2, 3]
-    assert result.box == boxes[2]
-    cards[0].best_result.sub_results.pop(0)
-    assert _analyze(GuardianMove(), context) is None
+    assert result.detail["steps"] == [1, 1, 3]
+    assert result.box == (1212, 596, 1, 1)
     cards[0] = cards[1]
+    assert _analyze(GuardianMove(), context) is None
+    hand.pop()
     assert _analyze(GuardianMove(), context) is None
 
 
 @pytest.mark.parametrize("title", ["戦闘任務", "Battle Mission"])
 def test_first_card_fallback_uses_the_left_center(title):
-    box = (994, 610, 1, 1)
+    digits = [SimpleNamespace(box=(974 + i * 110, 580, 38, 56)) for i in range(3)]
     context = FakeContext(
         recognition_map={
             "开始行动": _node("开始行动", text=title),
-            "维系者_左牌心": _node("维系者_左牌心", box=box),
+            "维系者_手牌白色数字": _node("维系者_手牌白色数字", results=digits),
         }
     )
-    assert _analyze(GuardianMove(), context).box == box
+    assert _analyze(GuardianMove(), context).box == (993, 608, 1, 1)
+    digits.pop()
+    assert _analyze(GuardianMove(), context) is None
