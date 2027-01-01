@@ -1,16 +1,40 @@
 """
 分辨率检查器
 
-在任务开始时检查模拟器分辨率是否为 16:9，如果不是则停止任务并输出警告。
+在任务开始时检查画面比例，停止任务前向宿主说明原因。
 """
 
+import json
+import os
+import sys
+from pathlib import Path
+
+from logger_component import LoggerComponent
 from maa.event_sink import NotificationType
 from maa.tasker import Tasker, TaskerEventSink
-from logger_component import LoggerComponent
-import sys
 
 logger_component = LoggerComponent(__name__)
 logger = logger_component.logger
+
+
+def _report_resolution_error(resolution: str = "") -> None:
+    # Starting 时还没有可发送 focus 的节点，宿主会直接显示 Agent 的标准输出。
+    key = "agent.分辨率比例不匹配" if resolution else "agent.无法获取分辨率"
+    language = os.getenv("PI_CLIENT_LANGUAGE", "zh_cn").lower().replace("-", "_")
+    if language not in {"zh_cn", "zh_tw", "en_us", "ja_jp"}:
+        language = "zh_cn"
+    try:
+        path = Path(__file__).resolve().parents[2] / "i18n" / f"{language}.json"
+        message = json.loads(path.read_text(encoding="utf-8"))[key]
+        if not isinstance(message, str) or not message.strip():
+            raise ValueError(key)
+        message = message.replace("{resolution}", resolution)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        # 翻译资源缺失时也要说明原因并继续原有的停止流程。
+        logger.warning("读取分辨率提示失败: %s", exc)
+        reason = f"画面分辨率 {resolution} 不符合 16:9" if resolution else "无法获取有效的画面分辨率"
+        message = f"{reason}，请检查游戏窗口或模拟器的分辨率并调整为 16:9 后重试。"
+    logger.error(message, extra={"user_visible": True})
 
 
 class AspectRatioChecker(TaskerEventSink):
@@ -49,29 +73,27 @@ class AspectRatioChecker(TaskerEventSink):
 
         controller = tasker.controller
         if controller is None:
-            logger.error("无法获取控制器")
+            logger.debug("无法获取控制器")
+            _report_resolution_error()
             return
 
         width, height = self.get_controller_resolution(
             controller, ensure_screencap=True
         )
         if width <= 0 or height <= 0:
-            logger.error("无法获取控制器实际未缩放分辨率")
+            _report_resolution_error()
             tasker.post_stop()
             return
 
         logger.debug(f"实际未缩放分辨率: {self.format_resolution(width, height)}")
 
         if not self.is_aspect_ratio_16x9(width, height):
-            actual_ratio = self.calculate_aspect_ratio(width, height)
-            logger.error(
-                f"🚨 分辨率比例不匹配！任务已停止。"
-                f"当前: {self.format_resolution(width, height)} (比例: {actual_ratio:.4f})，"
-                f"请将模拟器分辨率设置为 16:9任意分辨率"
+            logger.debug(
+                "分辨率比例不匹配，实际比例: %.4f",
+                self.calculate_aspect_ratio(width, height),
             )
-
+            _report_resolution_error(self.format_resolution(width, height))
             tasker.post_stop()
-
         else:
             logger.debug(
                 f"分辨率检查通过: {self.format_resolution(width, height)} (16:9)"
@@ -100,11 +122,10 @@ class AspectRatioChecker(TaskerEventSink):
 
         try:
             width, height = controller.resolution
+            return (int(width), int(height))
         except Exception as exc:
             logger.warning(f"获取控制器分辨率失败: {exc}")
             return (0, 0)
-
-        return (int(width), int(height))
 
     @staticmethod
     def format_resolution(width: int, height: int) -> str:

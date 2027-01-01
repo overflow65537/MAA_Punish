@@ -101,7 +101,7 @@ def plan_team(
         logger.info(
             "队伍：%s",
             " / ".join(n for n in (plan.R, plan.Y, plan.B) if n),
-            extra={"team_plan": True},
+            extra={"user_visible": True},
         )
     else:
         logger.warning("PlanTeam: 没有可用的 R 位，计划无效")

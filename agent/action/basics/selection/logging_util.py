@@ -1,6 +1,6 @@
 """统一日志出口：走项目的 ``LoggerComponent``，才能写进 ``debug/custom_YYYYMMDD.log``。
 
-标准 Agent 启动时也会为 ``action.*`` 配置日志，只有编队计算结果会转发给宿主。
+标准 Agent 启动时也会为 ``action.*`` 配置日志，编队模块只向宿主转发最终名单。
 
 两个细节：
 

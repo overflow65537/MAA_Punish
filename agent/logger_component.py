@@ -33,8 +33,8 @@ def _is_owned(handler: logging.Handler) -> bool:
     return getattr(handler, _OWNED_ATTR, False)
 
 
-def _is_team_plan(record: logging.LogRecord) -> bool:
-    return record.levelno == logging.INFO and getattr(record, "team_plan", False)
+def _is_user_visible(record: logging.LogRecord) -> bool:
+    return getattr(record, "user_visible", False)
 
 
 def _drop_owned_handlers(logger: logging.Logger) -> None:
@@ -63,7 +63,7 @@ class LoggerComponent:
       它也只释放本组件的。
 
     ``debug/custom_YYYYMMDD.log`` 收录 DEBUG 及以上的日志。
-    标准 Agent 的输出会逐行显示在宿主中，只转发编队计算器标记的最终名单。
+    宿主逐行显示标准输出，只转发显式标记 user_visible 的编队结果和分辨率提示。
     """
 
     def __init__(self, name: str | logging.Logger):
@@ -101,11 +101,11 @@ class LoggerComponent:
 
         stream_handler = logging.StreamHandler(stream=stream_target)
         stream_handler.setLevel(logging.INFO)
-        stream_handler.addFilter(_is_team_plan)
+        stream_handler.addFilter(_is_user_visible)
         setattr(stream_handler, _OWNED_ATTR, True)
         logger.addHandler(stream_handler)
 
-        # 文件不可写时仍只转发编队名单，不能因日志初始化失败而中断任务。
+        # 文件不可写时仍保留用户提示，不能因日志初始化失败而中断任务。
         try:
             os.makedirs(LOG_DIR, exist_ok=True)
             file_handler = logging.FileHandler(
