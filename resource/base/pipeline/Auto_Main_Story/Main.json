@@ -11,13 +11,30 @@
         "next": [
             "[JumpBack]检查UID",
             "[JumpBack]覆盖布局菜单",
-            "开始自动主线",
-            "[JumpBack]已经进入主线",
-            "[JumpBack]点击新版主线",
-            "[JumpBack]打开主线",
+            "自动主线_章节列表",
+            "打开主线",
             "[JumpBack]记录初始黑卡",
             "[JumpBack]打开战斗",
             "[JumpBack]任务入口_返回"
+        ]
+    },
+    "自动主线_章节列表": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "开始自动主线",
+                    "已经进入主线",
+                    "点击新版主线"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "开始自动主线",
+            "[JumpBack]已经进入主线",
+            "[JumpBack]点击新版主线"
         ]
     },
     "打开主线": {
@@ -49,7 +66,12 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 650
+        "post_delay": 650,
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "自动主线_章节列表"
+        ]
     },
     "点击新版主线": {
         "recognition": {
