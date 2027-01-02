@@ -95,6 +95,7 @@
             }
         },
         "next": [
+            "[JumpBack]关闭奖励",
             "[JumpBack]宿舍任务_领取执勤",
             "[JumpBack]意外点击_退出代工",
             "二次进入执勤",
@@ -189,11 +190,13 @@
         "action": {
             "type": "Click"
         },
-        "post_delay": 0,
-        "rate_limit": 0,
+        "post_delay": 1000,
+        "timeout": 5000,
+        "on_error": [
+            "空任务"
+        ],
         "next": [
             "关闭奖励",
-            "宿舍任务_领取执勤",
             "宿舍任务_领取后出现空位"
         ]
     },
