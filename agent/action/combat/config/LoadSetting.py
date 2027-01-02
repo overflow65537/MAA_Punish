@@ -77,6 +77,17 @@ ROLE_ACTIONS = {
             "ball_strategy": "target_first",
         },
     },
+    "卡俄斯·卡俄斯": {
+        "name": "卡俄斯",
+        "type": "Attacker",
+        "cls_name": "Chaos",
+        "metadata": {"nihil": 100, "generation": 3},
+        "template": ["人物索引/卡俄斯/卡俄斯/卡俄斯.png"],
+        "attack_template": [
+            "自定义战斗/卡俄斯/卡俄斯/卡俄斯.png",
+            "自定义战斗/卡俄斯/卡俄斯/卡俄斯_圣胤.png",
+        ],
+    },
     "露娜·终焉": {
         "name": "终焉",
         "type": "Attacker",

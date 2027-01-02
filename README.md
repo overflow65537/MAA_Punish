@@ -162,6 +162,7 @@
 | 不落日 | Aeternion | `agent/action/combat/roles/aeternion.py` |
 | 安魂 | Lacrimosa | `agent/action/combat/roles/lacrimosa.py` |
 | 烬航 | Effulgence | `agent/action/combat/roles/effulgence.py` |
+| 卡俄斯 | Chaos | `agent/action/combat/roles/chaos.py` |
 | 通用 | GeneralFight | `agent/action/combat/roles/general_fight.py` |
 
 未单独实现的角色在进战后会走 **GeneralFight** 通用逻辑。欢迎 PR 补充；开发问题可加群 **965061066** 反馈。
