@@ -26,72 +26,10 @@
         "action": {
             "type": "Click"
         },
-        // 奖励弹窗后仍可读到「主界面」。先收弹窗，再核对邮箱，避免重复点击领取全部。
-        "post_delay": 1050,
-        "timeout": 7500,
         "next": [
             "[JumpBack]关闭奖励",
-            "邮件_等待领取结果",
-            "邮件_确认邮箱"
+            "返回主菜单"
         ]
-    },
-    "邮件_等待领取结果": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "邮件_确认邮箱",
-                    "邮件_附件可领取"
-                ]
-            }
-        },
-        "timeout": 7500,
-        "next": [
-            "[JumpBack]关闭奖励",
-            "邮件_确认已领取"
-        ]
-    },
-    "邮件_确认已领取": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "邮件_确认邮箱",
-                    "邮件_附件已领取"
-                ]
-            }
-        },
-        "next": ["返回主菜单"]
-    },
-    "邮件_确认邮箱": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "领取全部",
-                    "返回主菜单_文字"
-                ]
-            }
-        },
-        "next": ["返回主菜单"]
-    },
-    "邮件_附件可领取": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1013, 611, 255, 74],
-                "expected": "^领取$"
-            }
-        }
-    },
-    "邮件_附件已领取": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1013, 611, 255, 74],
-                "expected": "^已领取$"
-            }
-        }
     },
     "打开邮件": {
         "recognition": {
@@ -139,6 +77,9 @@
                 "target_method": "Center"
             }
         },
-        "post_delay": 1000
+        "post_delay": 1000,
+        "next": [
+            "打开邮件"
+        ]
     }
 }
