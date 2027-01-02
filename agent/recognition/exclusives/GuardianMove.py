@@ -1,6 +1,7 @@
 """维系者行动。读取同一帧的 Pipeline 结果，向 Click 返回选中牌的命中框。"""
 
 import re
+from string import ascii_letters, whitespace
 
 from maa.custom_recognition import CustomRecognition
 from maa.define import OCRResult, RecognitionDetail, RectType
@@ -17,6 +18,7 @@ from .guardian_solver import (
 )
 
 _TRADITIONAL = str.maketrans("戰鬥務廢棄倉庫額動確遙調點驗證", "战斗务废弃仓库额动确遥调点验证")
+_DECORATIONS = ascii_letters + whitespace + "[]【】「」()（）"
 
 
 def _remaining(text: str) -> int | None:
@@ -75,18 +77,11 @@ def _read_board(results: list[RecognitionDetail]) -> tuple[list[str], int] | Non
             if not event:
                 return None
         if event.name in (prefix + "格名", prefix + "脚下格名"):
-            name = event.best_result.text.translate(_TRADITIONAL).strip("[]【】「」 ")
+            # 只清理首尾装饰，避免把多位步数或多个事件截成一个合法格名。
+            name = event.best_result.text.translate(_TRADITIONAL).strip(_DECORATIONS)
             name = name.replace("−", "-").replace("＋", "+")
             if name not in KNOWN_EVENTS and not SHIFT.fullmatch(name):
-                shift = SHIFT.search(name)
-                if shift:
-                    name = shift.group(0)
-                else:
-                    matched = [ev for ev in KNOWN_EVENTS if ev in name]
-                    if len(matched) == 1:
-                        name = matched[0]
-                    else:
-                        return None
+                return None
         elif event.name == prefix + "未探索":
             name = UNKNOWN if board else START
         else:

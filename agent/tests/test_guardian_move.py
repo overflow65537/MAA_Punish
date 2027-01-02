@@ -9,6 +9,7 @@ from recognition.exclusives.guardian_solver import (
     START,
     SUPPORT,
     UNKNOWN,
+    VERIFY,
     WAREHOUSE,
     choose_card,
     landing,
@@ -214,22 +215,52 @@ def test_first_card_fallback_uses_the_left_center(title):
     assert _analyze(GuardianMove(), context).box == (993, 608, 1, 1)
     digits.pop()
     assert _analyze(GuardianMove(), context) is None
-def test_verify_tile_and_decorated_ocr_labels():
-    from recognition.exclusives.guardian_solver import VERIFY
 
+
+@pytest.mark.parametrize("tile, expected", [("交叉驗证", VERIFY), ("(支援箱", CRATE)])
+def test_decorated_ocr_labels(tile, expected):
     boxes = [(964 + 110 * i, 570, 60, 72) for i in range(3)]
     context = _context(boxes, actions="3/10", digits="326")
     cells = [
         "RA起点",
         "X调动+3Y",
         BATTLE,
-        "调动-2",
-        "交叉驗证",
-    ] + [SCAN] * 10 + [WAREHOUSE]
+        " \t「調動−2」 ",
+        tile,
+        "【廢棄倉庫】",
+        "（調動＋1）",
+    ] + [SCAN] * 8 + [WAREHOUSE]
     context.recognition_map["维系者_棋盘"] = _grid(cells, position=4)
     result = _analyze(GuardianMove(), context)
     assert result is not None
     assert result.detail["position"] == 4
-    assert result.detail["board"][0] == START
-    assert result.detail["board"][1] == "调动+3"
-    assert result.detail["board"][4] == VERIFY
+    assert result.detail["board"][:7] == [
+        START,
+        "调动+3",
+        BATTLE,
+        "调动-2",
+        expected,
+        WAREHOUSE,
+        "调动+1",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "调动+10",
+        "调动+3调动-2",
+        "调动+2战斗任务",
+        "调动+1(支援箱)",
+        "未知战斗任务",
+        "交叉验证2",
+        "调动a3",
+        "调动13",
+    ],
+)
+def test_reject_ambiguous_or_malformed_ocr_labels(text):
+    context = _context([(i, 12, 1, 1) for i in range(3)])
+    cells = board()
+    cells[1] = text
+    context.recognition_map["维系者_棋盘"] = _grid(cells)
+    assert _analyze(GuardianMove(), context) is None
