@@ -4,15 +4,34 @@
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "[JumpBack]覆盖布局菜单",
-            "拟真围剿内部",
             "拟真围剿无法进入",
+            "拟真围剿_准备页",
+            "进入拟真围剿",
             "[JumpBack]记录初始黑卡",
-            "[JumpBack]进入拟真围剿",
-            "[JumpBack]准备作战_拟真围剿",
             "[JumpBack]打开指挥局",
             "[JumpBack]意外点击_玩家详情",
             "[JumpBack]任务入口_返回",
             "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    "拟真围剿_准备页": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "拟真围剿内部",
+                    "准备作战_拟真围剿"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "拟真围剿无法进入",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "拟真围剿内部",
+            "[JumpBack]准备作战_拟真围剿"
         ]
     },
     "拟真围剿无法进入": {
@@ -830,7 +849,13 @@
             "time": 800,
             "timeout": 3000
         },
-        "post_delay": 800
+        "post_delay": 800,
+        "next": [
+            "拟真围剿无法进入",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "拟真围剿_准备页"
+        ]
     },
     "返回指挥局主界面": {
         "recognition": {
