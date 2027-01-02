@@ -1,4 +1,61 @@
 {
+    "购买物品_宿舍导航": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "[JumpBack]关闭奖励",
+            "购买物品_宿舍商店",
+            "打开宿舍商店",
+            "[JumpBack]记录初始黑卡",
+            "购买物品_打开宿舍",
+            "[JumpBack]意外点击_主界面",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    "购买物品_打开宿舍": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["打开宿舍"]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
+        },
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "打开宿舍商店"
+        ]
+    },
+    // 两种草稿共用宿舍商店入口，武器设计草稿选项只替换店内的货架选择。
+    "购买物品_宿舍商店": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "在宿舍币商店中_文字",
+                    "遣测商店内部_文字",
+                    "意外进入其他商店"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "[JumpBack]关闭奖励",
+            "在宿舍币商店中",
+            "[JumpBack]选择宿舍币商店",
+            "[JumpBack]意外进入其他商店"
+        ]
+    },
     "意外点击_商店物品": {
         "recognition": {
             "type": "OCR",
@@ -52,7 +109,7 @@
         },
         "post_delay": 2000,
         "next": [
-            "购买物品"
+            "购买物品_宿舍商店"
         ]
     },
     "打开遣测商店": {
@@ -416,7 +473,13 @@
         "post_wait_freezes": {
             "time": 500,
             "timeout": 2000
-        }
+        },
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "[JumpBack]关闭奖励",
+            "购买物品_宿舍商店"
+        ]
     },
     "选择宿舍币商店": {
         "recognition": {
