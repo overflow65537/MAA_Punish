@@ -5,10 +5,31 @@
             "[JumpBack]跳过首次剧情",
             "宿舍内部",
             "[JumpBack]记录初始黑卡",
-            "[JumpBack]打开宿舍",
+            "宿舍任务_打开宿舍",
             "[JumpBack]意外点击_主界面",
             "[JumpBack]任务入口_返回",
             "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    // 「打开宿舍」也供商店和委托使用。日常任务点入后只等宿舍加载，不再扫描主界面导航。
+    "宿舍任务_打开宿舍": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["打开宿舍"]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
+        },
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "宿舍内部"
         ]
     },
     "宿舍任务_领取": {
