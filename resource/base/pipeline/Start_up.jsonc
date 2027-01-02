@@ -1,17 +1,18 @@
 {
     // 重启后沿用调用方原有的 JumpBack，不再压栈或进入玩法覆盖的「检查主界面2」。
     "启动": {
-        "next": ["任务入口_等待主界面"],
-        "on_error": ["停止任务"]
+        "next": [
+            "任务入口_等待主界面"
+        ],
+        "on_error": [
+            "停止任务"
+        ]
     },
     "任务入口_等待主界面": {
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 300000,
         "next": [
-            "[JumpBack]MAS联动处理-检查到维护公告_将发送假通知",
-            "[JumpBack]任务入口_收起主页面菜单",
-            "[JumpBack]意外点击_主界面",
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "[JumpBack]关闭点击空白弹窗",
@@ -39,19 +40,28 @@
             "param": {
                 "custom_action": "ResetCount",
                 "custom_action_param": {
-                    "nodes": ["任务入口_尝试启动游戏", "打开应用"],
+                    "nodes": [
+                        "任务入口_尝试启动游戏",
+                        "打开应用"
+                    ],
                     "strict": true
                 }
             }
         },
-        "next": ["重启游戏"],
-        "on_error": ["停止任务"]
+        "next": [
+            "重启游戏"
+        ],
+        "on_error": [
+            "停止任务"
+        ]
     },
     "任务入口_确认主界面": {
         "recognition": {
             "type": "And",
             "param": {
-                "all_of": ["主界面_战斗节点"]
+                "all_of": [
+                    "主界面_战斗节点"
+                ]
             }
         },
         "action": {
@@ -59,12 +69,18 @@
             "param": {
                 "custom_action": "ResetCount",
                 "custom_action_param": {
-                    "nodes": ["任务入口_尝试启动游戏", "打开应用", "任务入口_尝试重启游戏"],
+                    "nodes": [
+                        "任务入口_尝试启动游戏",
+                        "打开应用",
+                        "任务入口_尝试重启游戏"
+                    ],
                     "strict": true
                 }
             }
         },
-        "on_error": ["停止任务"]
+        "on_error": [
+            "停止任务"
+        ]
     },
     // Or 子识别不检查 enabled，按平台切换的登录按钮放在外层 next。
     "任务入口_处理登录": {
@@ -101,7 +117,9 @@
             "进入游戏_云战双",
             "打开应用"
         ],
-        "on_error": ["停止任务"]
+        "on_error": [
+            "停止任务"
+        ]
     },
     "任务入口_画面已恢复": {
         "recognition": {
@@ -483,7 +501,9 @@
         "focus": {
             "Node.Recognition.Succeeded": "$focus.服务器错误提示"
         },
-        "next": ["停止任务"]
+        "next": [
+            "停止任务"
+        ]
     },
     "空任务": {
         "pre_delay": 0,
@@ -500,7 +520,10 @@
         "focus": {
             "Node.Recognition.Succeeded": {
                 "content": "$focus.启动超时",
-                "display": ["log", "toast"]
+                "display": [
+                    "log",
+                    "toast"
+                ]
             }
         },
         "on_error": []
