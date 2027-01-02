@@ -3,15 +3,16 @@
         "next": [
             "补给包售罄",
             "[JumpBack]关闭奖励",
-            "[JumpBack]任务入口_定位主界面",
-            "[JumpBack]领取",
+            "[JumpBack]记录初始黑卡",
             "[JumpBack]检查限购",
             "[JumpBack]点击日常补给包",
             "[JumpBack]点击补给包",
             "[JumpBack]进入采购",
             "[JumpBack]意外点击_主界面",
             "[JumpBack]意外点击_皮肤卡池",
-            "[JumpBack]意外点击_涂装界面"
+            "[JumpBack]意外点击_涂装界面",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
         ]
     },
     "意外点击_涂装界面": {
@@ -350,7 +351,12 @@
         "action": {
             "type": "Click"
         },
-        "post_wait_freezes": 500
+        "post_wait_freezes": 500,
+        // 从别的任务遗留的商品页启动时，不能直接点击通用「购买」按钮。
+        "next": [
+            "关闭奖励",
+            "领取"
+        ]
     },
     "领取": {
         "recognition": {

@@ -170,18 +170,23 @@ def test_recovery_resets_only_current_chapter_and_keeps_selection():
     assert context.node_data["自动主线"]["attach"] == selected
 
 
-def test_recovery_budget_only_resets_on_new_progress():
+def test_repeated_recovery_at_same_progress_reopens_current_chapter():
     context = _base_context()
+    context.tasker.resource.node_list = ["20_关卡_20-1", "09_关卡_9-1"]
     cleared = []
     context.clear_hit_count = cleared.append
-    for percent in (8, 8, 4, 8, 12, 12, 100, 100):
+    for attempt in range(1, 6):
         context.result_seq[PERCENT_OCR_NODE] = [
             _percent_result(
-                FakeBestResult(box=(290, 193, 34, 24), text=f"{percent}%", score=0.99)
+                FakeBestResult(box=(290, 193, 34, 24), text="8%", score=0.99)
             )
         ]
         MainStoryUnfinishedChapter().analyze(context, SimpleNamespace(image=IMAGE))
-    assert cleared == [RECOVERY_NODE, RECOVERY_NODE]
+        context.get_hit_count = lambda name, n=attempt: (
+            n if name == RECOVERY_NODE else 0
+        )
+        assert MainStoryChapterSelect().run(context, SimpleNamespace()).success
+    assert cleared == ["滑动_自动主线", "20_关卡_20-1"] * 5
 
 
 def test_analyze_picks_20_and_reads_badge_in_card_roi():

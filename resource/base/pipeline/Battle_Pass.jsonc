@@ -6,10 +6,23 @@
             "[JumpBack]通行证-意外处理-点击确认",
             "通行证内部",
             "[JumpBack]关闭奖励",
-            "[JumpBack]任务入口_定位主界面",
-            "[JumpBack]打开通行证",
-            "[JumpBack]打开通行证_图片",
-            "[JumpBack]意外点击_主界面"
+            "[JumpBack]记录初始黑卡",
+            "打开通行证",
+            "打开通行证_图片",
+            "[JumpBack]意外点击_主界面",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    "通行证_等待加载": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "[JumpBack]通行证-意外处理-点击确认",
+            "通行证内部",
+            "[JumpBack]关闭奖励"
         ]
     },
     "通行证内部": {
@@ -136,7 +149,10 @@
                 160
             ]
         },
-        "post_delay": 400
+        "post_delay": 400,
+        "next": [
+            "通行证_等待加载"
+        ]
     },
     "打开通行证": {
         "recognition": {
@@ -165,6 +181,9 @@
                 160
             ]
         },
-        "post_delay": 400
+        "post_delay": 400,
+        "next": [
+            "通行证_等待加载"
+        ]
     }
 }
