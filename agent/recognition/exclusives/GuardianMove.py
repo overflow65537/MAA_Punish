@@ -16,7 +16,7 @@ from .guardian_solver import (
     choose_card,
 )
 
-_TRADITIONAL = str.maketrans("戰鬥務廢棄倉庫額動確遙調點", "战斗务废弃仓库额动确遥调点")
+_TRADITIONAL = str.maketrans("戰鬥務廢棄倉庫額動確遙調點驗證", "战斗务废弃仓库额动确遥调点验证")
 
 
 def _remaining(text: str) -> int | None:
@@ -78,7 +78,15 @@ def _read_board(results: list[RecognitionDetail]) -> tuple[list[str], int] | Non
             name = event.best_result.text.translate(_TRADITIONAL).strip("[]【】「」 ")
             name = name.replace("−", "-").replace("＋", "+")
             if name not in KNOWN_EVENTS and not SHIFT.fullmatch(name):
-                return None
+                shift = SHIFT.search(name)
+                if shift:
+                    name = shift.group(0)
+                else:
+                    matched = [ev for ev in KNOWN_EVENTS if ev in name]
+                    if len(matched) == 1:
+                        name = matched[0]
+                    else:
+                        return None
         elif event.name == prefix + "未探索":
             name = UNKNOWN if board else START
         else:

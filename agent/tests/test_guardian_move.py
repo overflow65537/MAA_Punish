@@ -214,3 +214,22 @@ def test_first_card_fallback_uses_the_left_center(title):
     assert _analyze(GuardianMove(), context).box == (993, 608, 1, 1)
     digits.pop()
     assert _analyze(GuardianMove(), context) is None
+def test_verify_tile_and_decorated_ocr_labels():
+    from recognition.exclusives.guardian_solver import VERIFY
+
+    boxes = [(964 + 110 * i, 570, 60, 72) for i in range(3)]
+    context = _context(boxes, actions="3/10", digits="326")
+    cells = [
+        "RA起点",
+        "X调动+3Y",
+        BATTLE,
+        "调动-2",
+        "交叉驗证",
+    ] + [SCAN] * 10 + [WAREHOUSE]
+    context.recognition_map["维系者_棋盘"] = _grid(cells, position=4)
+    result = _analyze(GuardianMove(), context)
+    assert result is not None
+    assert result.detail["position"] == 4
+    assert result.detail["board"][0] == START
+    assert result.detail["board"][1] == "调动+3"
+    assert result.detail["board"][4] == VERIFY

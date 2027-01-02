@@ -31,6 +31,11 @@
         "post_wait_freezes": 500
     },
     "检查碎片": {
+        "timeout": 5000,
+        "max_hit": 2,
+        "on_error": [
+            "检查碎片"
+        ],
         "recognition": {
             "type": "OCR",
             "param": {
@@ -48,7 +53,7 @@
             "param": {
                 "target_offset": [
                     0,
-                    140,
+                    60,
                     0,
                     0
                 ]
