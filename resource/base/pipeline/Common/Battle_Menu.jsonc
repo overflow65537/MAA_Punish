@@ -47,45 +47,6 @@
         "pre_delay": 0,
         "post_delay": 1700
     },
-    "意外点击_推荐活动": {
-        "recognition": {
-            "type": "And",
-            "param": {
-                "all_of": [
-                    "推荐活动_标题",
-                    "推荐活动_常驻",
-                    "返回_文字"
-                ],
-                "box_index": 2
-            }
-        },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target_method": "Center"
-            }
-        },
-        "max_hit": 2,
-        "post_delay": 1500
-    },
-    "推荐活动_标题": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [88, 60, 190, 77],
-                "expected": "^推荐活动$"
-            }
-        }
-    },
-    "推荐活动_常驻": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [1140, 230, 140, 74],
-                "expected": "^常驻$"
-            }
-        }
-    },
     "意外点击_限定活动": {
         "recognition": {
             "type": "OCR",

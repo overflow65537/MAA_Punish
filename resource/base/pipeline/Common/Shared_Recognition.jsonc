@@ -135,7 +135,26 @@
                     465,
                     218
                 ],
-                "expected": "^战斗$"
+                "expected": "^战斗$",
+                "color_filter": "主界面_战斗节点_颜色"
+            }
+        }
+    },
+    "主界面_战斗节点_颜色": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "method": 40,
+                "lower": [
+                    0,
+                    0,
+                    200
+                ],
+                "upper": [
+                    0,
+                    0,
+                    255
+                ]
             }
         }
     },
@@ -144,9 +163,17 @@
         "recognition": {
             "type": "TemplateMatch",
             "param": {
-                "roi": [1060, 400, 220, 120],
-                "template": "界面/主界面菜单箭头.png",
-                "threshold": 0.68,
+                "roi": [
+                    1060,
+                    400,
+                    220,
+                    120
+                ],
+                "template": [
+                    "界面/主界面菜单箭头.png",
+                    "界面/主界面菜单箭头_红色.png"
+                ],
+                "threshold": 0.62,
                 "order_by": "Score"
             }
         }

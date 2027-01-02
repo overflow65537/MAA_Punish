@@ -39,26 +39,7 @@ from maa.custom_action import CustomAction
 SOURCE_NODE = "自动主线"
 TARGET_NODE = "检查需要进入的关卡_章节名"
 LIST_NODE = "检查需要进入的关卡"
-RECOVERY_NODE = "循环任务_尝试返回主界面"
-
-
-def record_chapter_progress(context: Context, chapter: str, percent: int) -> None:
-    """在任务内记录选中的章节。重复进入同一进度不能刷新恢复次数。"""
-    state = (context.get_node_data(LIST_NODE) or {}).get("attach") or {}
-    best = state.get("best_progress", {})
-    previous = best.get(chapter)
-    if percent == 100 and previous is None:
-        return
-    advanced = previous is not None and percent > previous
-    if not advanced and (percent == 100 or state.get("chapter") == chapter):
-        return
-    patch: dict[str, object] = {
-        "best_progress": {**best, chapter: max(previous or 0, percent)}
-    }
-    if percent < 100:
-        patch["chapter"] = chapter
-    if context.override_pipeline({LIST_NODE: {"attach": patch}}) and advanced:
-        context.clear_hit_count(RECOVERY_NODE)
+RECOVERY_NODE = "任务异常处理"
 
 
 def reset_chapter_hits(context: Context) -> None:

@@ -3,13 +3,44 @@
         "next": [
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
+            "[JumpBack]购买物品_离开宿舍商店",
+            "购买物品_普通商店",
+            "[JumpBack]记录初始黑卡",
+            "购买物品_主界面",
+            "[JumpBack]错误点击_商品",
+            "[JumpBack]意外点击_主界面",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    // 遣测商店也有逆元碎片。普通商店任务从宿舍货架启动时，先退出错误的商店。
+    "购买物品_离开宿舍商店": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["在宿舍币商店中", "遣测商店内部"]
+            }
+        },
+        "next": [
+            "任务入口_返回"
+        ]
+    },
+    "购买物品_普通商店": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": ["检查碎片", "滑动"]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "碎片售罄",
             "检查碎片",
-            "[JumpBack]滑动",
-            "[JumpBack]任务入口_定位主界面",
-            "[JumpBack]购买物品_主界面",
             "[JumpBack]错误点击_商品",
-            "[JumpBack]意外点击_主界面"
+            "[JumpBack]滑动"
         ]
     },
     "错误点击_商品": {
@@ -31,6 +62,11 @@
         "post_wait_freezes": 500
     },
     "检查碎片": {
+        "timeout": 5000,
+        "max_hit": 2,
+        "on_error": [
+            "检查碎片"
+        ],
         "recognition": {
             "type": "OCR",
             "param": {
@@ -48,7 +84,7 @@
             "param": {
                 "target_offset": [
                     0,
-                    140,
+                    60,
                     0,
                     0
                 ]
@@ -89,7 +125,7 @@
         "post_delay": 1000
     },
     // 主界面底栏的「商店」字很小，和商品列表一起做整屏 OCR 会漏掉。
-    // 确认在主界面后，单独识别原来的商店按钮，点击后回到购买物品重扫。
+    // 确认在主界面后单独识别商店按钮，点击后只等商品列表。
     "购买物品_主界面": {
         "recognition": {
             "type": "And",
@@ -122,7 +158,13 @@
         "post_wait_freezes": {
             "time": 600,
             "timeout": 2500
-        }
+        },
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "购买物品_普通商店",
+            "[JumpBack]错误点击_商品"
+        ]
     },
     "兑换确定按钮": {
         "recognition": {

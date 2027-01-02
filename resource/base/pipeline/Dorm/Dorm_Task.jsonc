@@ -4,9 +4,32 @@
             "[JumpBack]关闭首次说明弹窗",
             "[JumpBack]跳过首次剧情",
             "宿舍内部",
-            "[JumpBack]任务入口_定位主界面",
-            "[JumpBack]打开宿舍",
-            "[JumpBack]意外点击_主界面"
+            "[JumpBack]记录初始黑卡",
+            "宿舍任务_打开宿舍",
+            "[JumpBack]意外点击_主界面",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    // 「打开宿舍」也供商店和委托使用。日常任务点入后只等宿舍加载，不再扫描主界面导航。
+    "宿舍任务_打开宿舍": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["打开宿舍"]
+            }
+        },
+        "action": {
+            "type": "Click"
+        },
+        "post_wait_freezes": {
+            "time": 600,
+            "timeout": 2500
+        },
+        "next": [
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "宿舍内部"
         ]
     },
     "宿舍任务_领取": {
@@ -72,6 +95,7 @@
             }
         },
         "next": [
+            "[JumpBack]关闭奖励",
             "[JumpBack]宿舍任务_领取执勤",
             "[JumpBack]意外点击_退出代工",
             "二次进入执勤",
@@ -159,15 +183,33 @@
             }
         },
         "pre_delay": 0,
+        "pre_wait_freezes": {
+            "time": 400,
+            "timeout": 3000
+        },
         "action": {
             "type": "Click"
         },
-        "post_delay": 0,
-        "rate_limit": 0,
+        "post_delay": 1000,
+        "timeout": 5000,
+        "on_error": [
+            "空任务"
+        ],
         "next": [
             "关闭奖励",
-            "宿舍任务_领取执勤"
+            "宿舍任务_领取后出现空位"
         ]
+    },
+    "宿舍任务_领取后出现空位": {
+        // 只识别空位，交回外层执勤流程选人，避免在这里多点一次。
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "开始执勤"
+                ]
+            }
+        }
     },
     "打开宿舍任务": {
         "recognition": {
@@ -481,6 +523,7 @@
             "[JumpBack]一键派遣",
             "[JumpBack]关闭委托完成通知",
             "[JumpBack]领取委托完成奖励",
+            "委托无可派遣",
             "[JumpBack]打开委托界面",
             "[JumpBack]打开宿舍",
             "[JumpBack]意外点击_主界面"
@@ -619,6 +662,51 @@
                     1200,
                     700
                 ]
+            }
+        }
+    },
+    "委托无可派遣": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "委托界面_已接取委托",
+                    "委托界面_派遣按钮置灰"
+                ]
+            }
+        },
+        "next": [
+            "返回主菜单"
+        ]
+    },
+    "委托界面_已接取委托": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    350,
+                    170,
+                    800,
+                    310
+                ],
+                "expected": "已接取委"
+            }
+        }
+    },
+    "委托界面_派遣按钮置灰": {
+        // 一键派遣的文字在两种状态下相同，置灰时按钮底色从蓝色变为深灰色。
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [
+                    1140,
+                    594,
+                    112,
+                    110
+                ],
+                "lower": [8, 8, 8],
+                "upper": [90, 90, 90],
+                "count": 9000
             }
         }
     },

@@ -30,7 +30,6 @@ from action.basics.MainStoryChapterSelect import (
     chapter_pattern,
     enabled_chapters,
     next_node_name,
-    record_chapter_progress,
 )
 from action.basics.selection.logging_util import get_logger
 from maa.context import Context
@@ -244,7 +243,6 @@ class MainStoryUnfinishedChapter(CustomRecognition):
                     roi,
                 )
                 continue
-            record_chapter_progress(context, card.key, percent)
             if percent >= 100:
                 log.info(
                     "[MainStoryUnfinishedChapter] %s 已满进度 %s%%，跳过",
@@ -252,6 +250,8 @@ class MainStoryUnfinishedChapter(CustomRecognition):
                     percent,
                 )
                 continue
+            # 重进任务时只复位这次选中的章节，不清空其他章节的命中记录。
+            context.override_pipeline({LIST_NODE: {"attach": {"chapter": card.key}}})
             log.info(
                 "[MainStoryUnfinishedChapter] 选中 %s 进度=%s%% 侧=%s box=%s",
                 card.key,

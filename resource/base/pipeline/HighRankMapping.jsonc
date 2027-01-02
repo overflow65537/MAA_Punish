@@ -7,9 +7,18 @@
             "空任务"
         ]
     },
-    // 只在首次进入和结算后计数，轮内的导航重试通过 JumpBack 回来，不重复计数。
+    // 刷取次数只在首次进入和结算后扣减。上限为 0 时连首次导航也跳过。
     "历战_开始本轮": {
         "max_hit": 10,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "历战_首次导航",
+            "历战映射内部"
+        ]
+    },
+    "历战_首次导航": {
+        "max_hit": 1,
         "pre_delay": 0,
         "post_delay": 0,
         "timeout": 5000,
@@ -18,16 +27,49 @@
             "[JumpBack]跳过首次剧情",
             "活动未开启",
             "[JumpBack]覆盖布局菜单",
+            "进入历战映射",
+            "打开历战映射",
+            "[JumpBack]打开挑战",
+            "[JumpBack]记录初始黑卡",
+            "[JumpBack]打开战斗",
+            "[JumpBack]意外点击_限定活动",
+            "[JumpBack]任务入口_返回",
+            "[JumpBack]任务入口_启动兜底"
+        ]
+    },
+    "进入历战映射": {
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "历战映射主界面",
+                    "前往作战",
+                    "成员整备",
+                    "开始挑战",
+                    "识别历战分数",
+                    "作战开始",
+                    "意外点击_环境情报",
+                    "意外点击_历战分数"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "历战映射内部"
+        ]
+    },
+    "历战映射内部": {
+        "pre_delay": 0,
+        "post_delay": 0,
+        "next": [
+            "活动未开启",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
             "[JumpBack]成员整备",
             "识别历战分数",
             "开始挑战",
-            "[JumpBack]任务入口_定位主界面",
             "[JumpBack]前往作战",
-            "[JumpBack]打开历战映射",
-            "[JumpBack]打开挑战",
-            "[JumpBack]打开战斗",
-            "[JumpBack]意外点击_推荐活动",
-            "[JumpBack]意外点击_限定活动",
             "[JumpBack]意外点击_环境情报",
             "[JumpBack]意外点击_物品详情",
             "[JumpBack]意外点击_历战分数",
@@ -456,7 +498,10 @@
         "post_wait_freezes": {
             "time": 500,
             "timeout": 2000
-        }
+        },
+        "next": [
+            "历战映射内部"
+        ]
     },
     "历战分数_蓝圈": {
         "recognition": {

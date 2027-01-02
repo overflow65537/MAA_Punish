@@ -1,15 +1,24 @@
 {
     "雾夜镇魂曲": {
-        "anchor": {
-            "时宇漫纪目标": "打开雾夜镇魂曲",
-            "肉鸽目标玩法": "雾夜镇魂曲_玩法内"
-        },
+        "post_delay": 0,
+        "pre_delay": 0,
+        "rate_limit": 0,
         "next": [
-            "雾夜镇魂曲_玩法内",
-            "导航去肉鸽"
+            "[JumpBack]覆盖布局菜单",
+            "雾夜镇魂曲_主页",
+            "[JumpBack]关闭首次说明弹窗",
+            "[JumpBack]跳过首次剧情",
+            "[JumpBack]打开雾夜镇魂曲",
+            "[JumpBack]打开时宇漫纪",
+            "[JumpBack]打开空中花园",
+            "[JumpBack]打开挑战",
+            "[JumpBack]打开战斗",
+            "[JumpBack]意外点击_限定活动",
+            "[JumpBack]意外点击_主界面",
+            "[JumpBack]任务入口_返回"
         ]
     },
-    "雾夜镇魂曲_玩法内": {
+    "雾夜镇魂曲_主页": {
         "recognition": {
             "type": "Or",
             "param": {
@@ -272,15 +281,6 @@
         ]
     },
     "已经回到主界面": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "ResetCount",
-                "custom_action_param": {
-                    "nodes": ["循环任务_尝试返回主界面"]
-                }
-            }
-        },
         "recognition": {
             "type": "OCR",
             "param": {
