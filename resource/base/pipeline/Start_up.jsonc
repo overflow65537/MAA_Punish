@@ -1,11 +1,7 @@
 {
-    // 重启游戏仍需走各玩法对「检查主界面2」的覆盖。普通入口直接回到调用方。
+    // 重启后沿用调用方原有的 JumpBack，不再压栈或进入玩法覆盖的「检查主界面2」。
     "启动": {
-        "next": [
-            "[JumpBack]记录初始黑卡",
-            "检查主界面2",
-            "[JumpBack]任务入口_等待主界面"
-        ],
+        "next": ["任务入口_等待主界面"],
         "on_error": ["停止任务"]
     },
     "任务入口_等待主界面": {
@@ -22,7 +18,7 @@
             "[JumpBack]关闭纷争战区通知",
             "[JumpBack]关闭奖励",
             "[JumpBack]记录初始黑卡",
-            "主界面_战斗节点",
+            "任务入口_确认主界面",
             "[JumpBack]任务入口_返回",
             "[JumpBack]点击登录",
             "[JumpBack]进入游戏",
@@ -30,6 +26,44 @@
             "[JumpBack]任务入口_处理登录",
             "[JumpBack]任务入口_尝试启动游戏"
         ],
+        "on_error": [
+            "任务入口_尝试重启游戏",
+            "停止任务"
+        ]
+    },
+    // 只给下一次启动放行。重启次数一直保留到确认主界面。
+    "任务入口_尝试重启游戏": {
+        "max_hit": 1,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": ["任务入口_尝试启动游戏", "打开应用"],
+                    "strict": true
+                }
+            }
+        },
+        "next": ["重启游戏"],
+        "on_error": ["停止任务"]
+    },
+    "任务入口_确认主界面": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["主界面_战斗节点"]
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "ResetCount",
+                "custom_action_param": {
+                    "nodes": ["任务入口_尝试启动游戏", "打开应用", "任务入口_尝试重启游戏"],
+                    "strict": true
+                }
+            }
+        },
         "on_error": ["停止任务"]
     },
     // Or 子识别不检查 enabled，按平台切换的登录按钮放在外层 next。
@@ -66,7 +100,8 @@
             "进入游戏",
             "进入游戏_云战双",
             "打开应用"
-        ]
+        ],
+        "on_error": ["停止任务"]
     },
     "任务入口_画面已恢复": {
         "recognition": {
@@ -447,7 +482,8 @@
     "服务器错误提示": {
         "focus": {
             "Node.Recognition.Succeeded": "$focus.服务器错误提示"
-        }
+        },
+        "next": ["停止任务"]
     },
     "空任务": {
         "pre_delay": 0,
@@ -462,8 +498,12 @@
             }
         },
         "focus": {
-            "Node.Recognition.Succeeded": "$focus.启动超时"
-        }
+            "Node.Recognition.Succeeded": {
+                "content": "$focus.启动超时",
+                "display": ["log", "toast"]
+            }
+        },
+        "on_error": []
     },
     "MAS联动处理-检查到维护公告_将发送假通知": {
         "enabled": false,
